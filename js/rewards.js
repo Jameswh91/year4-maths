@@ -1,0 +1,71 @@
+/* Rewards: stars per session, a day streak and badges. Pure logic (no DOM) so it can be tested in node. */
+(function (root) {
+  'use strict';
+  const M = (root.Maths = root.Maths || {});
+  const R = (M.rewards = {});
+
+  /* ---------- days and streaks ---------- */
+  const pad = (n) => String(n).padStart(2, '0');
+  R.dayKey = (d) => { d = d || new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  /* Consecutive days practised. Still alive if she practised yesterday but hasn't yet today. */
+  R.dayStreak = function (days, today) {
+    const d = new Date(today || new Date());
+    d.setHours(12, 0, 0, 0);
+    if (!days[R.dayKey(d)]) d.setDate(d.getDate() - 1);
+    let n = 0;
+    while (days[R.dayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  };
+  /* Last n days oldest-first: [{key, on, today, label}] */
+  R.recentDays = function (days, n, today) {
+    const out = [], d = new Date(today || new Date());
+    d.setHours(12, 0, 0, 0);
+    for (let i = n - 1; i >= 0; i--) {
+      const x = new Date(d); x.setDate(d.getDate() - i);
+      out.push({ key: R.dayKey(x), on: !!days[R.dayKey(x)], today: i === 0, label: 'SMTWTFS'[x.getDay()] });
+    }
+    return out;
+  };
+
+  /* ---------- stars ---------- */
+  /* Everyone earns at least 1 star for finishing a round; 3 for 90%+, 2 for 70%+ */
+  R.starsFor = (score, total) => { const p = total ? score / total : 0; return p >= 0.9 ? 3 : p >= 0.7 ? 2 : 1; };
+  /* Stars per skill (0-3) used for progress meters and the topic badges */
+  R.skillStars = function (r) {
+    if (!r || !r.n) return 0;
+    const acc = r.recent.length ? r.recent.reduce((a, b) => a + b, 0) / r.recent.length : 0;
+    if (r.lvl >= 3 && r.recent.length >= 6 && acc >= 0.8) return 3;
+    return Math.min(2, r.lvl);
+  };
+
+  /* ---------- badges ---------- */
+  const sessionsDone = (s) => s.sessions.length + s.mtc.history.length;
+  const topicTried = (s, t) => t.skills.some((k) => (s.skills[k.id] || {}).n);
+  R.BADGES = [
+    { id: 'first-steps', icon: '🌱', name: 'First steps', desc: 'Finish your first round', test: (s) => sessionsDone(s) >= 1 },
+    { id: 'regular', icon: '🔁', name: 'Regular', desc: 'Finish 10 rounds', test: (s) => sessionsDone(s) >= 10 },
+    { id: 'dedicated', icon: '🏋️', name: 'Dedicated', desc: 'Finish 30 rounds', test: (s) => sessionsDone(s) >= 30 },
+    { id: 'perfect', icon: '💯', name: 'Perfect round', desc: 'Get every question right in a round', test: (s, c) => c.total >= 8 && c.score === c.total },
+    { id: 'on-fire', icon: '🔥', name: 'On fire', desc: 'Get 8 right in a row', test: (s, c) => (c.best || 0) >= 8 },
+    { id: 'streak-3', icon: '📅', name: '3 days running', desc: 'Practise 3 days in a row', test: (s) => R.dayStreak(s.days) >= 3 },
+    { id: 'streak-7', icon: '🗓️', name: 'A whole week', desc: 'Practise 7 days in a row', test: (s) => R.dayStreak(s.days) >= 7 },
+    { id: 'level-3', icon: '⬆️', name: 'Level climber', desc: 'Reach Level 3 in any skill', test: (s) => Object.keys(s.skills).some((k) => s.skills[k].lvl >= 3) },
+    { id: 'explorer', icon: '🧭', name: 'Explorer', desc: 'Try every topic', test: (s) => M.topics.every((t) => topicTried(s, t)) },
+    { id: 'topic-master', icon: '🏅', name: 'Topic master', desc: 'Get 2 stars or more on every skill in a topic', test: (s) => M.topics.some((t) => t.skills.every((k) => R.skillStars(s.skills[k.id]) >= 2)) },
+    { id: 'term-keen', icon: '📌', name: 'On the case', desc: 'Score 7 or more in a This term round', test: (s, c) => !!c.term && c.score >= 7 },
+    { id: 'mtc-20', icon: '⏱️', name: 'Quick thinker', desc: 'Score 20 or more in a timed times tables check', test: (s, c) => c.kind === 'mtc' && c.mode === 'timed' && !c.focus && c.score >= 20 },
+    { id: 'mtc-25', icon: '🏆', name: 'Tables champion', desc: 'Get 25 out of 25 in a timed times tables check', test: (s, c) => c.kind === 'mtc' && c.mode === 'timed' && !c.focus && c.score === 25 },
+    { id: 'stars-25', icon: '⭐', name: 'Star collector', desc: 'Collect 25 stars', test: (s) => s.stars >= 25 },
+    { id: 'stars-100', icon: '🌟', name: 'Superstar', desc: 'Collect 100 stars', test: (s) => s.stars >= 100 },
+  ];
+
+  /* Award any newly earned badges (mutates store.badges); returns the new badge definitions */
+  R.evaluate = function (store, ctx) {
+    const fresh = [];
+    R.BADGES.forEach((b) => {
+      if (store.badges[b.id]) return;
+      if (b.test(store, ctx || {})) { store.badges[b.id] = Date.now(); fresh.push(b); }
+    });
+    return fresh;
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
