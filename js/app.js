@@ -13,7 +13,7 @@
 
   /* ---------- storage ---------- */
   let store = load();
-  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto' }; }
+  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto', stars: 0, badges: {}, days: {} }; }
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
@@ -25,13 +25,9 @@
   const rec = (id) => store.skills[id] || (store.skills[id] = { lvl: 1, n: 0, c: 0, streak: 0, recent: [] });
   const recentAcc = (r) => (r.recent.length ? r.recent.reduce((a, b) => a + b, 0) / r.recent.length : null);
 
+  const RW = M.rewards;
   /* Stars per skill (0-3) shown on topic cards */
-  function stars(id) {
-    const r = store.skills[id];
-    if (!r || !r.n) return 0;
-    if (r.lvl >= 3 && r.recent.length >= 6 && recentAcc(r) >= 0.8) return 3;
-    return Math.min(2, r.lvl);
-  }
+  const stars = (id) => RW.skillStars(store.skills[id]);
 
   /* ---------- state ---------- */
   let screen = { name: 'home' };
@@ -65,6 +61,42 @@
   const pips = (lvl, color) => `<span class="pips" style="--c:${color}" aria-label="Level ${lvl} of 3">${[1, 2, 3].map((i) => `<i class="pip${i <= lvl ? ' on' : ''}"></i>`).join('')}</span>`;
   const pillFor = (acc, n) => (n ? `<span class="pill ${acc >= 0.8 ? 'g' : acc >= 0.6 ? 'a' : 'r'}">${Math.round(acc * 100)}%</span>` : '<span class="pill n">–</span>');
 
+  /* ---------- REWARDS ---------- */
+  /* Called when a round is finished: logs the day, awards stars and any new badges */
+  function reward(ctx) {
+    const key = RW.dayKey(new Date());
+    store.days[key] = (store.days[key] || 0) + 1;
+    const n = RW.starsFor(ctx.score, ctx.total);
+    store.stars += n;
+    const fresh = RW.evaluate(store, ctx);
+    save();
+    return { stars: n, fresh, streak: RW.dayStreak(store.days, new Date()) };
+  }
+  const rewardHTML = (r) => `
+    <div class="stars" role="img" aria-label="${r.stars} out of 3 stars">${[1, 2, 3].map((i) => `<span class="star${i <= r.stars ? ' on' : ''}" style="animation-delay:${i * 0.18}s">★</span>`).join('')}</div>
+    ${r.streak >= 2 ? `<p><span class="chip">🔥 ${r.streak} days in a row</span></p>` : ''}
+    ${r.fresh.map((b) => `<div class="newbadge"><span class="bi">${b.icon}</span><div><b>New badge: ${esc(b.name)}</b><br><small>${esc(b.desc)}</small></div></div>`).join('')}`;
+  const calendarHTML = (n) => `<div class="cal" role="img" aria-label="Days practised in the last ${n} days">${RW.recentDays(store.days, n).map((d) =>
+    `<span class="calday"><i class="${d.on ? 'on' : ''}${d.today ? ' today' : ''}" title="${d.key}"></i><small>${d.label}</small></span>`).join('')}</div>`;
+  const badgeCount = () => Object.keys(store.badges).length;
+
+  function trophies() {
+    stopMtc();
+    screen = { name: 'trophies' };
+    const streak = RW.dayStreak(store.days, new Date());
+    set(`
+      <div class="top"><button class="btn ghost" id="back">← Back</button></div>
+      <div class="hero" style="background:linear-gradient(135deg,#f2b01e,#ff7a59)"><h1>🏆 My trophies</h1>
+        <p>⭐ ${store.stars} stars · 🔥 ${streak} day${streak === 1 ? '' : 's'} in a row · 🏅 ${badgeCount()} of ${RW.BADGES.length} badges</p></div>
+      <div class="panel"><h3>Last 14 days</h3>${calendarHTML(14)}
+        <p class="hint">A filled circle means you practised that day. Even one round counts!</p></div>
+      <div class="panel"><h3>Badges</h3><div class="trophy-grid">${RW.BADGES.map((b) => {
+        const got = store.badges[b.id];
+        return `<div class="trophy${got ? ' got' : ''}"><span class="bi">${got ? b.icon : '🔒'}</span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small>${got ? `<small class="when">${new Date(got).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small>` : ''}</div>`;
+      }).join('')}</div></div>`);
+    on('#back', 'click', home);
+  }
+
   /* ---------- HOME ---------- */
   function home() {
     stopMtc();
@@ -88,6 +120,8 @@
         <button class="link" type="button" id="skipName">Skip</button></form>` : ''}
       <div class="hero"><h1>Year 4 Maths ${nm ? '— hi ' + esc(nm) + '!' : ''}</h1>
         <p>Pick a topic below, or try a mixed round. Ten questions at a time – type your answers and press Enter.</p></div>
+      <div class="rewardbar"><span>⭐ <b>${store.stars}</b> stars</span><span>🔥 <b>${RW.dayStreak(store.days, new Date())}</b> day streak</span><span>🏅 <b>${badgeCount()}</b>/${RW.BADGES.length} badges</span>
+        ${calendarHTML(7)}<button class="link" id="trophies">🏆 My trophies</button></div>
       <div class="quick">
         <button class="btn big" id="mixed">🎲 Mixed practice</button>
         ${currentTerm() ? `<button class="btn big term" id="term">📌 This term</button>` : ''}
@@ -107,7 +141,8 @@
       start('Weak spots', pool);
     });
     on('#mtc', 'click', mtcHome);
-    on('#term', 'click', () => start(SC.terms[currentTerm()].label, termSkills()));
+    on('#trophies', 'click', trophies);
+    on('#term', 'click', () => start(SC.terms[currentTerm()].label, termSkills(), { term: true }));
     on('#termChange', 'click', parentView);
     on('#parent', 'click', parentView);
     onAll('.card', 'click', (el) => topicView(el.dataset.topic));
@@ -137,9 +172,9 @@
   }
 
   /* ---------- PRACTICE ---------- */
-  function start(label, pool) {
+  function start(label, pool, opts) {
     stopMtc();
-    S = { label, pool, i: 0, total: SESSION_LEN, results: [], streak: 0, best: 0, used: {}, seen: new Set(), changes: [], q: null, answered: false };
+    S = { label, pool, opts: opts || {}, i: 0, total: SESSION_LEN, results: [], streak: 0, best: 0, used: {}, seen: new Set(), changes: [], q: null, answered: false };
     nextQuestion();
   }
 
@@ -265,18 +300,20 @@
     store.sessions.push({ ts: Date.now(), label: S.label, score, total: S.total });
     if (store.sessions.length > 60) store.sessions.shift();
     save();
+    const rw = reward({ kind: 'session', score, total: S.total, best: S.best, term: !!S.opts.term });
     const msg = score === S.total ? 'Perfect score! 🏆' : score >= 8 ? 'Fantastic work! 🌟' : score >= 6 ? 'Really good effort! 👏' : score >= 4 ? 'Good try – practice makes progress! 💪' : 'Every go makes you better. Try again! 🌱';
     const wrong = S.results.filter((r) => !r.ok);
     const ups = S.changes.filter((c) => c.dir === 'up');
     const bySkill = {};
     S.results.forEach((r) => { (bySkill[r.skill] = bySkill[r.skill] || { ok: 0, n: 0 }); bySkill[r.skill].n++; if (r.ok) bySkill[r.skill].ok++; });
-    const pool = S.pool, label = S.label;
+    const pool = S.pool, label = S.label, opts = S.opts;
     screen = { name: 'results' };
     set(`
       <div class="panel" style="text-align:center">
         <div class="qmeta">${esc(label)}</div>
         <div class="score">${score} / ${S.total}</div>
         <h2>${msg}</h2>
+        ${rewardHTML(rw)}
         <p>Best streak: <b>${S.best}</b> in a row</p>
         ${ups.map((c) => `<span class="chip">⬆ Level ${c.lvl}: ${esc(SK[c.id].skill.name)}</span>`).join('')}
         <div class="quick" style="justify-content:center;margin-top:12px">
@@ -288,7 +325,7 @@
       <div class="panel"><h3>How each skill went</h3><ul class="review">${Object.keys(bySkill).map((id) =>
         `<li><span class="mark ${bySkill[id].ok === bySkill[id].n ? 'y' : bySkill[id].ok ? 'a' : 'n'}">${bySkill[id].ok === bySkill[id].n ? '✓' : bySkill[id].ok ? '~' : '✗'}</span><div>${esc(SK[id].skill.name)} <small>· ${bySkill[id].ok}/${bySkill[id].n}</small></div></li>`).join('')}</ul></div>`);
     S = null;
-    on('#again', 'click', () => start(label, pool));
+    on('#again', 'click', () => start(label, pool, opts));
     on('#home', 'click', home);
   }
 
@@ -314,6 +351,8 @@
           <button class="btn alt" id="weak">🎯 Practise weak spots</button>`
           : '<p>Nothing flagged yet. A skill shows here once it has been tried 2+ times with recent accuracy under 75%.</p>'}
       </div>
+      <div class="panel"><h3>Practice days</h3>${calendarHTML(14)}
+        <p>Practised on <b>${RW.recentDays(store.days, 14).filter((d) => d.on).length}</b> of the last 14 days · ⭐ ${store.stars} stars · 🏅 ${badgeCount()} badges</p></div>
       ${mtcParentPanel()}
       <div class="panel"><h3>Recent sessions</h3>
         ${sessions.length ? `<div class="tablewrap"><table class="stats"><thead><tr><th>When</th><th>What</th><th>Score</th></tr></thead><tbody>${sessions.map((x) =>
@@ -448,6 +487,7 @@
     store.mtc.history.push({ ts: Date.now(), mode, focus, score, total });
     if (store.mtc.history.length > 40) store.mtc.history.shift();
     save();
+    const rw = reward({ kind: 'mtc', mode, focus, score, total });
     stopMtc();
     const wrong = results.filter((r) => !r.ok);
     const tricky = TM.tricky(store.mtc.facts);
@@ -458,6 +498,7 @@
         <div class="qmeta">${mode === 'timed' ? 'Timed check' : focus ? 'Tricky facts' : 'Practice'}</div>
         <div class="score">${score} / ${total}</div>
         <h2>${msg}</h2>
+        ${rewardHTML(rw)}
         ${newBest ? '<p><span class="chip">🎉 New personal best!</span></p>' : ''}
         <div class="quick" style="justify-content:center;margin-top:12px">
           <button class="btn big" id="again">Go again</button>
@@ -493,6 +534,6 @@
     else if (MT && MT.mode === 'practice' && MT.answered) { e.preventDefault(); mtcNext(); }
   });
 
-  window.MathsApp = { get session() { return S; }, get mtc() { return MT; }, get store() { return store; }, start, home, mtcHome, mtcStart };
+  window.MathsApp = { get session() { return S; }, get mtc() { return MT; }, get store() { return store; }, start, home, mtcHome, mtcStart, trophies };
   home();
 })();

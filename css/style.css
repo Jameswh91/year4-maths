@@ -219,3 +219,27 @@ table.data thead th { background: #eef1ff; }
 .card { position: relative; }
 .badge-term { align-self: flex-start; background: #efe9ff; color: #5b3fd9; font-weight: 800; font-size: .78rem; border-radius: 99px; padding: .1em .7em; margin-bottom: 6px; }
 .badge-term.none { visibility: hidden; }
+
+/* ---------- Rewards ---------- */
+.rewardbar { display: flex; align-items: center; gap: 8px 22px; flex-wrap: wrap; background: var(--card); border-radius: 14px; padding: 10px 16px; box-shadow: var(--shadow); margin-bottom: 14px; font-size: .98rem; }
+.rewardbar .cal { margin-left: auto; }
+.cal { display: inline-flex; gap: 6px; }
+.calday { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.calday small { font-size: .68rem; line-height: 1; }
+.calday i { display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--line); }
+.calday i.on { background: var(--good); }
+.calday i.today { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--brand); }
+.panel .cal { gap: 8px; flex-wrap: wrap; }
+.panel .calday i { width: 24px; height: 24px; }
+.stars { font-size: 3rem; line-height: 1; letter-spacing: .1em; margin: 6px 0 4px; }
+.star { color: var(--line); display: inline-block; }
+.star.on { color: var(--warn); animation: pop .45s both; }
+@keyframes pop { 0% { transform: scale(.2) rotate(-30deg); opacity: 0; } 70% { transform: scale(1.35) rotate(8deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+.newbadge { display: flex; align-items: center; gap: 12px; text-align: left; background: #fff8e1; border: 2px solid #f6dc8b; border-radius: 14px; padding: 10px 14px; margin: 8px auto; max-width: 440px; animation: pop .5s .6s both; }
+.bi { font-size: 2rem; }
+.trophy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.trophy { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 14px; border: 2px dashed var(--line); background: #fafbff; opacity: .7; }
+.trophy.got { opacity: 1; border: 2px solid #f6dc8b; background: #fff8e1; }
+.trophy .bi { font-size: 2rem; }
+.trophy .when { color: #8a6200; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .star.on, .newbadge { animation: none; } }
