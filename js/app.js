@@ -95,6 +95,7 @@
     pin: '<path d="M12 17v5M9 3h6l-1 6 3 3H7l3-3-1-6z"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     play: '<path d="M7 5l12 7-12 7V5z"/>',
+    chev: '<path d="M6 9l6 6 6-6"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
     pencil: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/>',
     eraser: '<path d="M7 21h12M5.5 13.5l7-7a2.1 2.1 0 0 1 3 0l3 3a2.1 2.1 0 0 1 0 3L11 20H8l-2.5-2.5a2.1 2.1 0 0 1 0-3z"/>',
@@ -122,6 +123,7 @@
   /* ---------- SIDEBAR ---------- */
   const navEl = document.getElementById('nav'), shellEl = document.getElementById('shell');
   let lastNav = '';
+  let topicsOpen = false; // the Topics group in the sidebar: closed to start with, opens when she goes into a topic
   const goMixed = () => start('Mixed practice', ALL);
   const goWeak = () => {
     const pool = weakPool();
@@ -145,7 +147,7 @@
     const act = activeNav(), term = currentTerm();
     const item = (key, go, icon, label, o) => {
       o = o || {};
-      return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}" ${go} title="${esc(o.title || label)}"${act === key ? ' aria-current="page"' : ''}>
+      return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}${o.sub ? ' sub' : ''}" ${go} title="${esc(o.title || label)}"${act === key ? ' aria-current="page"' : ''}>
         <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span>${o.dot ? '<span class="ndot" title="Taught this term"></span>' : ''}</button>`;
     };
     const streak = RW.dayStreak(store.days, new Date());
@@ -153,15 +155,19 @@
     return `
       <div class="sbrand"><span class="brand"><span class="logo" aria-hidden="true"><i>+</i><i>−</i><i>×</i><i>÷</i></span><span class="nlabel">Year 4 Maths</span></span>
         <button class="sbtoggle" id="navToggle" aria-label="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}" title="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}">${ico(prefs.navCollapsed ? 'next' : 'back', 18)}</button></div>
-      ${item('home', 'data-go="home"', ico('home', 18), 'Home')}
-      <div class="ngroup">Practise</div>
-      ${item('diag', 'data-go="diag"', ico('search', 18), 'Find my gaps')}
-      ${term ? item('term', 'data-go="term"', ico('pin', 18), 'This term', { title: SC.terms[term].label + ' topics' }) : ''}
-      ${item('mixed', 'data-go="mixed"', ico('shuffle', 18), 'Mixed practice')}
-      ${item('weak', 'data-go="weak"', ico('target', 18), 'Weak spots', hasWeakData() ? {} : { dim: true, title: 'Weak spots (unlocks after a few rounds)' })}
-      ${item('mtc', 'data-go="mtc"', ico('clock', 18), 'Times tables check')}
-      <div class="ngroup">Topics</div>
-      ${M.topics.map((t) => item('topic:' + t.id, `data-topic="${t.id}"`, t.icon, esc(t.title), { emoji: true, color: t.color, dot: !!term && t.skills.some((k) => inTerm(k.id)) })).join('')}
+      <div class="snav">
+        ${item('home', 'data-go="home"', ico('home', 18), 'Home')}
+        <div class="ngroup">Practise</div>
+        ${item('diag', 'data-go="diag"', ico('search', 18), 'Find my gaps')}
+        ${term ? item('term', 'data-go="term"', ico('pin', 18), 'This term', { title: SC.terms[term].label + ' topics' }) : ''}
+        ${item('mixed', 'data-go="mixed"', ico('shuffle', 18), 'Mixed practice')}
+        ${item('weak', 'data-go="weak"', ico('target', 18), 'Weak spots', hasWeakData() ? {} : { dim: true, title: 'Weak spots (unlocks after a few rounds)' })}
+        ${item('mtc', 'data-go="mtc"', ico('clock', 18), 'Times tables check')}
+        <div class="ngroup">Browse</div>
+        <button class="nitem${act && act.indexOf('topic:') === 0 && !topicsOpen ? ' on-soft' : ''}" data-act="topics" aria-expanded="${topicsOpen}" aria-controls="navTopics" title="${topicsOpen ? 'Hide the topics' : 'Show the topics'}">
+          <span class="nico">${ico('grid', 18)}</span><span class="nlabel">Topics</span>${term && !topicsOpen ? '<span class="ndot" title="Some topics are taught this term"></span>' : ''}<span class="nchev${topicsOpen ? ' open' : ''}">${ico('chev', 16)}</span></button>
+        ${topicsOpen ? `<div class="nsub" id="navTopics">${M.topics.map((t) => item('topic:' + t.id, `data-topic="${t.id}"`, t.icon, esc(t.title), { emoji: true, sub: true, color: t.color, dot: !!term && t.skills.some((k) => inTerm(k.id)) })).join('')}</div>` : ''}
+      </div>
       <div class="nfoot">
         ${item('trophies', 'data-go="trophies"', ico('trophy', 18), 'Trophies')}
         ${item('parent', 'data-go="parent"', ico('user', 18), 'Parent view')}
@@ -170,18 +176,33 @@
       </div>`;
   }
   function closeDrawer() { shellEl.classList.remove('open'); const b = document.getElementById('menuBtn'); if (b) b.setAttribute('aria-expanded', 'false'); }
-  /* Called after every render: hides the sidebar during a round and keeps it up to date */
+  /* Redraw the menu in place (used for folding/unfolding), keeping keyboard focus on the same control */
+  function renderNav() {
+    shellEl.classList.toggle('collapsed', !!prefs.navCollapsed);
+    const html = navHTML();
+    if (html === lastNav) return;
+    const f = document.activeElement;
+    let sel = null;
+    if (f && navEl.contains(f)) {
+      if (f.id) sel = '#' + f.id;
+      else if (f.dataset.act) sel = `[data-act="${f.dataset.act}"]`;
+      else if (f.dataset.go) sel = `[data-go="${f.dataset.go}"]`;
+      else if (f.dataset.topic) sel = `[data-topic="${f.dataset.topic}"]`;
+    }
+    navEl.innerHTML = html; lastNav = html;
+    if (sel) { const again = navEl.querySelector(sel); if (again) again.focus(); }
+  }
+  /* Called after every screen render: hides the sidebar during a round, closes the phone drawer, and refreshes the menu */
   function syncShell() {
     shellEl.classList.toggle('focus', screen.name === 'play');
-    shellEl.classList.toggle('collapsed', !!prefs.navCollapsed);
     closeDrawer();
-    const html = navHTML();
-    if (html !== lastNav) { navEl.innerHTML = html; lastNav = html; }
+    renderNav();
   }
   navEl.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-go],[data-topic],#navToggle');
+    const t = e.target.closest('[data-go],[data-topic],[data-act],#navToggle');
     if (!t) return;
-    if (t.id === 'navToggle') { prefs.navCollapsed = !prefs.navCollapsed; save(); syncShell(); return; }
+    if (t.dataset.act === 'topics') { topicsOpen = !topicsOpen; renderNav(); return; }
+    if (t.id === 'navToggle') { prefs.navCollapsed = !prefs.navCollapsed; save(); renderNav(); return; }
     closeDrawer();
     if (t.dataset.topic) { topicView(t.dataset.topic); return; }
     ({ home, term: goTerm, mixed: goMixed, weak: goWeak, mtc: mtcHome, diag: diagHub, profiles: profilesView, trophies, parent: parentView }[t.dataset.go] || home)();
@@ -400,6 +421,7 @@
     stopMtc();
     const t = M.topics.find((x) => x.id === id);
     screen = { name: 'topic', id };
+    topicsOpen = true;
     set(`
       ${backBtn('All topics')}
       ${pageHead(t.icon, t.title, t.blurb, t.color)}

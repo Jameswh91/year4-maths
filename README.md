@@ -81,7 +81,7 @@ More than one child can use the same browser: the sidebar footer switches learne
 
 ## Navigation
 
-A left sidebar holds the options (Home, This term, Mixed practice, Weak spots, Times tables check, the eight topics, Trophies, Parent view). It can be folded down to icons (remembered per browser), and on phones it is a slide-out menu. It hides during a round so the question has the whole screen; the ✕ button leaves the round.
+A left sidebar holds the options: Home; Practise (Find my gaps, This term, Mixed practice, Weak spots, Times tables check); a single **Topics** row that unfolds the eight topics (folded to start with, and it opens by itself when she goes into a topic); and Trophies, Parent view and the learner switcher pinned at the bottom. With the topics folded it fits without scrolling on windows down to 600px tall; if the topics are open on a short window only the middle list scrolls and the top and bottom stay put. It can be folded down to icons (remembered per browser), and on phones it is a slide-out menu. It hides during a round so the question has the whole screen; the ✕ button leaves the round.
 
 ## Design and font
 
