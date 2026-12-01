@@ -60,6 +60,10 @@ node tests/logic.test.js        # times tables check, term mapping, rewards
 
 `generators.test.js` generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text.
 
+## Design and font
+
+The look is a small token-based stylesheet (`css/style.css`, colours and sizes as CSS variables at the top). The font is [Figtree](https://github.com/erikdkennedy/figtree) (SIL Open Font License, see `fonts/Figtree-OFL.txt`), bundled and inlined in `css/font.css` so it works offline and from `file://`, with no requests to Google. To swap fonts, replace `css/font.css` and the `--font` variable.
+
 ## Files
 
 - `js/core.js`: random helpers, number formatting, answer checking
@@ -68,5 +72,6 @@ node tests/logic.test.js        # times tables check, term mapping, rewards
 - `js/mtc.js`: times tables check questions, timings and tricky-fact tracking
 - `js/scheme.js`: skills per term (White Rose Year 4)
 - `js/rewards.js`: stars, day streak and badges
+- `css/style.css`, `css/font.css`: theme and bundled font
 - `js/app.js`: screens, sessions, levels, saved progress
 - To add a skill: write a `gen(level)` function returning `Q(prompt, answer, {kind, explain, ...})` and list it in its topic.
