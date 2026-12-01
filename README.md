@@ -43,7 +43,7 @@ The home screen highlights the topics normally taught this term, with a **This t
 
 ## Rewards
 
-Every finished round earns 1-3 stars (3 for 90%+). There is a day streak with a calendar, and 15 badges (first round, perfect round, level 3, times tables check scores, and so on) on the **My trophies** page. The parent view shows which days she practised.
+Every finished round earns 1-3 stars (3 for 90%+). There is a day streak with a calendar, and 17 badges (first round, perfect round, level 3, times tables check scores, and so on) on the **My trophies** page. The parent view shows which days she practised.
 
 ## How it behaves
 
@@ -60,6 +60,21 @@ node tests/logic.test.js        # times tables check, term mapping, rewards
 
 `generators.test.js` generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text.
 
+## Find my gaps (check-ups)
+
+One short, adaptive check-up per topic that finds what she already knows and what to work on. Each skill gets 2 or 3 questions, starting in the middle:
+
+- level 2 right, then level 3 right: **Strong**
+- level 2 right, level 3 wrong, level 2 right again: **Secure**
+- anything in between: **Getting there**
+- level 2 wrong and level 1 wrong: **Practise next**
+
+"Secure" needs level 2 right twice, so one slip or one lucky guess can't settle a skill. There is no right/wrong feedback during a check-up (so it measures rather than teaches) and a **Not sure** button counts as a miss without guessing. Each skill's result sets its starting practice level, feeds **Weak spots**, and shows on the topic page, the check-up hub and the parent view. Quitting keeps the skills already finished. Topics from this term come first.
+
+## Learners
+
+More than one child can use the same browser: the sidebar footer switches learner or adds one, and each has their own levels, stars, badges and check-up results. Older single-learner saves are migrated automatically. Progress is still stored only in that browser on that device. Removing a learner or resetting progress is in the Parent view.
+
 ## Navigation
 
 A left sidebar holds the options (Home, This term, Mixed practice, Weak spots, Times tables check, the eight topics, Trophies, Parent view). It can be folded down to icons (remembered per browser), and on phones it is a slide-out menu. It hides during a round so the question has the whole screen; the ✕ button leaves the round.
@@ -74,6 +89,7 @@ The look is a small token-based stylesheet (`css/style.css`, colours and sizes a
 - `js/visuals.js`: SVG/HTML for clocks, shapes, grids, charts
 - `js/skills-number.js`, `js/skills-other.js`: the question generators, one function per skill
 - `js/mtc.js`: times tables check questions, timings and tricky-fact tracking
+- `js/diagnostic.js`: the check-up engine (which question next, and what each result means)
 - `js/scheme.js`: skills per term (White Rose Year 4)
 - `js/rewards.js`: stars, day streak and badges
 - `css/style.css`, `css/font.css`: theme and bundled font

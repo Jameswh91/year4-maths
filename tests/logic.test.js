@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const dir = path.join(__dirname, '..', 'js');
 const load = (f) => vm.runInThisContext(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f });
-['core.js', 'visuals.js', 'skills-number.js', 'skills-other.js', 'mtc.js'].concat(fs.existsSync(path.join(dir, 'scheme.js')) ? ['scheme.js'] : [], fs.existsSync(path.join(dir, 'rewards.js')) ? ['rewards.js'] : []).forEach(load);
+['core.js', 'visuals.js', 'skills-number.js', 'skills-other.js', 'mtc.js', 'diagnostic.js'].concat(fs.existsSync(path.join(dir, 'scheme.js')) ? ['scheme.js'] : [], fs.existsSync(path.join(dir, 'rewards.js')) ? ['rewards.js'] : []).forEach(load);
 const M = globalThis.Maths;
 let failures = 0;
 const chk = (name, cond, extra) => { if (!cond) { failures++; console.log('FAIL', name, extra || ''); } };
@@ -42,6 +42,66 @@ const chk = (name, cond, extra) => { if (!cond) { failures++; console.log('FAIL'
   }
 })();
 
+/* ---------- Diagnostic engine ---------- */
+(function diagnostic() {
+  const D = M.diag;
+  /* Walk every possible answer path and check it ends within 3 questions, with the right verdict */
+  const expect = {
+    'Y':   null, 'N': null,
+    'YY':  'strong',                      // L2 right, L3 right
+    'YNY': 'secure',                      // L2 right, L3 wrong, L2 right again
+    'YNN': 'building',                    // L2 right, L3 wrong, L2 wrong
+    'NN':  'gap',                         // L2 wrong, L1 wrong
+    'NYY': 'building',                    // L2 wrong, L1 right, L2 right
+    'NYN': 'building',                    // L2 wrong, L1 right, L2 wrong
+  };
+  const run = (path) => {
+    const hist = []; let guard = 0;
+    for (const ch of path) {
+      const p = D.plan(hist);
+      if (p.done) return { done: p.done, hist, early: true };
+      hist.push({ lvl: p.ask, ok: ch === 'Y' });
+      if (guard++ > 5) break;
+    }
+    return { plan: D.plan(hist), hist };
+  };
+  Object.keys(expect).forEach((path) => {
+    const r = run(path);
+    if (expect[path]) chk('diag: path ' + path + ' -> ' + expect[path], r.plan && r.plan.done === expect[path], JSON.stringify(r.plan));
+    else chk('diag: path ' + path + ' asks another question', r.plan && r.plan.ask, JSON.stringify(r.plan));
+  });
+  chk('diag: first question is level 2', D.plan([]).ask === 2);
+  chk('diag: after L2 right, asks L3', D.plan([{ lvl: 2, ok: true }]).ask === 3);
+  chk('diag: after L2 wrong, asks L1', D.plan([{ lvl: 2, ok: false }]).ask === 1);
+  chk('diag: re-check after a wobble asks L2', D.plan([{ lvl: 2, ok: true }, { lvl: 3, ok: false }]).ask === 2 && D.plan([{ lvl: 2, ok: false }, { lvl: 1, ok: true }]).ask === 2);
+  // exhaustive: every sequence of answers terminates in at most 3 questions and never asks outside levels 1-3
+  for (let mask = 0; mask < 8; mask++) {
+    const hist = []; let asked = 0;
+    for (let i = 0; i < 6; i++) {
+      const p = D.plan(hist); if (p.done) break;
+      chk('diag: asks a valid level', [1, 2, 3].includes(p.ask), p.ask);
+      hist.push({ lvl: p.ask, ok: !!((mask >> i) & 1) }); asked++;
+    }
+    chk('diag: terminates within 3 questions (mask ' + mask + ')', asked <= 3 && D.plan(hist).done, asked);
+  }
+  // one lucky guess or slip cannot settle a skill: 'secure' always needs two level-2 answers right
+  chk('diag: a single L2 right never gives secure', !['Y', 'YN'].some((p) => run(p).plan && run(p).plan.done === 'secure'));
+  // applying results to a skill record
+  const rec = { lvl: 1, n: 5, c: 4, streak: 3, recent: [1, 1, 1, 1, 1, 1, 1, 1, 1] };
+  D.apply(rec, 'gap', [{ lvl: 2, ok: false }, { lvl: 1, ok: false }]);
+  chk('diag.apply: gap sets level 1, counts the answers and resets streak', rec.lvl === 1 && rec.n === 7 && rec.c === 4 && rec.streak === 0 && rec.recent.length === 10 && rec.recent.slice(-2).join() === '0,0', JSON.stringify(rec));
+  const r2 = D.apply({ lvl: 1, n: 0, c: 0, streak: 0, recent: [] }, 'strong', [{ lvl: 2, ok: true }, { lvl: 3, ok: true }]);
+  chk('diag.apply: strong sets level 3', r2.lvl === 3 && r2.n === 2 && r2.c === 2);
+  // topic summary and focus
+  const t = M.topics.find((x) => x.id === 'fractions');
+  const ds = {}; t.skills.slice(0, 3).forEach((s, i) => { ds[s.id] = { status: ['strong', 'gap', 'building'][i] }; });
+  const sum = D.topicSummary(t, ds);
+  chk('diag.topicSummary: counts and completeness', sum.checked === 3 && sum.total === t.skills.length && !sum.complete && sum.counts.gap === 1 && sum.counts.strong === 1 && sum.counts.building === 1);
+  t.skills.forEach((s) => { ds[s.id] = ds[s.id] || { status: 'secure' }; });
+  chk('diag.topicSummary: complete when every skill checked', D.topicSummary(t, ds).complete && D.topicsComplete(M.topics, ds) === 1);
+  chk('diag.focus: gaps before building, strong/secure excluded', D.focus(ds).join() === [t.skills[1].id, t.skills[2].id].join(), D.focus(ds).join());
+})();
+
 /* ---------- Term scheme (added in a later commit) ---------- */
 if (M.scheme) (function scheme() {
   const ids = new Set(); M.topics.forEach((t) => t.skills.forEach((s) => ids.add(s.id)));
@@ -63,7 +123,7 @@ if (M.scheme) (function scheme() {
 if (M.rewards) (function rewards() {
   const R = M.rewards;
   const D = (y, m, d) => new Date(y, m - 1, d, 9, 0);
-  const fresh = () => ({ skills: {}, sessions: [], mtc: { history: [], facts: {} }, days: {}, stars: 0, badges: {} });
+  const fresh = () => ({ skills: {}, sessions: [], mtc: { history: [], facts: {} }, days: {}, stars: 0, badges: {}, diag: { skills: {} } });
   chk('rewards: dayKey format', R.dayKey(D(2026, 3, 5)) === '2026-03-05');
   const days = (...ds) => { const o = {}; ds.forEach((d) => { o[R.dayKey(d)] = 1; }); return o; };
   const today = D(2026, 12, 10);
@@ -109,6 +169,13 @@ if (M.rewards) (function rewards() {
   st = fresh(); st.sessions.push({}); M.topics[0].skills.forEach((k) => { st.skills[k.id] = { lvl: 2, n: 5, c: 5, streak: 0, recent: [1, 1, 1] }; });
   chk('badges: topic master', R.evaluate(st, { kind: 'session', score: 5, total: 10 }).some((b) => b.id === 'topic-master'));
   st = fresh(); st.sessions.push({}); st.stars = 25; chk('badges: star collector', R.evaluate(st, { kind: 'session', score: 5, total: 10 }).some((b) => b.id === 'stars-25'));
+  st = fresh(); st.sessions.push({}); M.topics[1].skills.forEach((k) => { st.diag.skills[k.id] = { status: 'secure' }; });
+  got = R.evaluate(st, { kind: 'diag', score: 5, total: 10 }).map((b) => b.id);
+  chk('badges: gap finder after one full topic check-up, not detective', got.includes('checkup') && !got.includes('detective'), got.join());
+  st = fresh(); st.sessions.push({}); M.topics.forEach((t) => t.skills.forEach((k) => { st.diag.skills[k.id] = { status: 'gap' }; }));
+  chk('badges: detective after every topic', R.evaluate(st, { kind: 'diag', score: 5, total: 10 }).some((b) => b.id === 'detective'));
+  st = fresh(); st.sessions.push({}); M.topics[0].skills.slice(0, 2).forEach((k) => { st.diag.skills[k.id] = { status: 'secure' }; });
+  chk('badges: a partly finished check-up earns nothing', !R.evaluate(st, { kind: 'diag', score: 2, total: 4 }).some((b) => b.id === 'checkup'));
   chk('skillStars: 0 untried, 3 needs level 3 + 80% recent', R.skillStars(undefined) === 0 && R.skillStars({ lvl: 3, n: 9, recent: [1, 1, 1, 1, 1, 0] }) === 3 && R.skillStars({ lvl: 3, n: 9, recent: [1, 0, 0, 1, 1, 0] }) === 2 && R.skillStars({ lvl: 1, n: 2, recent: [1, 1] }) === 1);
 })();
 
