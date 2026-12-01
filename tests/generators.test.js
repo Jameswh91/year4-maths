@@ -7,7 +7,7 @@ const path = require('path');
 const vm = require('vm');
 
 const dir = path.join(__dirname, '..', 'js');
-['core.js', 'visuals.js', 'skills-number.js', 'skills-other.js'].forEach((f) =>
+['core.js', 'visuals.js', 'support.js', 'skills-number.js', 'skills-other.js'].forEach((f) =>
   vm.runInThisContext(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f })
 );
 const M = globalThis.Maths;

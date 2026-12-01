@@ -49,13 +49,26 @@
   }
 
   function pvMoreLess(L) {
-    const step = [10, 100, 1000][L - 1];
-    const base = L === 1 ? rnd(101, 989) : L === 2 ? rnd(1001, 9890) : rnd(1001, 9999);
-    let more = U.chance(0.5);
-    if (more && base + step > 10000) more = false;
-    const ans = more ? base + step : base - step;
+    const step = [10, 100, 1000][L - 1], unit = step * 10;
+    const [lo, hi] = L === 1 ? [101, 989] : L === 2 ? [1001, 9890] : [1001, 9999];
+    const more = U.chance(0.5);
+    const crosses = (b, a) => step < 1000 && Math.floor(b / unit) !== Math.floor(a / unit); // e.g. 493 + 10 crosses a hundred
+    const wantCross = step < 1000 && U.chance(0.45);
+    let base, ans, g = 0;
+    do {
+      if (wantCross) {
+        const k = rnd(Math.ceil((lo + step) / unit) + 1, Math.floor(hi / unit));
+        const o = rnd(0, step - 1);
+        base = more ? k * unit - step + o : k * unit + o;
+      } else base = rnd(lo, hi);
+      ans = more ? base + step : base - step;
+      g++;
+    } while ((base < lo || base > hi || ans < 1 || ans > 10000 || crosses(base, ans) !== wantCross) && g < 400);
+    const cross = crosses(base, ans);
     return Q(`What is <b>${n(step)}</b> ${more ? 'more' : 'less'} than <b>${n(base)}</b>?`, ans, {
       explain: `${more ? 'Add' : 'Take away'} ${n(step)}: ${n(base)} ${more ? '+' : '−'} ${n(step)} = <b>${n(ans)}</b>. Watch the digit in the ${placeNames[Math.log10(step)]} column change.`,
+      sig: `ml:${more ? '+' : '-'}${step}:${cross ? 'x' : '-'}`,
+      meta: { kind: 'moreless', base, step, more },
     });
   }
 
@@ -174,7 +187,10 @@
       else if (L === 2) { a = rnd(1000, 8999); b = rnd(100, 9999 - a); }
       else { a = rnd(2000, 7999); b = rnd(1000, 9999 - a); }
     } while (carries(a, b) < (L === 3 ? 2 : 1) && g++ < 60);
-    return Q(`${n(a)} + ${n(b)} = ?`, a + b, { explain: `Add in columns:<br>${addSteps(a, b)}<br>Answer: <b>${n(a + b)}</b>` });
+    return Q(`${n(a)} + ${n(b)} = ?`, a + b, {
+      explain: `Add in columns:<br>${addSteps(a, b)}<br>Answer: <b>${n(a + b)}</b>`,
+      sig: 'ad:' + M.support.carryCols(a, b).join(''), meta: { kind: 'add', a, b },
+    });
   }
 
   function asSub(L) {
@@ -186,6 +202,7 @@
     } while (borrows(a, b) < (L === 3 ? 2 : 1) && g++ < 80);
     return Q(`${n(a)} − ${n(b)} = ?`, a - b, {
       explain: `Subtract in columns, exchanging (borrowing) when the top digit is smaller.<br>Check by adding: ${n(a - b)} + ${n(b)} = ${n(a)}. Answer: <b>${n(a - b)}</b>`,
+      sig: 'sb:' + M.support.borrowCols(a, b).join('') + (M.support.borrowThroughZero(a, b) ? 'z' : ''), meta: { kind: 'sub', a, b },
     });
   }
 
