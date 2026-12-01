@@ -448,7 +448,7 @@
   /* ---------- PRACTICE ---------- */
   function start(label, pool, opts) {
     stopMtc(); DG = null;
-    S = { label, pool, opts: opts || {}, i: 0, total: SESSION_LEN, results: [], streak: 0, best: 0, used: {}, seen: new Set(), changes: [], q: null, answered: false };
+    S = { label, pool, opts: opts || {}, i: 0, total: SESSION_LEN, results: [], streak: 0, best: 0, used: {}, seen: new Set(), changes: [], q: null, answered: false, isTwin: false, offerTwin: false, supported: [] };
     nextQuestion();
   }
 
@@ -466,6 +466,7 @@
   }
 
   function nextQuestion() {
+    S.isTwin = false; S.offerTwin = false;
     if (S.i >= S.total) return results();
     let q, id, tries = 0;
     do {
@@ -497,12 +498,13 @@
       <div class="playbar">
         <button class="iconbtn" id="quit" aria-label="Stop practising">${ico('close', 20)}</button>
         <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${S.total}" aria-valuenow="${S.i}"><i style="width:${pct}%"></i></div>
-        <div class="counter"><b>${S.i + 1}</b>/${S.total}</div>
+        <div class="counter">${S.isTwin ? 'Similar question' : `<b>${S.i + 1}</b>/${S.total}`}</div>
         <div class="streak">${streakHTML(S.streak)}</div>
       </div>
       <div class="qwrap${prefs.workings ? ' open' : ''}">
       <div class="qcard">
         ${qhead(esc(t.title))}
+        ${S.isTwin ? '<div class="twinbanner">Your turn: a similar one. Use what you just saw.</div>' : ''}
         <div class="prompt">${q.prompt}</div>
         ${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
         <form id="ans" autocomplete="off">
@@ -536,31 +538,61 @@
     const input = $app.querySelector('#a');
     const val = input.value.trim();
     if (!val) { input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus(); return; }
-    const q = S.q, ok = M.check(q, val);
+    const q = S.q, ok = M.check(q, val), twin = !!S.isTwin;
     S.answered = true;
-    S.results.push({ skill: q.skill, ok, given: val, prompt: q.prompt, answer: M.answerHTML(q) });
-    S.streak = ok ? S.streak + 1 : 0;
-    S.best = Math.max(S.best, S.streak);
-    record(q.skill, ok);
-    S.i++;
+    if (twin) {
+      // a supported retry: kept apart from her first-try answers, so help cannot inflate her level or score
+      recordSupport(q.skill, ok);
+      S.supported.push({ skill: q.skill, ok });
+    } else {
+      S.results.push({ skill: q.skill, ok, given: val, prompt: q.prompt, answer: M.answerHTML(q) });
+      S.streak = ok ? S.streak + 1 : 0;
+      S.best = Math.max(S.best, S.streak);
+      record(q.skill, ok);
+      S.i++;
+    }
     input.disabled = true;
     const last = S.i >= S.total;
+    S.offerTwin = !ok && !twin;
+    const worked = !ok ? M.support.worked(q) : null;
     const fb = $app.querySelector('#fb');
+    const headline = twin ? (ok ? 'Yes! You have got the idea.' : 'Not quite this time.') : ok ? U.pick(PRAISE) + (S.streak >= 3 ? ' ' + S.streak + ' in a row!' : '') : U.pick(TRY);
     fb.innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}"><span class="fbicon">${ico(ok ? 'check' : 'close', 18)}</span><div>
-      <strong class="t">${ok ? U.pick(PRAISE) + (S.streak >= 3 ? ' ' + S.streak + ' in a row!' : '') : U.pick(TRY)}</strong>
+      <strong class="t">${headline}</strong>
       ${ok ? '' : `<div>The answer is <b>${M.answerHTML(q)}</b>.</div>`}
-      <div class="why">${q.explain || ''}</div></div></div>
-      <div class="actions"><button class="btn big" id="next" type="button">${last ? 'See my results' : 'Next'}${ico('arrow', 18)}</button></div>`;
+      ${worked ? `<div class="worked"><p class="wk-title">Let's look at it step by step</p>${worked.html}${worked.keepExplain ? `<div class="why">${q.explain || ''}</div>` : ''}</div>` : `<div class="why">${ok ? '' : (q.explain || '')}</div>`}
+      ${ok && twin ? '<div class="why">That is the same idea as the one you just missed, and you did it by yourself.</div>' : ''}</div></div>
+      <div class="actions">${S.offerTwin ? `<button class="btn big" id="twinBtn" type="button">Try a similar one${ico('arrow', 18)}</button>` : ''}
+        <button class="btn big${S.offerTwin ? ' ghost' : ''}" id="next" type="button">${last ? 'See my results' : S.offerTwin ? 'Skip' : 'Next'}${S.offerTwin ? '' : ico('arrow', 18)}</button></div>`;
     const chk = $app.querySelector('#check'); if (chk) chk.classList.add('hide');
-    const next = $app.querySelector('#next');
-    next.addEventListener('click', advance);
-    setTimeout(() => next.focus(), 30);
+    const next = $app.querySelector('#next'), twinBtn = $app.querySelector('#twinBtn');
+    next.addEventListener('click', () => { S.offerTwin = false; nextQuestion(); });
+    if (twinBtn) twinBtn.addEventListener('click', startTwin);
+    setTimeout(() => (twinBtn || next).focus(), 30);
     // update progress bar + streak display
     const bar = $app.querySelector('.progress > i'); if (bar) bar.style.width = Math.round((S.i / S.total) * 100) + '%';
     const st = $app.querySelector('.streak'); if (st) st.innerHTML = streakHTML(S.streak);
   }
 
-  function advance() { if (S && S.answered) nextQuestion(); }
+  /* A similar question with the same structure, after a mistake. It does not use up one of the round's questions. */
+  function startTwin() {
+    const orig = S.q, info = SK[orig.skill], lvl = orig.lvl || rec(orig.skill).lvl;
+    const tw = M.support.twin(info.skill, orig, lvl);
+    tw.skill = orig.skill; tw.lvl = lvl; tw.uid = newUid();
+    S.isTwin = true; S.offerTwin = false; S.q = tw; S.answered = false;
+    drawQuestion();
+  }
+
+  /* Enter after a mistake goes to the similar question; after anything else, to the next one */
+  function advance() { if (!S || !S.answered) return; if (S.offerTwin) startTwin(); else nextQuestion(); }
+
+  /* Supported retries (similar questions after a mistake) are counted separately from first tries */
+  function recordSupport(id, ok) {
+    const r = rec(id);
+    r.sup = r.sup || { n: 0, c: 0 };
+    r.sup.n++; if (ok) r.sup.c++;
+    save();
+  }
 
   /* Update stored progress and adapt the level for this skill */
   function record(id, ok) {
@@ -584,13 +616,14 @@
     store.sessions.push({ ts: Date.now(), label: S.label, score, total: S.total });
     if (store.sessions.length > 60) store.sessions.shift();
     save();
-    const rw = reward({ kind: 'session', score, total: S.total, best: S.best, term: !!S.opts.term });
+    const recovered = S.supported.filter((x) => x.ok).length;
+    const rw = reward({ kind: 'session', score, total: S.total, best: S.best, term: !!S.opts.term, recovered });
     const msg = score === S.total ? 'Perfect score!' : score >= 8 ? 'Fantastic work!' : score >= 6 ? 'Really good effort!' : score >= 4 ? 'Good try. Practice makes progress!' : 'Every go makes you better. Try again!';
     const wrong = S.results.filter((r) => !r.ok);
     const ups = S.changes.filter((c) => c.dir === 'up');
     const bySkill = {};
     S.results.forEach((r) => { (bySkill[r.skill] = bySkill[r.skill] || { ok: 0, n: 0 }); bySkill[r.skill].n++; if (r.ok) bySkill[r.skill].ok++; });
-    const pool = S.pool, label = S.label, opts = S.opts;
+    const pool = S.pool, label = S.label, opts = S.opts, supported = S.supported.slice();
     screen = { name: 'results' };
     set(`
       <section class="panel result">
@@ -606,6 +639,8 @@
       </section>
       ${wrong.length ? `<section class="panel"><h2 class="ptitle">Have another look at these</h2><ul class="review">${wrong.map((r) =>
         `<li><span class="mark n">${ico('close', 16)}</span><div>${r.prompt}<br><small>You typed: ${esc(r.given)} · Answer: <b>${r.answer}</b></small></div></li>`).join('')}</ul></section>` : ''}
+      ${supported.length ? `<section class="panel"><h2 class="ptitle">After a worked example</h2><p class="hint" style="margin-top:-4px">These were extra, similar questions after a mistake. They do not change your score.</p><ul class="review">${supported.map((x) =>
+        `<li><span class="mark ${x.ok ? 'y' : 'a'}">${x.ok ? ico('check', 16) : '~'}</span><div>${esc(SK[x.skill].skill.name)} <small>· ${x.ok ? 'you got the next one' : 'still tricky, try it again soon'}</small></div></li>`).join('')}</ul></section>` : ''}
       <section class="panel"><h2 class="ptitle">How each skill went</h2><ul class="review">${Object.keys(bySkill).map((id) =>
         `<li><span class="mark ${bySkill[id].ok === bySkill[id].n ? 'y' : bySkill[id].ok ? 'a' : 'n'}">${bySkill[id].ok === bySkill[id].n ? ico('check', 16) : bySkill[id].ok ? '~' : ico('close', 16)}</span><div>${esc(SK[id].skill.name)} <small>· ${bySkill[id].ok}/${bySkill[id].n}</small></div></li>`).join('')}</ul></section>`);
     S = null;
@@ -618,10 +653,10 @@
     stopMtc();
     screen = { name: 'parent' };
     const rows = M.topics.map((t) => {
-      const head = `<tr class="tp"><td colspan="5">${t.icon} ${t.title}</td></tr>`;
+      const head = `<tr class="tp"><td colspan="6">${t.icon} ${t.title}</td></tr>`;
       const body = t.skills.map((s) => {
         const r = store.skills[s.id];
-        return `<tr><td>${esc(s.name)}</td><td><select class="lvlsel" data-lvl="${s.id}" aria-label="Level for ${esc(s.name)}">${[1, 2, 3].map((l) => `<option value="${l}"${(r ? r.lvl : 1) === l ? ' selected' : ''}>Level ${l}</option>`).join('')}</select></td><td>${r && r.n ? pillFor(recentAcc(r), r.n) : pillFor(0, 0)}</td><td>${r && r.n ? Math.round((r.c / r.n) * 100) + '% of ' + r.n : '–'}</td><td>${statusPill(s.id) || '<span class="pill n">–</span>'}</td></tr>`;
+        return `<tr><td>${esc(s.name)}</td><td><select class="lvlsel" data-lvl="${s.id}" aria-label="Level for ${esc(s.name)}">${[1, 2, 3].map((l) => `<option value="${l}"${(r ? r.lvl : 1) === l ? ' selected' : ''}>Level ${l}</option>`).join('')}</select></td><td>${r && r.n ? pillFor(recentAcc(r), r.n) : pillFor(0, 0)}</td><td>${r && r.n ? Math.round((r.c / r.n) * 100) + '% of ' + r.n : '–'}</td><td title="Similar questions answered right after a worked example">${r && r.sup && r.sup.n ? r.sup.c + ' of ' + r.sup.n : '–'}</td><td>${statusPill(s.id) || '<span class="pill n">–</span>'}</td></tr>`;
       }).join('');
       return head + body;
     }).join('');
@@ -649,7 +684,7 @@
       <details class="panel fold" id="allSkills">
         <summary><h2 class="ptitle">All skills</h2><span class="hint">${ALL.length} skills · levels and results</span><span class="nchev">${ico('chev', 18)}</span></summary>
         <p><small>Levels adjust automatically (up after 4 right in a row, down after 2 wrong in the last 3), or set a starting level yourself. "Recent" is the last 10 answers.</small></p>
-        <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Level</th><th>Recent</th><th>Overall</th><th>Check-up</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Level</th><th>Recent</th><th>Overall</th><th>After help</th><th>Check-up</th></tr></thead><tbody>${rows}</tbody></table></div>
       </details>
       <div class="panel"><h2 class="ptitle">Settings</h2>
         <div class="name-form inline"><span><b>Learner:</b> ${esc(store.name || 'Not named yet')}${db.order.length > 1 ? ` · ${db.order.length} learners on this device` : ''}</span><button class="btn ghost small" id="switchLearner">Switch or add a learner</button></div>

@@ -193,3 +193,26 @@
     );
   };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* ----- Place value chart: counters in Th / H / T / O columns. counts[p] = how many counters in place p
+       (0 = ones ... 4 = ten thousands). o.cols = places to show, highest first. o.changed / o.over = places to highlight ----- */
+(function (root) {
+  'use strict';
+  const V = root.Maths.visuals;
+  const LABEL = ['O', 'T', 'H', 'Th', 'TTh'], NAME = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands'];
+  V.pvChart = function (counts, o) {
+    o = o || {};
+    const cols = o.cols || [3, 2, 1, 0], changed = o.changed || [], over = o.over || [];
+    const say = cols.map((p) => `${counts[p] || 0} ${NAME[p]}`).join(', ');
+    let h = `<div class="pvc" role="img" aria-label="Place value chart: ${say}">`;
+    cols.forEach((p) => {
+      const c = counts[p] || 0, inGroup = Math.min(c, 10), extra = c - inGroup;
+      const disc = `<i class="disc d${p}"></i>`;
+      const group = c >= 10 || over.indexOf(p) !== -1;
+      h += `<div class="pvcell${changed.indexOf(p) !== -1 ? ' chg' : ''}"><div class="pvh">${LABEL[p]}</div>` +
+        `<div class="pvd">${group ? `<span class="grp">${disc.repeat(inGroup)}</span>` : disc.repeat(inGroup)}${extra > 0 ? disc.repeat(extra) : ''}</div>` +
+        `<b class="pvn">${c}</b></div>`;
+    });
+    return h + '</div>';
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

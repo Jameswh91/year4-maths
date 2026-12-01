@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const dir = path.join(__dirname, '..', 'js');
 const load = (f) => vm.runInThisContext(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f });
-['core.js', 'visuals.js', 'skills-number.js', 'skills-other.js', 'mtc.js', 'diagnostic.js'].concat(fs.existsSync(path.join(dir, 'scheme.js')) ? ['scheme.js'] : [], fs.existsSync(path.join(dir, 'rewards.js')) ? ['rewards.js'] : [], ['flags.js', 'backup.js']).forEach(load);
+['core.js', 'visuals.js', 'support.js', 'skills-number.js', 'skills-other.js', 'mtc.js', 'diagnostic.js'].concat(fs.existsSync(path.join(dir, 'scheme.js')) ? ['scheme.js'] : [], fs.existsSync(path.join(dir, 'rewards.js')) ? ['rewards.js'] : [], ['flags.js', 'backup.js']).forEach(load);
 const M = globalThis.Maths;
 let failures = 0;
 const chk = (name, cond, extra) => { if (!cond) { failures++; console.log('FAIL', name, extra || ''); } };
@@ -102,6 +102,110 @@ const chk = (name, cond, extra) => { if (!cond) { failures++; console.log('FAIL'
   chk('diag.focus: gaps before building, strong/secure excluded', D.focus(ds).join() === [t.skills[1].id, t.skills[2].id].join(), D.focus(ds).join());
 })();
 
+/* ---------- Support after a mistake: twins and worked steps ---------- */
+(function support() {
+  const S = M.support, V = M.visuals;
+  const skill = (id) => { for (const t of M.topics) for (const k of t.skills) if (k.id === id) return k; };
+  const val = (c) => c.reduce((a, v, i) => a + v * Math.pow(10, i), 0);
+  const plain = (h) => h.replace(/<[^>]+>/g, '').replace(/,/g, '');
+  // ---- independent structure checks (digit strings, not the module's own arithmetic)
+  const carryIdx = (a, b) => { const A = String(a).split('').reverse().map(Number), B = String(b).split('').reverse().map(Number), out = []; let c = 0; for (let i = 0; i < Math.max(A.length, B.length); i++) { const s = (A[i] || 0) + (B[i] || 0) + c; c = s >= 10 ? 1 : 0; if (c) out.push(i); } return out; };
+  const borrowIdx = (a, b) => { const A = String(a).split('').reverse().map(Number), B = String(b).split('').reverse().map(Number), out = []; let br = 0; for (let i = 0; i < A.length; i++) { const x = A[i] - br, y = B[i] || 0; if (x < y) { br = 1; out.push(i); } else br = 0; } return out; };
+
+  // ---- the counter simulation: value is conserved by every exchange, and the end is the right answer
+  const check = (base, step, more) => {
+    const r = S.simulate(base, step, more), want = more ? base + step : base - step;
+    chk(`simulate ${base} ${more ? '+' : '-'} ${step}: ends at ${want}`, r.answer === want && val(r.states[r.states.length - 1].counts) === want, JSON.stringify(r.answer));
+    chk(`simulate ${base} ${more ? '+' : '-'} ${step}: starts at the number`, val(r.states[0].counts) === base);
+    for (let i = 2; i < r.states.length; i++) {
+      const exchange = /swap/i.test(r.states[i].note);
+      if (exchange) chk(`simulate ${base}: an exchange keeps the value (${base} ${more ? '+' : '-'} ${step}, step ${i})`, val(r.states[i].counts) === val(r.states[i - 1].counts));
+    }
+    // the digit of the step column moves by exactly one at the start
+    return r;
+  };
+  let r = check(493, 10, true);
+  chk('simulate 493 + 10: add, make ten tens, swap', r.states.length === 3 && r.states[1].counts[1] === 10 && r.states[1].over.join() === '1' && r.states[2].counts.slice(0, 4).join() === '3,0,5,0' && /10 tens/.test(r.states[1].note + r.states[2].note), JSON.stringify(r.states.map((x) => x.counts.slice(0, 4))));
+  r = check(586, 10, true); chk('simulate 586 + 10: no exchange needed (2 steps, 596)', r.states.length === 2 && r.states[1].counts.slice(0, 4).join() === '6,9,5,0');
+  r = check(503, 10, false); chk('simulate 503 - 10: swap a hundred for ten tens first', r.states.length === 3 && /no tens to take away/.test(r.states[1].note) && r.states[1].counts[1] === 10 && r.states[1].counts[2] === 4 && r.states[2].counts.slice(0, 4).join() === '3,9,4,0');
+  r = check(4993, 10, true); chk('simulate 4993 + 10: chain of exchanges to 5003', r.states.length === 4 && r.answer === 5003);
+  r = check(1003, 10, false); chk('simulate 1003 - 10: exchange passes through a zero (to 993)', r.answer === 993 && r.states.length === 4);
+  r = check(9000, 1000, true); chk('simulate 9000 + 1000 reaches 10,000 (ten thousands column)', r.answer === 10000 && r.states[r.states.length - 1].counts[4] === 1);
+  check(5000, 100, false); check(9990, 10, true); check(9999, 1, true) || 0;
+  let simCount = 0;
+  for (let i = 0; i < 3000; i++) {
+    const step = [10, 100, 1000][i % 3], more = i % 2 === 0; let base;
+    do { base = 100 + Math.floor(Math.random() * 9900); } while (more ? base + step > 10000 : base - step < 1);
+    const rr = S.simulate(base, step, more); simCount++;
+    if (rr.answer !== (more ? base + step : base - step) || rr.states.some((x) => x.counts.some((v) => v < 0 || !Number.isInteger(v)))) { chk(`simulate random ${base} ${more ? '+' : '-'} ${step}`, false, JSON.stringify(rr.answer)); break; }
+  }
+  chk('simulate: 3000 random cases all correct with no negative or fractional counters', simCount === 3000);
+  chk('support.carryCols and borrowCols agree with an independent digit-by-digit check', (() => { for (let i = 0; i < 4000; i++) { const a = 100 + Math.floor(Math.random() * 9899), b = 100 + Math.floor(Math.random() * 9899); if (S.carryCols(a, b).join() !== carryIdx(a, b).join()) return false; const hi = Math.max(a, b), lo = Math.min(a, b); if (hi !== lo && S.borrowCols(hi, lo).join() !== borrowIdx(hi, lo).join()) return false; } return true; })());
+
+  // ---- the question generators describe their structure correctly
+  let crossed = 0, total = 0, badSig = 0;
+  for (const L of [1, 2, 3]) for (let i = 0; i < 600; i++) {
+    const q = skill('pv-moreless').gen(L), m = q.meta, ans = Number(q.answer);
+    const parsed = q.prompt.match(/What is <b>(\d+)<\/b> (more|less) than <b>(\d+)<\/b>/);
+    const step = Number(parsed[1]), more = parsed[2] === 'more', base = Number(parsed[3]);
+    const cross = step < 1000 && Math.floor(base / (step * 10)) !== Math.floor(ans / (step * 10));
+    if (q.sig !== `ml:${more ? '+' : '-'}${step}:${cross ? 'x' : '-'}` || m.base !== base || m.step !== step || m.more !== more) badSig++;
+    if (L === 1) { total++; if (cross) crossed++; }
+    if (ans < 1 || ans > 10000) badSig++;
+  }
+  chk('pv-moreless: sig and meta always match the question', badSig === 0, badSig);
+  chk('pv-moreless: about 45% of level 1 questions cross a boundary (the tricky case): ' + Math.round(100 * crossed / total) + '%', crossed / total > 0.3 && crossed / total < 0.6);
+  chk('pv-moreless: 1000s never claim to cross (no thousands boundary in range)', (() => { for (let i = 0; i < 300; i++) { const q = skill('pv-moreless').gen(3); if (q.meta.step === 1000 && q.sig.endsWith('x')) return false; } return true; })());
+  chk('as-add / as-sub: sig is the carry / exchange pattern, checked independently', (() => { for (const L of [1, 2, 3]) for (let i = 0; i < 400; i++) {
+    const qa = skill('as-add').gen(L), pa = qa.prompt.replace(/,/g, '').match(/(\d+) \+ (\d+)/); if (qa.sig !== 'ad:' + carryIdx(Number(pa[1]), Number(pa[2])).join('')) return false;
+    const qs = skill('as-sub').gen(L), ps = qs.prompt.replace(/,/g, '').match(/(\d+) − (\d+)/); const cols = borrowIdx(Number(ps[1]), Number(ps[2])); if (!qs.sig.startsWith('sb:' + cols.join(''))) return false;
+  } return true; })());
+
+  // ---- twins
+  const test = (id, L) => {
+    let bad = 0;
+    for (let i = 0; i < 150; i++) { const q = skill(id).gen(L), t = S.twin(skill(id), q, L); if (t.prompt === q.prompt || t.sig !== q.sig || !M.check(t, t.answer) || t.skill === 'x') bad++; }
+    chk(`twin ${id} level ${L}: a different question with the same structure`, bad === 0, bad);
+  };
+  [1, 2, 3].forEach((L) => { test('pv-moreless', L); test('as-add', L); test('as-sub', L); });
+  chk('twin of "adding across a hundred" is also across a hundred, never a plain one like 586 + 10', (() => {
+    for (let i = 0; i < 300; i++) { const q = skill('pv-moreless').gen(1); if (!q.sig.endsWith(':x')) continue; const t = S.twin(skill('pv-moreless'), q, 1); const m = t.meta; if (!t.sig.endsWith(':x') || Math.floor(m.base / (m.step * 10)) === Math.floor((m.more ? m.base + m.step : m.base - m.step) / (m.step * 10)) || t.meta.more !== q.meta.more) return false; } return true; })());
+  let twinBad = 0;
+  M.topics.forEach((t) => t.skills.forEach((k) => [1, 2, 3].forEach((L) => { for (let i = 0; i < 10; i++) { const q = k.gen(L), tw = S.twin(k, q, L); if (!tw || !tw.prompt || !M.check(tw, tw.answer)) twinBad++; } })));
+  chk('twin works for all 50 skills at every level (valid, answerable question)', twinBad === 0, twinBad);
+  const fake = { gen: () => ({ prompt: 'only one', answer: '1', kind: 'number' }) };
+  const t0 = Date.now(); const ft = S.twin(fake, fake.gen(), 1);
+  chk('twin of a skill that can only make one question still returns (no hang)', ft.prompt === 'only one' && Date.now() - t0 < 2000);
+
+  // ---- worked steps
+  const wk = (id, L, pred) => { for (let i = 0; i < 400; i++) { const q = skill(id).gen(L); if (!pred || pred(q)) return q; } return null; };
+  const charts = (h) => (h.match(/class="pvc"/g) || []).length;
+  let w = S.worked(wk('pv-moreless', 1, (q) => q.sig === 'ml:+10:x'));
+  chk('worked 493 + 10 style: three steps, three charts, exchange explained', w && charts(w.html) === 3 && /10 tens/.test(plain(w.html)) && /swap/.test(plain(w.html)) && !w.keepExplain, w && plain(w.html));
+  w = S.worked(wk('pv-moreless', 1, (q) => q.sig === 'ml:+10:-'));
+  chk('worked 586 + 10 style: two steps, no exchange', w && charts(w.html) === 2 && !/swap/.test(plain(w.html)));
+  w = S.worked(wk('pv-moreless', 1, (q) => q.sig === 'ml:-10:x'));
+  chk('worked 503 - 10 style: swap a hundred for ten tens', w && /no tens to take away/.test(plain(w.html)) && charts(w.html) >= 3);
+  let wBad = 0;
+  for (const id of ['pv-moreless', 'as-add', 'as-sub']) for (const L of [1, 2, 3]) for (let i = 0; i < 200; i++) {
+    const q = skill(id).gen(L), x = S.worked(q);
+    if (!x || !x.html || /NaN|undefined|Infinity|\[object|null/.test(x.html) || charts(x.html) < 2) { wBad++; continue; }
+    if (id === 'pv-moreless' && !plain(x.html).includes(String(q.answer))) wBad++;
+  }
+  chk('worked steps exist, are well formed and (for more/less) show the answer, for every generated question', wBad === 0, wBad);
+  w = S.worked(wk('as-add', 1)); const sum = (plain(w.html).match(/(\d+) \+ (\d+) = (\d+) /) || []);
+  chk('worked add: shows the first column that carries, with the right column total', w.keepExplain && sum.length && Number(sum[1]) + Number(sum[2]) === Number(sum[3]) && Number(sum[3]) >= 10, plain(w.html).slice(0, 160));
+  w = S.worked(wk('as-sub', 1)); chk('worked subtract: shows the exchange and the new total for the column', w.keepExplain && /cannot take/.test(plain(w.html)) && /Swap 1/.test(plain(w.html)), plain(w.html).slice(0, 200));
+  chk('worked steps are null for skills without them, and for junk', S.worked(skill('md-tables').gen(1)) === null && S.worked(null) === null && S.worked({}) === null && S.worked({ meta: { kind: 'nope' } }) === null);
+  chk('worked: a missing exchange (no carry) degrades to nothing instead of throwing', S.worked({ meta: { kind: 'add', a: 11, b: 22 } }) === null && S.worked({ meta: { kind: 'sub', a: 55, b: 22 } }) === null);
+
+  // ---- the chart
+  const c13 = V.pvChart([13, 0, 0, 0, 0], { cols: [1, 0], over: [0] });
+  chk('pvChart: 13 counters with ten grouped, and an accessible description', (c13.match(/class="disc d0"/g) || []).length === 13 && c13.includes('class="grp"') && c13.includes('aria-label="Place value chart: 0 tens, 13 ones"'), c13.slice(0, 160));
+  const c4 = V.pvChart([3, 9, 4, 0, 0], {}); chk('pvChart: four columns by default, no group under ten, digits shown', (c4.match(/class="pvcell/g) || []).length === 4 && !c4.includes('class="grp"') && c4.includes('<b class="pvn">9</b>'));
+  chk('pvChart: highlights the changed columns', (V.pvChart([0, 1, 0, 0, 0], { changed: [1] }).match(/pvcell chg/g) || []).length === 1);
+})();
+
 /* ---------- Reported questions (flags) ---------- */
 (function flags() {
   const F = M.flags;
@@ -170,6 +274,8 @@ const chk = (name, cond, extra) => { if (!cond) { failures++; console.log('FAIL'
   chk('backup.sanitize: name length capped, text kept as text', h.name.length === 30 && h.name.startsWith('<img'), h.name);
   chk('backup.sanitize: stars, term, levels, counts are clamped', h.stars === 1000000 && h.term === 'auto' && h.skills['md-tables'].lvl === 3 && h.skills['md-tables'].n === 0 && h.skills['md-tables'].c === 0 && h.skills['md-tables'].streak === 50 && J(h.skills['md-tables'].recent) === '[]', J(h.skills['md-tables']));
   chk('backup.sanitize: numeric strings are accepted, c <= n, recent is the last 10 bits, streak floor', h.skills['pv-round'].lvl === 2 && h.skills['pv-round'].n === 10 && h.skills['pv-round'].c === 10 && h.skills['pv-round'].streak === 0 && h.skills['pv-round'].recent.length === 10, J(h.skills['pv-round']));
+  const sup = B.sanitizeProfile({ skills: { 'md-tables': { lvl: 1, n: 5, c: 3, sup: { n: 3, c: 9 } }, 'pv-round': { lvl: 1, n: 2, c: 1, sup: 'x' }, 'as-add': { lvl: 1, n: 1, c: 0, sup: { n: -4, c: 'a' } }, 'as-sub': { lvl: 1, n: 1, c: 1 } } });
+  chk('backup.sanitize: supported-retry counts are kept, clamped (c <= n), and junk is dropped', J(sup.skills['md-tables'].sup) === '{"n":3,"c":3}' && !('sup' in sup.skills['pv-round']) && J(sup.skills['as-add'].sup) === '{"n":0,"c":0}' && !('sup' in sup.skills['as-sub']) && J(B.sanitizeProfile(sup)) === J(sup), J(sup.skills));
   chk('backup.sanitize: unknown skills and junk records dropped', Object.keys(h.skills).sort().join() === 'md-tables,pv-round', Object.keys(h.skills).join());
   chk('backup.sanitize: prototype pollution attempts have no effect', ({}).lvl === undefined && ({}).polluted === undefined && Object.getPrototypeOf(h.skills) === Object.prototype && !Object.keys(h.skills).includes('__proto__') && !Object.keys(h.skills).includes('constructor') && !Object.keys(h.badges).includes('__proto__'));
   chk('backup.sanitize: badges only known ids with numeric stamps', Object.keys(h.badges).sort().join() === 'on-fire,perfect' && h.badges['on-fire'] === 5 && h.badges.perfect === 0, J(h.badges));
@@ -266,6 +372,8 @@ if (M.rewards) (function rewards() {
   chk('badges: detective after every topic', R.evaluate(st, { kind: 'diag', score: 5, total: 10 }).some((b) => b.id === 'detective'));
   st = fresh(); st.sessions.push({}); M.topics[0].skills.slice(0, 2).forEach((k) => { st.diag.skills[k.id] = { status: 'secure' }; });
   chk('badges: a partly finished check-up earns nothing', !R.evaluate(st, { kind: 'diag', score: 2, total: 4 }).some((b) => b.id === 'checkup'));
+  st = fresh(); st.sessions.push({});
+  chk('badges: bounce back needs a similar question got right after a mistake', !R.evaluate(st, { kind: 'session', score: 5, total: 10 }).some((b) => b.id === 'bounce') && !R.evaluate(st, { kind: 'session', score: 5, total: 10, recovered: 0 }).some((b) => b.id === 'bounce') && R.evaluate(st, { kind: 'session', score: 5, total: 10, recovered: 1 }).some((b) => b.id === 'bounce'));
   chk('skillStars: 0 untried, 3 needs level 3 + 80% recent', R.skillStars(undefined) === 0 && R.skillStars({ lvl: 3, n: 9, recent: [1, 1, 1, 1, 1, 0] }) === 3 && R.skillStars({ lvl: 3, n: 9, recent: [1, 0, 0, 1, 1, 0] }) === 2 && R.skillStars({ lvl: 1, n: 2, recent: [1, 1] }) === 1);
 })();
 

@@ -43,7 +43,7 @@ The home screen highlights the topics normally taught this term, with a **This t
 
 ## Rewards
 
-Every finished round earns 1-3 stars (3 for 90%+). There is a day streak with a calendar, and 17 badges (first round, perfect round, level 3, times tables check scores, and so on) on the **My trophies** page. The parent view shows which days she practised.
+Every finished round earns 1-3 stars (3 for 90%+). There is a day streak with a calendar, and 18 badges (first round, perfect round, level 3, times tables check scores, and so on) on the **My trophies** page. The parent view shows which days she practised.
 
 ## How it behaves
 
@@ -59,6 +59,15 @@ node tests/logic.test.js        # times tables check, term mapping, rewards
 ```
 
 `generators.test.js` generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text.
+
+## Learning from a mistake
+
+After a wrong answer in practice she sees the question worked out step by step, then is offered **Try a similar one** (Enter does the same; **Skip** carries on). The similar question is a *twin*: the same skill and level with the same structure, so a missed "10 more than 493" (which crosses a hundred) gets another that crosses a hundred, not an easy one like 586 + 10.
+
+- **Worked steps** are drawn as counters in a place value chart for place value (10, 100, 1000 more or less, including swapping ten tens for a hundred) and for column addition and subtraction (the first carry or exchange). Other skills show their written explanation for now, and still get a twin.
+- **Recorded separately.** The first answer counts for her level, streak, weak spots, stars and the round's score exactly as before. The similar question is stored on the skill as "after help" (shown in the Parent view's All skills table) and never changes her level, so getting the twin right is not treated as mastery. The round's results list them in their own section, and a **Bounce back** badge rewards getting one right.
+- A twin is not one of the round's ten questions, so the progress bar does not move. Check-ups and the times tables check do not offer it.
+- To give a skill worked steps and a structure-matched twin, its generator adds `sig` (a short structure label) and `meta` (the numbers) to its questions; see `js/support.js`.
 
 ## Find my gaps (check-ups)
 
@@ -101,6 +110,7 @@ The look is a small token-based stylesheet (`css/style.css`, colours and sizes a
 - `js/visuals.js`: SVG/HTML for clocks, shapes, grids, charts
 - `js/skills-number.js`, `js/skills-other.js`: the question generators, one function per skill
 - `js/mtc.js`: times tables check questions, timings and tricky-fact tracking
+- `js/support.js`: twin questions and worked place-value steps for the "learning from a mistake" flow
 - `js/diagnostic.js`: the check-up engine (which question next, and what each result means)
 - `js/scheme.js`: skills per term (White Rose Year 4)
 - `js/rewards.js`: stars, day streak and badges
