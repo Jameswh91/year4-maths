@@ -75,6 +75,14 @@ One short, adaptive check-up per topic that finds what she already knows and wha
 
 A **Workings** button on practice and check-up questions opens a pad for jotting working out (column sums, partitioning, number lines), on squared or plain paper. It works with a finger, a stylus or a mouse (when a stylus is in use, a resting palm is ignored), with three pen colours, a rubber, undo and clear (undo also brings back a cleared pad). It sits beside the question on wide screens and below it on phones, stays visible next to the explanation after checking, and clears for the next question. Whether it is open, and the paper type, are remembered per device. It is deliberately left out of the times tables check, which has no workings in the real one. Workings are not saved.
 
+## Back up and restore
+
+Progress lives only in the browser, so the Parent view has a **Back up and restore** panel: download a backup file (everything, or just the current learner) and restore it later or on another device. Restoring shows a preview first, then lets you **add** the learners from the file as new ones (nothing is overwritten, and clashing names get "(restored)") or **replace** everything on the device. The file is treated as untrusted: it is checked and cleaned (types, ranges, only known skills and badges, no scripts or prototype tricks), anything that isn't a backup is refused with a reason and nothing changes, and files over 5 MB or with more than 12 learners are limited. Backups are plain JSON and contain no device settings.
+
+## Reporting a question
+
+Questions are generated, so some will be odd. Every practice and check-up question has a small **Report** button (not in the timed times tables check): pick what's wrong (answer, unclear, picture, difficulty, other), add an optional note, save. The Parent view lists the reports, with **Copy for sending** (readable text with the skill id, level, question, expected answer and what she typed) and **Download with pictures** (JSON including the SVG, for picture problems). Reports are about the questions, not the child: they hold no name and are shared by every learner on the device. The newest 60 are kept.
+
 ## Learners
 
 More than one child can use the same browser: the sidebar footer switches learner or adds one, and each has their own levels, stars, badges and check-up results. Older single-learner saves are migrated automatically. Progress is still stored only in that browser on that device. Removing a learner or resetting progress is in the Parent view.

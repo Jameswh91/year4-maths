@@ -1,0 +1,112 @@
+/* Backup and restore. A backup is a JSON file of the learners' progress (and any reported questions).
+   Restoring treats the file as untrusted: every field is checked and clamped, only known skill, badge and
+   topic ids are kept, and anything unexpected is dropped. Pure logic (no DOM) so it can be tested in node. */
+(function (root) {
+  'use strict';
+  const M = (root.Maths = root.Maths || {});
+  const B = (M.backup = {});
+
+  B.FORMAT = 'year4-maths-backup';
+  B.VERSION = 1;
+  B.MAX_BYTES = 5 * 1024 * 1024;
+  B.MAX_LEARNERS = 12;
+
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const int = (v, lo, hi, d) => { v = Number(v); if (!Number.isFinite(v)) return d; return Math.min(hi, Math.max(lo, Math.round(v))); };
+  const str = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, n) : '');
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const skillIds = () => { const s = new Set(); M.topics.forEach((t) => t.skills.forEach((k) => s.add(k.id))); return s; };
+  const badgeIds = () => new Set(((M.rewards && M.rewards.BADGES) || []).map((b) => b.id));
+  const STATUSES = ['strong', 'secure', 'building', 'gap'];
+  const TERMS = ['auto', 'autumn', 'spring', 'summer', 'off'];
+  const bits = (a, n) => (Array.isArray(a) ? a.slice(-n).map((x) => (x ? 1 : 0)) : []);
+
+  /* One learner from untrusted data -> the shape the app uses */
+  B.sanitizeProfile = function (raw) {
+    raw = isObj(raw) ? raw : {};
+    const ids = skillIds(), badges = badgeIds();
+    const p = { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto', stars: 0, badges: {}, days: {}, diag: { skills: {} } };
+    const nm = str(raw.name, 30); p.name = nm || null;
+
+    if (isObj(raw.skills)) ids.forEach((id) => {
+      if (!own(raw.skills, id) || !isObj(raw.skills[id])) return;
+      const r = raw.skills[id], n = int(r.n, 0, 100000, 0);
+      p.skills[id] = { lvl: int(r.lvl, 1, 3, 1), n, c: Math.min(n, int(r.c, 0, 100000, 0)), streak: int(r.streak, 0, 50, 0), recent: bits(r.recent, 10) };
+    });
+    if (Array.isArray(raw.sessions)) raw.sessions.slice(-60).forEach((s) => {
+      if (!isObj(s)) return;
+      const total = int(s.total, 0, 1000, 0);
+      const o = { ts: int(s.ts, 0, 4102444800000, 0), label: str(s.label, 80), score: Math.min(total, int(s.score, 0, 1000, 0)), total };
+      if (s.diag === true) o.diag = true;
+      p.sessions.push(o);
+    });
+    if (isObj(raw.mtc)) {
+      if (Array.isArray(raw.mtc.history)) raw.mtc.history.slice(-40).forEach((h) => {
+        if (!isObj(h)) return;
+        const total = int(h.total, 0, 100, 0);
+        p.mtc.history.push({ ts: int(h.ts, 0, 4102444800000, 0), mode: h.mode === 'timed' ? 'timed' : 'practice', focus: !!h.focus, score: Math.min(total, int(h.score, 0, 100, 0)), total });
+      });
+      if (isObj(raw.mtc.facts)) Object.keys(raw.mtc.facts).slice(0, 200).forEach((k) => {
+        const f = raw.mtc.facts[k];
+        if (!/^\d{1,2}x\d{1,2}$/.test(k) || !isObj(f)) return;
+        const n = int(f.n, 0, 100000, 0);
+        p.mtc.facts[k] = { n, c: Math.min(n, int(f.c, 0, 100000, 0)), recent: bits(f.recent, 6) };
+      });
+    }
+    p.term = TERMS.indexOf(raw.term) !== -1 ? raw.term : 'auto';
+    p.stars = int(raw.stars, 0, 1000000, 0);
+    if (isObj(raw.badges)) badges.forEach((id) => { if (own(raw.badges, id)) p.badges[id] = int(raw.badges[id], 0, 4102444800000, 0); });
+    if (isObj(raw.days)) Object.keys(raw.days).slice(0, 800).forEach((k) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k)) p.days[k] = int(raw.days[k], 1, 1000, 1); });
+    if (isObj(raw.diag) && isObj(raw.diag.skills)) ids.forEach((id) => {
+      if (!own(raw.diag.skills, id) || !isObj(raw.diag.skills[id])) return;
+      const d = raw.diag.skills[id];
+      if (STATUSES.indexOf(d.status) === -1) return;
+      p.diag.skills[id] = { status: d.status, lvl: int(d.lvl, 1, 3, 1), ts: int(d.ts, 0, 4102444800000, 0) };
+    });
+    return p;
+  };
+
+  /* Build the file contents. profiles: array of learner objects; flags: reported questions */
+  B.make = function (profiles, flags, now) {
+    return { format: B.FORMAT, version: B.VERSION, exported: (now || new Date()).toISOString(), learners: profiles, flags: flags || [] };
+  };
+  B.stringify = (obj) => JSON.stringify(obj, null, 1);
+
+  /* Read a file's text. Returns {ok:true, learners, flags, exported, truncated} or {ok:false, error} */
+  B.parse = function (text) {
+    const fail = (error) => ({ ok: false, error });
+    if (typeof text !== 'string' || !text.trim()) return fail('The file is empty.');
+    if (text.length > B.MAX_BYTES) return fail('That file is too big to be a backup.');
+    let data;
+    try { data = JSON.parse(text); } catch (e) { return fail("That file couldn't be read. Is it a backup from this site?"); }
+    if (!isObj(data) || data.format !== B.FORMAT) return fail("That doesn't look like a Year 4 Maths backup.");
+    if (!Number.isInteger(data.version) || data.version < 1) return fail("That backup's version isn't recognised.");
+    if (data.version > B.VERSION) return fail('That backup was made by a newer version of the site. Update the site and try again.');
+    if (!Array.isArray(data.learners) || !data.learners.length) return fail('That backup has no learners in it.');
+    const list = data.learners.filter(isObj);
+    if (!list.length) return fail('That backup has no learners in it.');
+    return {
+      ok: true,
+      learners: list.slice(0, B.MAX_LEARNERS).map(B.sanitizeProfile),
+      flags: M.flags ? M.flags.sanitize(data.flags) : [],
+      exported: str(data.exported, 40),
+      truncated: list.length > B.MAX_LEARNERS,
+    };
+  };
+
+  /* A short description of a learner for the restore preview */
+  B.describe = function (p) {
+    const checked = M.topics.filter((t) => t.skills.every((k) => p.diag.skills[k.id])).length;
+    return { name: p.name || 'Unnamed', stars: p.stars, skills: Object.keys(p.skills).length, checked, rounds: p.sessions.length + p.mtc.history.length };
+  };
+
+  /* Give restored learners names that don't clash with ones already on this device */
+  B.uniqueName = function (name, taken) {
+    const base = name || 'Restored learner';
+    const has = (n) => taken.some((t) => (t || '').toLowerCase() === n.toLowerCase());
+    if (!has(base)) return name;
+    let i = 2, n = `${base} (restored)`;
+    while (has(n)) n = `${base} (restored ${i++})`;
+    return n.slice(0, 30);
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

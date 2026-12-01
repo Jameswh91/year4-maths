@@ -19,6 +19,7 @@
     o.diag = Object.assign({ skills: {} }, p.diag || {});
     return o;
   }
+  const newUid = () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   function loadDB() {
     try {
@@ -27,13 +28,14 @@
         Object.keys(raw.profiles).forEach((id) => { raw.profiles[id] = withDefaults(raw.profiles[id]); });
         if (!raw.profiles[raw.current]) raw.current = raw.order[0];
         raw.prefs = Object.assign({ navCollapsed: false, workings: false, paper: 'grid' }, raw.prefs || {});
+        raw.flags = M.flags.sanitize(raw.flags);
         return raw;
       }
     } catch (e) { /* corrupt or private mode: start fresh */ }
     let first = blank();
     try { const old = JSON.parse(localStorage.getItem(KEY_V1)); if (old && typeof old === 'object') first = withDefaults(old); } catch (e) { /* nothing saved before */ }
     const id = newId();
-    return { v: 2, current: id, order: [id], profiles: { [id]: first }, prefs: { navCollapsed: false, workings: false, paper: 'grid' } };
+    return { v: 2, current: id, order: [id], profiles: { [id]: first }, prefs: { navCollapsed: false, workings: false, paper: 'grid' }, flags: [] };
   }
   let db = loadDB();
   let store = db.profiles[db.current]; // the current learner's progress
@@ -43,7 +45,7 @@
   const rec = (id) => store.skills[id] || (store.skills[id] = { lvl: 1, n: 0, c: 0, streak: 0, recent: [] });
   const recentAcc = (r) => (r.recent.length ? r.recent.reduce((a, b) => a + b, 0) / r.recent.length : null);
 
-  const RW = M.rewards, D = M.diag;
+  const RW = M.rewards, D = M.diag, F = M.flags, B = M.backup;
   /* Stars per skill (0-3) shown on topic cards */
   const stars = (id) => RW.skillStars(store.skills[id]);
 
@@ -96,6 +98,9 @@
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     play: '<path d="M7 5l12 7-12 7V5z"/>',
     chev: '<path d="M6 9l6 6 6-6"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+    download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+    upload: '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
     pencil: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/>',
     eraser: '<path d="M7 21h12M5.5 13.5l7-7a2.1 2.1 0 0 1 3 0l3 3a2.1 2.1 0 0 1 0 3L11 20H8l-2.5-2.5a2.1 2.1 0 0 1 0-3z"/>',
@@ -469,7 +474,7 @@
       tries++;
     } while (S.seen.has(q.prompt + (q.visual || '')) && tries < 15);
     S.seen.add(q.prompt + (q.visual || ''));
-    q.skill = id;
+    q.skill = id; q.lvl = rec(id).lvl; q.uid = newUid();
     S.used[id] = (S.used[id] || 0) + 1;
     S.q = q; S.answered = false;
     drawQuestion();
@@ -497,7 +502,7 @@
       </div>
       <div class="qwrap${prefs.workings ? ' open' : ''}">
       <div class="qcard">
-        <div class="qmeta">${esc(t.title)}</div>
+        ${qhead(esc(t.title))}
         <div class="prompt">${q.prompt}</div>
         ${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
         <form id="ans" autocomplete="off">
@@ -511,10 +516,12 @@
           <div class="actions"><button class="btn big" id="check" type="submit">Check</button>${workBtn()}</div>
         </form>
         <div id="fb" role="status"></div>
+        ${flagPanel()}
       </div>
       ${workingsHTML()}
       </div>`);
     initPad();
+    initFlag(() => S.q, () => ({ answered: S.answered }));
     on('#quit', 'click', () => { if (confirm('Stop this practice? Your answers so far are saved.')) { S = null; home(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); S.answered ? advance() : submitAnswer(); });
     const input = $app.querySelector('#a');
@@ -623,6 +630,7 @@
     set(`
       ${backBtn('Back')}
       ${pageHead(ico('user', 26), 'Parent view', 'Progress is saved in this browser on this device only.', '#4263eb')}
+      ${noticeHTML()}
       <div class="panel"><h2 class="ptitle">Needs most practice</h2>
         ${weak.length ? `<p>${weak.slice(0, 6).map((id) => `<span class="chip">${esc(SK[id].skill.name)} · ${Math.round(recentAcc(store.skills[id]) * 100)}%</span>`).join('')}</p>
           <button class="btn alt" id="weak">${ico('target', 18)}Practise weak spots</button>`
@@ -636,10 +644,13 @@
         ${sessions.length ? `<div class="tablewrap"><table class="stats"><thead><tr><th>When</th><th>What</th><th>Score</th></tr></thead><tbody>${sessions.map((x) =>
           `<tr><td>${new Date(x.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(x.label)}</td><td>${x.score}/${x.total}</td></tr>`).join('')}</tbody></table></div>` : '<p>No sessions yet.</p>'}
       </div>
-      <div class="panel"><h2 class="ptitle">All skills</h2>
+      ${flagsPanel()}
+      ${backupPanel()}
+      <details class="panel fold" id="allSkills">
+        <summary><h2 class="ptitle">All skills</h2><span class="hint">${ALL.length} skills · levels and results</span><span class="nchev">${ico('chev', 18)}</span></summary>
         <p><small>Levels adjust automatically (up after 4 right in a row, down after 2 wrong in the last 3), or set a starting level yourself. "Recent" is the last 10 answers.</small></p>
         <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Level</th><th>Recent</th><th>Overall</th><th>Check-up</th></tr></thead><tbody>${rows}</tbody></table></div>
-      </div>
+      </details>
       <div class="panel"><h2 class="ptitle">Settings</h2>
         <div class="name-form inline"><span><b>Learner:</b> ${esc(store.name || 'Not named yet')}${db.order.length > 1 ? ` · ${db.order.length} learners on this device` : ''}</span><button class="btn ghost small" id="switchLearner">Switch or add a learner</button></div>
         <div class="name-form inline"><label for="nm"><b>Name:</b></label>
@@ -652,6 +663,7 @@
         <p class="hint">${esc(SC.note)}</p>
         <div class="cta-row" style="margin:0"><button class="btn ghost" id="reset">Reset ${esc(store.name || 'this learner')}'s progress…</button>
           ${db.order.length > 1 ? '<button class="btn ghost" id="delLearner">Remove this learner…</button>' : ''}</div></div>`);
+    wireParentTools();
     on('#switchLearner', 'click', profilesView);
     on('#delLearner', 'click', () => { if (confirm('Remove ' + (store.name || 'this learner') + ' and all their progress from this device? This cannot be undone.')) { deleteProfile(db.current); home(); } });
     onAll('#termSel', 'change', (el) => { store.term = el.value; save(); parentView(); });
@@ -664,6 +676,159 @@
   }
 
 
+
+
+  /* ---------- REPORT A PROBLEM WITH A QUESTION ---------- */
+  const qhead = (title) => `<div class="qhead"><div class="qmeta">${title}</div>
+    <button class="flagbtn" id="flagBtn" type="button" aria-expanded="false" aria-controls="flagForm" title="Report a problem with this question">${ico('flag', 15)}<span>Report</span></button></div>`;
+  const flagPanel = () => `
+    <form class="flagpanel hide" id="flagForm" autocomplete="off">
+      <p class="flagq"><b>What is wrong with this question?</b></p>
+      <div class="reasons">${Object.keys(F.REASONS).map((k, i) => `<label class="reason"><input type="radio" name="reason" value="${k}"${i === 0 ? ' checked' : ''}><span>${esc(F.REASONS[k])}</span></label>`).join('')}</div>
+      <input class="flagnote" name="note" maxlength="200" placeholder="Add a note (optional)" aria-label="Note about the problem">
+      <div class="actions"><button class="btn small" type="submit">Save report</button><button class="btn ghost small" type="button" id="flagCancel">Cancel</button></div>
+    </form>
+    <p class="flagthanks hide" id="flagThanks" role="status">Thanks, saved. A grown-up can see it in the Parent view.</p>`;
+
+  function initFlag(getQ, ctx) {
+    const btn = $app.querySelector('#flagBtn'), form = $app.querySelector('#flagForm'), thanks = $app.querySelector('#flagThanks');
+    if (!btn || !form) return;
+    const close = () => { form.classList.add('hide'); btn.setAttribute('aria-expanded', 'false'); };
+    btn.addEventListener('click', () => {
+      const open = form.classList.contains('hide');
+      form.classList.toggle('hide', !open); thanks.classList.add('hide');
+      btn.setAttribute('aria-expanded', String(open));
+      if (open) { const r = form.querySelector('input[type=radio]:checked'); if (r) r.focus(); }
+    });
+    form.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); btn.focus(); } });
+    $app.querySelector('#flagCancel').addEventListener('click', () => { close(); btn.focus(); });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = getQ(), c = ctx(), input = $app.querySelector('#a');
+      const info = SK[q.skill];
+      db.flags = F.add(db.flags, F.make({
+        q, uid: q.uid, topicTitle: info.topic.title, skillName: info.skill.name, level: q.lvl,
+        given: input ? input.value.trim() : '', answered: c.answered, reason: form.elements.reason.value, note: form.elements.note.value, answerText: F.plain(M.answerHTML(q)),
+      }));
+      save();
+      close(); thanks.classList.remove('hide');
+      btn.classList.add('done'); btn.querySelector('span').textContent = 'Reported';
+      btn.focus();
+    });
+  }
+
+  /* ---------- BACKUP, RESTORE AND REPORTED QUESTIONS (parent view) ---------- */
+  let notice = null;
+  const noticeHTML = () => { const n = notice; notice = null; return n ? `<div class="notice" role="status">${esc(n)}</div>` : ''; };
+  const day = () => RW.dayKey(new Date());
+  const slug = (t) => String(t || 'learner').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20) || 'learner';
+  function downloadFile(text, name, type) {
+    const url = URL.createObjectURL(new Blob([text], { type: type || 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+  const fmtDate = (ts) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  function backupPanel() {
+    const hasWork = db.order.some((id) => { const pr = db.profiles[id]; return pr.sessions.length + pr.mtc.history.length >= 3; });
+    return `<div class="panel" id="backupPanel"><h2 class="ptitle">Back up and restore</h2>
+      <p>Everything is stored in this browser only, so clearing the browser's data would lose it. A backup file is a safe copy, and also a way to move a learner to another device.</p>
+      <p class="hint" style="margin-top:-2px">${prefs.lastBackup ? 'Last backup: ' + fmtDate(prefs.lastBackup) + '.' : 'No backup yet.'}${hasWork && (!prefs.lastBackup || Date.now() - prefs.lastBackup > 14 * 864e5) ? ' <b>It is worth making one.</b>' : ''}</p>
+      <div class="cta-row" style="margin-bottom:8px">
+        <button class="btn" id="bkAll">${ico('download', 18)}Download backup (${db.order.length > 1 ? 'all ' + db.order.length + ' learners' : 'everything'})</button>
+        ${db.order.length > 1 ? `<button class="btn ghost" id="bkOne">${ico('download', 18)}${esc(store.name || 'This learner')} only</button>` : ''}
+        <button class="btn ghost" id="restoreBtn">${ico('upload', 18)}Restore from a file…</button>
+        <input type="file" id="restoreFile" accept=".json,application/json" class="vh" aria-label="Choose a backup file" tabindex="-1">
+      </div>
+      <div id="restoreOut" role="status"></div></div>`;
+  }
+
+  function flagsPanel() {
+    const fl = db.flags.slice().reverse();
+    if (!fl.length) return `<div class="panel"><h2 class="ptitle">Reported questions</h2><p>None yet. If a question looks wrong or confusing, the <b>Report</b> button on it saves it here so it can be fixed.</p></div>`;
+    return `<div class="panel" id="flagsPanel"><h2 class="ptitle">Reported questions <span class="chip">${fl.length}</span></h2>
+      <p class="hint" style="margin-top:-2px">Copy these and send them to whoever looks after the site, so the questions can be fixed.</p>
+      <ul class="review flaglist">${fl.slice(0, 10).map((f) => `<li><span class="mark a">${ico('flag', 14)}</span>
+        <div><b>${esc(f.topic)} › ${esc(f.skillName || f.skill)}</b>${f.level ? ` <small>· level ${f.level}</small>` : ''}<br>
+          <span class="pill s-gap">${esc(F.REASONS[f.reason] || f.reason)}</span> ${esc(f.prompt)}<br>
+          <small>Expected: <b>${esc(f.answerText || f.answer)}</b>${f.given ? ' · typed: ' + esc(f.given) : ''}${f.note ? ' · “' + esc(f.note) + '”' : ''} · ${fmtDate(f.ts)}</small></div>
+        <button class="iconbtn flagdel" data-flagdel="${esc(f.id)}" aria-label="Remove this report" title="Remove this report">${ico('close', 16)}</button></li>`).join('')}</ul>
+      ${fl.length > 10 ? `<p class="hint">Showing the latest 10 of ${fl.length}. Copying includes all of them.</p>` : ''}
+      <div class="cta-row" style="margin:8px 0 0"><button class="btn" id="flagCopy">Copy for sending</button>
+        <button class="btn ghost" id="flagDownload">${ico('download', 18)}Download with pictures</button><button class="btn ghost" id="flagClear">Clear all…</button></div>
+      <div id="flagCopyOut"></div></div>`;
+  }
+
+  function readFileText(file) {
+    return new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = () => reject(r.error); r.readAsText(file); });
+  }
+
+  function wireParentTools() {
+    // --- reported questions
+    onAll('[data-flagdel]', 'click', (el) => { db.flags = db.flags.filter((f) => f.id !== el.dataset.flagdel); save(); parentView(); });
+    on('#flagClear', 'click', () => { if (confirm('Remove all ' + db.flags.length + ' reported questions?')) { db.flags = []; save(); parentView(); } });
+    on('#flagDownload', 'click', () => downloadFile(JSON.stringify({ format: 'year4-maths-reported-questions', version: 1, exported: new Date().toISOString(), flags: db.flags }, null, 1), 'year4-maths-reported-questions-' + day() + '.json'));
+    on('#flagCopy', 'click', async () => {
+      const text = F.toText(db.flags, new Date()), out = $app.querySelector('#flagCopyOut');
+      out.innerHTML = '<textarea class="copybox" id="copyBox" readonly rows="9" aria-label="The reported questions as text"></textarea><p class="hint" id="copyMsg"></p>';
+      const box = $app.querySelector('#copyBox'); box.value = text; box.focus(); box.select();
+      let copied = false;
+      try { await navigator.clipboard.writeText(text); copied = true; } catch (e) { /* not allowed here: the text is selected for a manual copy */ }
+      $app.querySelector('#copyMsg').textContent = copied ? 'Copied. Paste it into a message.' : 'Select all of the text above and copy it.';
+    });
+
+    // --- backup
+    on('#bkAll', 'click', () => {
+      downloadFile(B.stringify(B.make(db.order.map((id) => db.profiles[id]), db.flags)), 'year4-maths-backup-' + day() + '.json');
+      prefs.lastBackup = Date.now(); save(); notice = 'Backup downloaded. Keep the file somewhere safe.'; parentView();
+    });
+    on('#bkOne', 'click', () => {
+      downloadFile(B.stringify(B.make([store], [])), 'year4-maths-' + slug(store.name) + '-' + day() + '.json');
+      prefs.lastBackup = Date.now(); save(); notice = 'Backup of ' + (store.name || 'this learner') + ' downloaded. Keep the file somewhere safe.'; parentView();
+    });
+
+    // --- restore
+    const out = $app.querySelector('#restoreOut'), fileIn = $app.querySelector('#restoreFile');
+    if (!fileIn) return;
+    const problem = (msg) => { out.innerHTML = `<div class="notice bad" role="alert">${esc(msg)}</div>`; };
+    on('#restoreBtn', 'click', () => { fileIn.value = ''; fileIn.click(); });
+    fileIn.addEventListener('change', async () => {
+      const file = fileIn.files && fileIn.files[0];
+      if (!file) return;
+      if (file.size > B.MAX_BYTES) { problem('That file is too big to be a backup.'); return; }
+      let text;
+      try { text = await readFileText(file); } catch (e) { problem("That file couldn't be read."); return; }
+      const r = B.parse(text);
+      if (!r.ok) { problem(r.error); return; }
+      out.innerHTML = `<div class="restorebox"><b>Backup from ${r.exported ? esc(fmtDate(Date.parse(r.exported) || Date.now())) : 'an unknown date'}</b> · ${r.learners.length} learner${r.learners.length === 1 ? '' : 's'}${r.flags.length ? ' · ' + r.flags.length + ' reported question' + (r.flags.length === 1 ? '' : 's') : ''}
+        <ul>${r.learners.map((l) => { const d = B.describe(l); return `<li><b>${esc(d.name)}</b> · ${d.stars} stars · ${d.skills} skills practised · ${d.checked} of ${M.topics.length} topics checked</li>`; }).join('')}</ul>
+        ${r.truncated ? `<p class="hint">Only the first ${B.MAX_LEARNERS} learners in the file are used.</p>` : ''}
+        <div class="cta-row" style="margin:6px 0 0"><button class="btn" id="rsAdd">Add as new learner${r.learners.length === 1 ? '' : 's'}</button>
+          <button class="btn ghost" id="rsReplace">Replace everything on this device…</button><button class="link" id="rsCancel" type="button">Cancel</button></div>
+        <p class="hint">“Add” keeps everything already on this device. “Replace” swaps it all for the backup.</p></div>`;
+      on('#rsCancel', 'click', () => { out.innerHTML = ''; });
+      on('#rsAdd', 'click', () => {
+        if (db.order.length + r.learners.length > B.MAX_LEARNERS) {
+          // keep the choices on screen: the message points at "Replace"
+          let w = out.querySelector('#restoreWarn');
+          if (!w) { w = document.createElement('div'); w.id = 'restoreWarn'; w.className = 'notice bad'; w.setAttribute('role', 'alert'); out.querySelector('.restorebox').prepend(w); }
+          w.textContent = `There is room for ${B.MAX_LEARNERS} learners on a device. Remove one first, or choose Replace.`;
+          return;
+        }
+        const taken = db.order.map((id) => db.profiles[id].name);
+        r.learners.forEach((l) => { l.name = B.uniqueName(l.name, taken); taken.push(l.name); const id = newId(); db.profiles[id] = l; db.order.push(id); });
+        db.flags = F.merge(db.flags, r.flags); save(); lastNav = '';
+        notice = `Added ${r.learners.length} learner${r.learners.length === 1 ? '' : 's'} from the backup. Switch learner from the bottom of the sidebar.`; parentView();
+      });
+      on('#rsReplace', 'click', () => {
+        if (!confirm('This replaces everything on this device (all learners, their progress and reported questions) with the backup. It cannot be undone. Continue?')) return;
+        db.profiles = {}; db.order = [];
+        r.learners.forEach((l) => { const id = newId(); db.profiles[id] = l; db.order.push(id); });
+        db.current = db.order[0]; store = db.profiles[db.current]; db.flags = r.flags; save(); lastNav = '';
+        notice = `Restored ${r.learners.length} learner${r.learners.length === 1 ? '' : 's'} from the backup.`; parentView();
+      });
+    });
+  }
 
   /* ---------- LEARNERS (more than one child on a device) ---------- */
   function switchProfile(id) { if (!db.profiles[id]) return; stopMtc(); db.current = id; store = db.profiles[id]; lastNav = ''; save(); home(); }
@@ -752,7 +917,7 @@
       let q, tries = 0;
       do { q = SK[id].skill.gen(plan.ask); tries++; } while (DG.seen.has(q.prompt + (q.visual || '')) && tries < 15);
       DG.seen.add(q.prompt + (q.visual || ''));
-      q.skill = id; q.askLvl = plan.ask;
+      q.skill = id; q.askLvl = plan.ask; q.lvl = plan.ask; q.uid = newUid();
       DG.q = q;
       return diagDraw();
     }
@@ -773,7 +938,7 @@
       </div>
       <div class="qwrap${prefs.workings ? ' open' : ''}">
       <div class="qcard">
-        <div class="qmeta">${esc(t.title)} check-up</div>
+        ${qhead(esc(t.title) + ' check-up')}
         <div class="prompt">${q.prompt}</div>
         ${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
         <form id="ans" autocomplete="off">
@@ -786,10 +951,12 @@
           <div class="actions"><button class="btn big" id="check" type="submit">Next${ico('arrow', 18)}</button>
             <button class="btn big ghost" id="unsure" type="button">Not sure</button>${workBtn()}</div>
         </form>
+        ${flagPanel()}
       </div>
       ${workingsHTML()}
       </div>`);
     initPad();
+    initFlag(() => DG.q, () => ({ answered: false }));
     on('#quit', 'click', () => { if (confirm('Stop the check-up? Skills you have finished are saved.')) { DG = null; diagHub(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); diagAnswer(false); });
     on('#unsure', 'click', () => diagAnswer(true));
@@ -996,10 +1163,11 @@
   /* Enter always moves on once an answer has been checked (unless the Next button itself has focus, which handles Enter natively) */
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || (e.target && e.target.tagName === 'BUTTON')) return;
+    if (e.target && e.target.closest && e.target.closest('.flagpanel')) return;
     if (S && S.answered) { e.preventDefault(); advance(); }
     else if (MT && MT.mode === 'practice' && MT.answered) { e.preventDefault(); mtcNext(); }
   });
 
-  window.MathsApp = { get session() { return S; }, get mtc() { return MT; }, get store() { return store; }, start, home, mtcHome, mtcStart, trophies, diagHub, diagStart, get diag() { return DG; }, get db() { return db; }, get pad() { return PAD; } };
+  window.MathsApp = { get session() { return S; }, get mtc() { return MT; }, get store() { return store; }, start, home, mtcHome, mtcStart, trophies, diagHub, diagStart, get diag() { return DG; }, get db() { return db; }, get pad() { return PAD; }, parentView };
   home();
 })();
