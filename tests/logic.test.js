@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const dir = path.join(__dirname, '..', 'js');
 const load = (f) => vm.runInThisContext(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f });
-['core.js', 'visuals.js', 'skills-number.js', 'skills-other.js', 'mtc.js', 'diagnostic.js'].concat(fs.existsSync(path.join(dir, 'scheme.js')) ? ['scheme.js'] : [], fs.existsSync(path.join(dir, 'rewards.js')) ? ['rewards.js'] : []).forEach(load);
+['core.js', 'visuals.js', 'skills-number.js', 'skills-other.js', 'mtc.js', 'diagnostic.js'].concat(fs.existsSync(path.join(dir, 'scheme.js')) ? ['scheme.js'] : [], fs.existsSync(path.join(dir, 'rewards.js')) ? ['rewards.js'] : [], ['flags.js', 'backup.js']).forEach(load);
 const M = globalThis.Maths;
 let failures = 0;
 const chk = (name, cond, extra) => { if (!cond) { failures++; console.log('FAIL', name, extra || ''); } };
@@ -100,6 +100,96 @@ const chk = (name, cond, extra) => { if (!cond) { failures++; console.log('FAIL'
   t.skills.forEach((s) => { ds[s.id] = ds[s.id] || { status: 'secure' }; });
   chk('diag.topicSummary: complete when every skill checked', D.topicSummary(t, ds).complete && D.topicsComplete(M.topics, ds) === 1);
   chk('diag.focus: gaps before building, strong/secure excluded', D.focus(ds).join() === [t.skills[1].id, t.skills[2].id].join(), D.focus(ds).join());
+})();
+
+/* ---------- Reported questions (flags) ---------- */
+(function flags() {
+  const F = M.flags;
+  chk('flags.plain: fractions, boxes, breaks, tags, entities', F.plain('What is <span class="frac"><span>3</span><span>8</span></span> of <b>24</b>?<br>Fill <span class="box"></span> &lt; &amp; &nbsp;x') === 'What is 3/8 of 24? Fill [ ] < & x', F.plain('What is <span class="frac"><span>3</span><span>8</span></span> of <b>24</b>?<br>Fill <span class="box"></span> &lt; &amp; &nbsp;x'));
+  chk('flags.plain: copes with null/undefined/numbers', F.plain(null) === '' && F.plain(undefined) === '' && F.plain(5) === '5');
+  chk('flags.visualKind', F.visualKind('<svg class="viz clock">') === 'clock' && F.visualKind('<svg class="viz bar-shape">') === 'bar-shape' && F.visualKind('<div class="picto"><table class="data">') === 'pictogram' && F.visualKind('<table class="data">') === 'table' && F.visualKind('') === '' && F.visualKind('<svg>') === 'picture');
+  const q = { skill: 'ms-clock', kind: 'time', prompt: 'What time? <b>now</b>', answer: '4:35', explain: 'It is <b>4:35</b>.', visual: '<svg class="viz clock"></svg>' };
+  const r = F.make({ q, uid: 'u1', topicTitle: 'Measurement', skillName: 'Telling the time', level: 2, given: '4:30', answered: true, reason: 'answer', note: '  clock hands look wrong  ', answerText: '4:35' });
+  chk('flags.make: fields', r.skill === 'ms-clock' && r.topic === 'Measurement' && r.level === 2 && r.prompt === 'What time? now' && r.answer === '4:35' && r.given === '4:30' && r.answered && r.reason === 'answer' && r.note === 'clock hands look wrong' && r.visualKind === 'clock' && r.visual.includes('viz clock') && r.explain === 'It is 4:35.' && r.id, JSON.stringify(r));
+  chk('flags.make: unknown reason becomes other, level clamped, junk level 0', F.make({ q, reason: 'nope', level: 99 }).reason === 'other' && F.make({ q, level: 99 }).level === 3 && F.make({ q, level: 'x' }).level === 0 && F.make({ q, level: -4 }).level === 0);
+  const big = F.make({ q: Object.assign({}, q, { prompt: 'x'.repeat(5000), visual: '<svg>' + 'y'.repeat(F.MAX_VISUAL + 1) + '</svg>' }), note: 'n'.repeat(900) });
+  chk('flags.make: long text and pictures are capped', big.prompt.length === 600 && big.visual === '' && big.note.length === 200 && big.visualKind === 'picture');
+  chk('flags.make: control characters removed', !/[\u0000-\u0008]/.test(F.make({ q: { prompt: 'a\u0000b' }, note: 'c\u0001d' }).prompt + F.make({ q, note: 'c\u0001d' }).note));
+  chk('flags.make: no typed answer is an empty string', F.make({ q, given: null }).given === '' && F.make({ q }).answered === false);
+  // add / cap / dedupe
+  let list = [];
+  list = F.add(list, F.make({ q, uid: 'a', reason: 'answer' })); list = F.add(list, F.make({ q, uid: 'b' })); list = F.add(list, F.make({ q, uid: 'a', reason: 'unclear' }));
+  chk('flags.add: flagging the same question again replaces the report', list.length === 2 && list[1].uid === 'a' && list[1].reason === 'unclear');
+  for (let i = 0; i < 80; i++) list = F.add(list, F.make({ q, uid: 'q' + i }));
+  chk('flags.add: only the newest ' + F.MAX + ' are kept', list.length === F.MAX && list[list.length - 1].uid === 'q79' && list[0].uid === 'q20');
+  // sanitize untrusted
+  chk('flags.sanitize: non-arrays and junk entries', F.sanitize(null).length === 0 && F.sanitize({}).length === 0 && F.sanitize('x').length === 0 && F.sanitize([1, null, 'a', [], {}]).length === 1);
+  const dirty = F.sanitize([{ id: 'abc123', ts: 5, skill: 'ms-clock', prompt: '<img src=x onerror=alert(1)>', reason: 'answer', evil: 'x', __proto__: { polluted: true }, level: 7, visual: 5, answered: 'yes' }])[0];
+  chk('flags.sanitize: whitelists fields, clamps, keeps a valid id, ignores bad types', dirty.id === 'abc123' && dirty.level === 3 && dirty.visual === '' && !('evil' in dirty) && dirty.answered === true && ({}).polluted === undefined && !/<img/.test(dirty.prompt), JSON.stringify(dirty));
+  chk('flags.sanitize: a bad id is replaced', F.sanitize([{ id: '<script>', prompt: 'x' }])[0].id !== '<script>');
+  chk('flags.sanitize: keeps at most ' + F.MAX, F.sanitize(Array.from({ length: 200 }, () => ({ prompt: 'x' }))).length === F.MAX);
+  const m = F.merge([{ id: 'a', ts: 2 }, { id: 'b', ts: 1 }], [{ id: 'b', ts: 1 }, { id: 'c', ts: 3 }]);
+  chk('flags.merge: no duplicate ids, oldest first', m.map((x) => x.id).join() === 'b,a,c', m.map((x) => x.id).join());
+  const txt = F.toText([r, F.make({ q: Object.assign({}, q, { visual: '' }), reason: 'other' })], new Date(2026, 11, 2));
+  chk('flags.toText: has what is needed to find and fix the question', txt.includes('2 reported questions') && txt.includes('2 December 2026') && txt.includes('skill id: ms-clock') && txt.includes('Telling the time') && txt.includes('level 2') && txt.includes('clock hands look wrong') && txt.includes('[picture: clock]') && txt.includes('Expected answer: 4:35') && txt.includes('She typed: 4:30') && txt.includes('(not yet answered)'), txt);
+  chk('flags.toText: singular wording', F.toText([r], new Date()).includes('1 reported question ('));
+})();
+
+/* ---------- Backup and restore ---------- */
+(function backup() {
+  const B = M.backup, R = M.rewards;
+  const full = () => ({
+    name: 'Ella', skills: { 'md-tables': { lvl: 2, n: 9, c: 8, streak: 3, recent: [1, 1, 0, 1, 1, 1, 1, 1, 1] }, 'fr-equiv': { lvl: 1, n: 2, c: 0, streak: 0, recent: [0, 0] } },
+    sessions: [{ ts: 1780000000000, label: 'Mixed practice', score: 7, total: 10 }, { ts: 1780000100000, label: 'Check-up: Fractions', score: 5, total: 12, diag: true }],
+    mtc: { history: [{ ts: 1780000200000, mode: 'timed', focus: false, score: 18, total: 25 }], facts: { '7x8': { n: 3, c: 1, recent: [0, 1, 0] } } },
+    term: 'spring', stars: 14, badges: { 'first-steps': 1780000000000, perfect: 1780000300000 }, days: { '2026-12-01': 2, '2026-12-02': 1 },
+    diag: { skills: { 'fr-equiv': { status: 'gap', lvl: 1, ts: 1780000400000 }, 'fr-shaded': { status: 'strong', lvl: 3, ts: 1780000500000 } } },
+  });
+  const J = JSON.stringify;
+  const a = B.sanitizeProfile(full());
+  chk('backup: a good profile survives sanitising unchanged', J(a) === J(B.sanitizeProfile(a)) && a.name === 'Ella' && a.stars === 14 && a.skills['md-tables'].lvl === 2 && a.diag.skills['fr-equiv'].status === 'gap' && a.term === 'spring' && a.sessions[1].diag === true && a.mtc.facts['7x8'].n === 3 && a.days['2026-12-01'] === 2, J(a).slice(0, 200));
+  // round trip through a file
+  const file = B.stringify(B.make([a, B.sanitizeProfile({ name: 'Sam' })], M.flags.sanitize([{ prompt: 'q', reason: 'answer' }]), new Date(2026, 11, 2)));
+  const back = B.parse(file);
+  chk('backup: file round trip keeps learners and flags', back.ok && back.learners.length === 2 && J(back.learners[0]) === J(a) && back.learners[1].name === 'Sam' && back.flags.length === 1 && back.exported.startsWith('2026-12-0') && !back.truncated, back.error);
+  // rejecting bad files
+  const err = (t, frag) => { const r = B.parse(t); chk('backup.parse rejects: ' + frag, !r.ok && r.error.toLowerCase().includes(frag.toLowerCase()), J(r)); };
+  err('', 'empty'); err('   \n', 'empty'); err('{nope', "couldn't be read"); err('[1,2]', "doesn't look like"); err('"hello"', "doesn't look like"); err('null', "doesn't look like");
+  err(J({ format: 'something-else', version: 1, learners: [{}] }), "doesn't look like");
+  err(J({ format: B.FORMAT, version: 0, learners: [{}] }), 'version'); err(J({ format: B.FORMAT, version: 'x', learners: [{}] }), 'version'); err(J({ format: B.FORMAT, version: 1.5, learners: [{}] }), 'version');
+  err(J({ format: B.FORMAT, version: 2, learners: [{}] }), 'newer version');
+  err(J({ format: B.FORMAT, version: 1 }), 'no learners'); err(J({ format: B.FORMAT, version: 1, learners: [] }), 'no learners'); err(J({ format: B.FORMAT, version: 1, learners: [1, 'a', null, []] }), 'no learners');
+  err('x'.repeat(B.MAX_BYTES + 1), 'too big');
+  // clamping and hostile values
+  const h = B.sanitizeProfile({ name: '<img src=x onerror=alert(1)>' + 'z'.repeat(80), stars: 9e99, term: 'winter', skills: {
+    'md-tables': { lvl: 99, n: -5, c: 50, streak: 1e9, recent: 'nope' }, 'pv-round': { lvl: '2', n: '10', c: '12', streak: -1, recent: [1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1] },
+    'not-a-skill': { lvl: 2, n: 1, c: 1 }, '__proto__': { lvl: 3 }, 'constructor': { lvl: 3 }, 'as-add': 'x', 'as-sub': null, 'as-missing': [] },
+    badges: { perfect: 'abc', 'on-fire': 5, 'made-up': 1, '__proto__': 1 }, days: { '2026-12-01': 99999, '2026-12-1': 3, '<b>': 1, 'x': 1 },
+    diag: { skills: { 'fr-equiv': { status: 'evil', lvl: 2 }, 'fr-shaded': { status: 'secure', lvl: 9 }, 'bogus': { status: 'gap' } } },
+    sessions: [null, 5, { label: 'x'.repeat(500), score: 99, total: 3, ts: 'soon' }], mtc: { history: [{ mode: 'weird', score: 500, total: 25 }, 'x'], facts: { '7x8': { n: 2, c: 9 }, '<x>': { n: 1 }, '7x88x': { n: 1 } } } });
+  chk('backup.sanitize: name length capped, text kept as text', h.name.length === 30 && h.name.startsWith('<img'), h.name);
+  chk('backup.sanitize: stars, term, levels, counts are clamped', h.stars === 1000000 && h.term === 'auto' && h.skills['md-tables'].lvl === 3 && h.skills['md-tables'].n === 0 && h.skills['md-tables'].c === 0 && h.skills['md-tables'].streak === 50 && J(h.skills['md-tables'].recent) === '[]', J(h.skills['md-tables']));
+  chk('backup.sanitize: numeric strings are accepted, c <= n, recent is the last 10 bits, streak floor', h.skills['pv-round'].lvl === 2 && h.skills['pv-round'].n === 10 && h.skills['pv-round'].c === 10 && h.skills['pv-round'].streak === 0 && h.skills['pv-round'].recent.length === 10, J(h.skills['pv-round']));
+  chk('backup.sanitize: unknown skills and junk records dropped', Object.keys(h.skills).sort().join() === 'md-tables,pv-round', Object.keys(h.skills).join());
+  chk('backup.sanitize: prototype pollution attempts have no effect', ({}).lvl === undefined && ({}).polluted === undefined && Object.getPrototypeOf(h.skills) === Object.prototype && !Object.keys(h.skills).includes('__proto__') && !Object.keys(h.skills).includes('constructor') && !Object.keys(h.badges).includes('__proto__'));
+  chk('backup.sanitize: badges only known ids with numeric stamps', Object.keys(h.badges).sort().join() === 'on-fire,perfect' && h.badges['on-fire'] === 5 && h.badges.perfect === 0, J(h.badges));
+  chk('backup.sanitize: days keep only well-formed dates, counts clamped', J(h.days) === J({ '2026-12-01': 1000 }), J(h.days));
+  chk('backup.sanitize: check-up results need a real status, levels clamped', J(Object.keys(h.diag.skills)) === J(['fr-shaded']) && h.diag.skills['fr-shaded'].lvl === 3, J(h.diag));
+  chk('backup.sanitize: sessions repaired (score <= total, label capped, junk dropped)', h.sessions.length === 1 && h.sessions[0].score === 3 && h.sessions[0].label.length === 80 && h.sessions[0].ts === 0, J(h.sessions));
+  chk('backup.sanitize: tables-check history and facts repaired', h.mtc.history.length === 1 && h.mtc.history[0].mode === 'practice' && h.mtc.history[0].score === 25 && Object.keys(h.mtc.facts).join() === '7x8' && h.mtc.facts['7x8'].c === 2, J(h.mtc));
+  chk('backup.sanitize: junk in place of a profile gives a clean empty one', J(B.sanitizeProfile(null)) === J(B.sanitizeProfile({})) && B.sanitizeProfile('x').name === null && B.sanitizeProfile([]).stars === 0 && B.sanitizeProfile({ name: 5 }).name === null);
+  // a pollution payload through the whole parse path
+  const evil = '{"format":"year4-maths-backup","version":1,"learners":[{"name":"x","__proto__":{"polluted":"yes"},"skills":{"__proto__":{"lvl":3}},"constructor":{"prototype":{"polluted":"yes"}}}],"flags":[{"__proto__":{"polluted":"yes"},"prompt":"p"}]}';
+  const ev = B.parse(evil);
+  chk('backup.parse: a prototype-pollution payload is harmless', ev.ok && ({}).polluted === undefined && Object.keys(ev.learners[0].skills).length === 0 && ev.flags.length === 1);
+  const many = B.parse(J({ format: B.FORMAT, version: 1, learners: Array.from({ length: 30 }, (x, i) => ({ name: 'L' + i })) }));
+  chk('backup.parse: at most ' + B.MAX_LEARNERS + ' learners, and says it was cut', many.ok && many.learners.length === B.MAX_LEARNERS && many.truncated);
+  chk('backup.parse: missing flags is fine', B.parse(J({ format: B.FORMAT, version: 1, learners: [{ name: 'a' }] })).flags.length === 0);
+  chk('backup.describe', J(B.describe(a)) === J({ name: 'Ella', stars: 14, skills: 2, checked: 0, rounds: 3 }), J(B.describe(a)));
+  chk('backup.uniqueName', B.uniqueName('Ella', ['Sam']) === 'Ella' && B.uniqueName('Ella', ['ella']) === 'Ella (restored)' && B.uniqueName('Ella', ['Ella', 'Ella (restored)']) === 'Ella (restored 2)' && B.uniqueName(null, []) === null && B.uniqueName(null, ['Restored learner']) === 'Restored learner (restored)');
+  chk('backup.make: shape', (() => { const m = B.make([a], [], new Date(2026, 0, 2)); return m.format === B.FORMAT && m.version === 1 && Array.isArray(m.learners) && typeof m.exported === 'string' && Array.isArray(m.flags); })());
+  chk('backup: knows every badge id the app has (so none are lost on restore)', R.BADGES.every((b) => B.sanitizeProfile({ badges: { [b.id]: 5 } }).badges[b.id] === 5));
+  chk('backup: knows every skill id the app has', M.topics.every((t) => t.skills.every((k) => B.sanitizeProfile({ skills: { [k.id]: { lvl: 2, n: 1, c: 1 } } }).skills[k.id])));
 })();
 
 /* ---------- Term scheme (added in a later commit) ---------- */

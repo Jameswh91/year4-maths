@@ -474,3 +474,39 @@ button.nme:hover { background: var(--line-2); }
   .nitem.sub { padding-top: 2px; padding-bottom: 2px; }
   .nme { padding-top: 4px; }
 }
+
+/* ---------- Report a problem ---------- */
+.qhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.qhead .qmeta { margin-bottom: 10px; }
+.flagbtn { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--muted); font-size: .85rem; font-weight: 600; padding: 3px 8px; border-radius: 8px; margin: -4px -8px 0 0; }
+.flagbtn:hover { background: var(--line-2); color: var(--ink); }
+.flagbtn.done { color: var(--good-d); }
+.flagpanel { margin-top: 16px; padding: 14px 16px; background: #fafbfe; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.flagq { margin: 0 0 8px; }
+.reasons { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.reason { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: .98rem; }
+.reason input { width: 18px; height: 18px; accent-color: var(--brand); margin: 0; }
+.flagnote { width: 100%; padding: .5em .7em; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); }
+.flagnote:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px var(--brand-soft); }
+.flagpanel .actions { margin-top: 10px; }
+.flagthanks { margin: 12px 0 0; color: var(--good-d); font-weight: 600; font-size: .95rem; }
+.flaglist .flagdel { width: 32px; height: 32px; flex: none; margin-left: auto; }
+.flaglist li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------- Backup, restore, notices ---------- */
+.notice { background: var(--good-soft); border: 1px solid #b6e2c7; border-left: 4px solid var(--good); color: #0b5a34; padding: 10px 14px; border-radius: var(--radius-sm); margin: 0 0 14px; font-weight: 600; }
+.notice.bad { background: var(--bad-soft); border-color: #f3c9aa; border-left-color: var(--bad); color: #8f2c14; margin: 8px 0 0; }
+.restorebox { background: #fafbfe; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 14px 16px; margin-top: 8px; }
+.restorebox ul { margin: 8px 0; padding-left: 20px; }
+.copybox { width: 100%; margin-top: 10px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; font: 500 .88rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--surface); resize: vertical; }
+.vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+
+/* ---------- Collapsible panel (parent view: all skills) ---------- */
+details.fold > summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary .ptitle { margin: 0; }
+details.fold > summary .hint { margin: 0; flex: 1; }
+details.fold > summary .nchev { transition: transform .15s; }
+details.fold[open] > summary .nchev { transform: rotate(180deg); }
+details.fold[open] > summary { margin-bottom: 10px; }
+details.fold > summary:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 45%, white); outline-offset: 4px; border-radius: 8px; }
