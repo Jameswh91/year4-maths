@@ -40,6 +40,7 @@
 
   /* ---------- badges ---------- */
   const sessionsDone = (s) => s.sessions.length + s.mtc.history.length;
+  const checkedTopics = (s) => M.topics.filter((t) => t.skills.every((k) => s.diag && s.diag.skills[k.id])).length;
   const topicTried = (s, t) => t.skills.some((k) => (s.skills[k.id] || {}).n);
   R.BADGES = [
     { id: 'first-steps', icon: '🌱', name: 'First steps', desc: 'Finish your first round', test: (s) => sessionsDone(s) >= 1 },
@@ -55,6 +56,8 @@
     { id: 'term-keen', icon: '📌', name: 'On the case', desc: 'Score 7 or more in a This term round', test: (s, c) => !!c.term && c.score >= 7 },
     { id: 'mtc-20', icon: '⏱️', name: 'Quick thinker', desc: 'Score 20 or more in a timed times tables check', test: (s, c) => c.kind === 'mtc' && c.mode === 'timed' && !c.focus && c.score >= 20 },
     { id: 'mtc-25', icon: '🏆', name: 'Tables champion', desc: 'Get 25 out of 25 in a timed times tables check', test: (s, c) => c.kind === 'mtc' && c.mode === 'timed' && !c.focus && c.score === 25 },
+    { id: 'checkup', icon: '🔍', name: 'Gap finder', desc: 'Finish a check-up in one topic', test: (s) => checkedTopics(s) >= 1 },
+    { id: 'detective', icon: '🕵️', name: 'Detective', desc: 'Finish a check-up in every topic', test: (s) => checkedTopics(s) >= M.topics.length },
     { id: 'stars-25', icon: '⭐', name: 'Star collector', desc: 'Collect 25 stars', test: (s) => s.stars >= 25 },
     { id: 'stars-100', icon: '🌟', name: 'Superstar', desc: 'Collect 100 stars', test: (s) => s.stars >= 100 },
   ];

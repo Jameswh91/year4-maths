@@ -3,7 +3,6 @@
   'use strict';
   const M = window.Maths, U = M.util;
   const $app = document.getElementById('app');
-  const KEY = 'y4maths.v1';
   const SESSION_LEN = 10;
 
   /* ---------- skill lookup ---------- */
@@ -11,21 +10,40 @@
   M.topics.forEach((t) => t.skills.forEach((s) => { SK[s.id] = { skill: s, topic: t }; }));
   const ALL = Object.keys(SK);
 
-  /* ---------- storage ---------- */
-  let store = load();
-  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto', stars: 0, badges: {}, days: {}, navCollapsed: false }; }
-  function load() {
-    try {
-      const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && typeof s === 'object') return Object.assign(blank(), s);
-    } catch (e) { /* private mode or corrupt: start fresh */ }
-    return blank();
+  /* ---------- storage: one or more learners on this device ---------- */
+  const KEY = 'y4maths.v2', KEY_V1 = 'y4maths.v1';
+  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto', stars: 0, badges: {}, days: {}, diag: { skills: {} } }; }
+  function withDefaults(p) {
+    const b = blank(), o = Object.assign(b, p);
+    o.mtc = Object.assign(blank().mtc, p.mtc || {});
+    o.diag = Object.assign({ skills: {} }, p.diag || {});
+    return o;
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* ignore */ } }
+  const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function loadDB() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEY));
+      if (raw && raw.profiles && raw.order && raw.order.length) {
+        Object.keys(raw.profiles).forEach((id) => { raw.profiles[id] = withDefaults(raw.profiles[id]); });
+        if (!raw.profiles[raw.current]) raw.current = raw.order[0];
+        raw.prefs = Object.assign({ navCollapsed: false }, raw.prefs || {});
+        return raw;
+      }
+    } catch (e) { /* corrupt or private mode: start fresh */ }
+    let first = blank();
+    try { const old = JSON.parse(localStorage.getItem(KEY_V1)); if (old && typeof old === 'object') first = withDefaults(old); } catch (e) { /* nothing saved before */ }
+    const id = newId();
+    return { v: 2, current: id, order: [id], profiles: { [id]: first }, prefs: { navCollapsed: false } };
+  }
+  let db = loadDB();
+  let store = db.profiles[db.current]; // the current learner's progress
+  const prefs = db.prefs;              // device settings shared by every learner
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* ignore */ } }
+  try { if (!localStorage.getItem(KEY)) save(); } catch (e) { /* private mode */ } // write the new format straight away after migrating an old save
   const rec = (id) => store.skills[id] || (store.skills[id] = { lvl: 1, n: 0, c: 0, streak: 0, recent: [] });
   const recentAcc = (r) => (r.recent.length ? r.recent.reduce((a, b) => a + b, 0) / r.recent.length : null);
 
-  const RW = M.rewards;
+  const RW = M.rewards, D = M.diag;
   /* Stars per skill (0-3) shown on topic cards */
   const stars = (id) => RW.skillStars(store.skills[id]);
 
@@ -59,6 +77,7 @@
   function on(sel, ev, fn) { const el = $app.querySelector(sel); if (el) el.addEventListener(ev, fn); }
   function onAll(sel, ev, fn) { $app.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, () => fn(el))); }
   const pips = (lvl, color) => `<span class="pips" style="--c:${color}" aria-label="Level ${lvl} of 3">${[1, 2, 3].map((i) => `<i class="pip${i <= lvl ? ' on' : ''}"></i>`).join('')}</span>`;
+  const statusPill = (id) => { const d = store.diag.skills[id]; return d ? `<span class="pill s-${d.status}" title="From the check-up">${D.STATUS[d.status].label}</span>` : ''; };
   const pillFor = (acc, n) => (n ? `<span class="pill ${acc >= 0.8 ? 'g' : acc >= 0.6 ? 'a' : 'r'}">${Math.round(acc * 100)}%</span>` : '<span class="pill n">–</span>');
 
 
@@ -76,6 +95,7 @@
     pin: '<path d="M12 17v5M9 3h6l-1 6 3 3H7l3-3-1-6z"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     play: '<path d="M7 5l12 7-12 7V5z"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
     home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1v-9z"/>',
   };
   const ICON_FILLED = {
@@ -110,6 +130,7 @@
       case 'home': return 'home';
       case 'topic': return 'topic:' + screen.id;
       case 'mtc': case 'mtc-results': return 'mtc';
+      case 'diag': case 'diag-results': return 'diag';
       case 'trophies': return 'trophies';
       case 'parent': return 'parent';
       default: return null;
@@ -126,9 +147,10 @@
     const nm = store.name ? esc(store.name) : 'Practising';
     return `
       <div class="sbrand"><span class="brand"><span class="logo" aria-hidden="true"><i>+</i><i>−</i><i>×</i><i>÷</i></span><span class="nlabel">Year 4 Maths</span></span>
-        <button class="sbtoggle" id="navToggle" aria-label="${store.navCollapsed ? 'Expand menu' : 'Collapse menu'}" title="${store.navCollapsed ? 'Expand menu' : 'Collapse menu'}">${ico(store.navCollapsed ? 'next' : 'back', 18)}</button></div>
+        <button class="sbtoggle" id="navToggle" aria-label="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}" title="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}">${ico(prefs.navCollapsed ? 'next' : 'back', 18)}</button></div>
       ${item('home', 'data-go="home"', ico('home', 18), 'Home')}
       <div class="ngroup">Practise</div>
+      ${item('diag', 'data-go="diag"', ico('search', 18), 'Find my gaps')}
       ${term ? item('term', 'data-go="term"', ico('pin', 18), 'This term', { title: SC.terms[term].label + ' topics' }) : ''}
       ${item('mixed', 'data-go="mixed"', ico('shuffle', 18), 'Mixed practice')}
       ${item('weak', 'data-go="weak"', ico('target', 18), 'Weak spots', hasWeakData() ? {} : { dim: true, title: 'Weak spots (unlocks after a few rounds)' })}
@@ -138,15 +160,15 @@
       <div class="nfoot">
         ${item('trophies', 'data-go="trophies"', ico('trophy', 18), 'Trophies')}
         ${item('parent', 'data-go="parent"', ico('user', 18), 'Parent view')}
-        <div class="nme"><span class="avatar" aria-hidden="true">${store.name ? esc(store.name.trim().charAt(0).toUpperCase()) : ico('user', 16)}</span>
-          <span class="nlabel nmeta"><b>${nm}</b><small>${store.stars} stars · ${streak} day streak</small></span></div>
+        <button class="nme" data-go="profiles" title="Switch learner"><span class="avatar" aria-hidden="true">${store.name ? esc(store.name.trim().charAt(0).toUpperCase()) : ico('user', 16)}</span>
+          <span class="nlabel nmeta"><b>${nm}</b><small>${store.stars} stars · ${streak} day streak</small></span></button>
       </div>`;
   }
   function closeDrawer() { shellEl.classList.remove('open'); const b = document.getElementById('menuBtn'); if (b) b.setAttribute('aria-expanded', 'false'); }
   /* Called after every render: hides the sidebar during a round and keeps it up to date */
   function syncShell() {
     shellEl.classList.toggle('focus', screen.name === 'play');
-    shellEl.classList.toggle('collapsed', !!store.navCollapsed);
+    shellEl.classList.toggle('collapsed', !!prefs.navCollapsed);
     closeDrawer();
     const html = navHTML();
     if (html !== lastNav) { navEl.innerHTML = html; lastNav = html; }
@@ -154,10 +176,10 @@
   navEl.addEventListener('click', (e) => {
     const t = e.target.closest('[data-go],[data-topic],#navToggle');
     if (!t) return;
-    if (t.id === 'navToggle') { store.navCollapsed = !store.navCollapsed; save(); syncShell(); return; }
+    if (t.id === 'navToggle') { prefs.navCollapsed = !prefs.navCollapsed; save(); syncShell(); return; }
     closeDrawer();
     if (t.dataset.topic) { topicView(t.dataset.topic); return; }
-    ({ home, term: goTerm, mixed: goMixed, weak: goWeak, mtc: mtcHome, trophies, parent: parentView }[t.dataset.go] || home)();
+    ({ home, term: goTerm, mixed: goMixed, weak: goWeak, mtc: mtcHome, diag: diagHub, profiles: profilesView, trophies, parent: parentView }[t.dataset.go] || home)();
   });
   document.getElementById('menuBtn').addEventListener('click', () => {
     const open = shellEl.classList.toggle('open');
@@ -171,7 +193,7 @@
   function reward(ctx) {
     const key = RW.dayKey(new Date());
     store.days[key] = (store.days[key] || 0) + 1;
-    const n = RW.starsFor(ctx.score, ctx.total);
+    const n = ctx.stars != null ? ctx.stars : RW.starsFor(ctx.score, ctx.total);
     store.stars += n;
     const fresh = RW.evaluate(store, ctx);
     save();
@@ -210,6 +232,7 @@
     const nm = store.name;
     const askName = nm === null;
     const term = currentTerm();
+    const showDiagCallout = D.topicsComplete(M.topics, store.diag.skills) === 0;
     const cards = M.topics.map((t) => {
       const total = t.skills.length * 3;
       const got = t.skills.reduce((a, s) => a + stars(s.id), 0);
@@ -233,8 +256,10 @@
         <div class="stat"><span class="si blue">${ico('trophy', 20)}</span><span><b>${badgeCount()}</b>/${RW.BADGES.length} badges</span></div>
         ${calendarHTML(7)}
       </section>
+      ${showDiagCallout ? `<section class="callout"><span class="tile" style="--c:#7950f2">${ico('search', 22)}</span><div class="ctext"><b>New: find my gaps</b><p>Short check-ups that show what you already know and what to practise next. It is not a test score, and no pressure.</p></div><button class="btn" id="diagGo">Start</button></section>` : ''}
       <section class="actions-grid">
         ${term ? action('term', 'pin', 'This term', `${SC.terms[term].label} topics`, '#7950f2') : ''}
+        ${showDiagCallout ? '' : action('diagTile', 'search', 'Find my gaps', 'Short check-ups', '#7950f2')}
         ${action('mtc', 'clock', 'Times tables check', '25 questions, 6 seconds each', '#12a35e')}
         ${action('weak', 'target', 'Weak spots', hasWeakData() ? 'Extra practice where it is needed' : 'Unlocks after a few rounds', '#f76707', hasWeakData() ? '' : ' dim')}
         ${action('mixed', 'shuffle', 'Mixed practice', '10 questions from every topic', '#4263eb')}
@@ -247,6 +272,8 @@
     on('#mixed', 'click', goMixed);
     on('#weak', 'click', goWeak);
     on('#mtc', 'click', mtcHome);
+    on('#diagGo', 'click', diagHub);
+    on('#diagTile', 'click', diagHub);
     on('#term', 'click', goTerm);
     on('#termChange', 'click', parentView);
     onAll('.card', 'click', (el) => topicView(el.dataset.topic));
@@ -266,7 +293,7 @@
         ${t.skills.some((s) => inTerm(s.id)) ? `<p class="hint" style="margin:-2px 0 6px">${ico('pin', 13, 'inline')} = taught this term</p>` : ''}
         ${t.skills.map((s) => {
           const r = store.skills[s.id], lvl = r ? r.lvl : 1, acc = r ? recentAcc(r) : null;
-          return `<div class="skill"><span class="nm">${inTerm(s.id) ? `<span class="pinmark" title="Taught this term" aria-label="Taught this term">${ico('pin', 14)}</span>` : ''}${esc(s.name)}</span>${pips(lvl, t.color)}
+          return `<div class="skill"><span class="nm">${inTerm(s.id) ? `<span class="pinmark" title="Taught this term" aria-label="Taught this term">${ico('pin', 14)}</span>` : ''}${esc(s.name)}</span>${statusPill(s.id)}${pips(lvl, t.color)}
             <span>${pillFor(acc, r && r.n)}</span><button class="btn ghost small" data-skill="${s.id}">Practise</button></div>`;
         }).join('')}</section>`);
     on('#back', 'click', home);
@@ -277,7 +304,7 @@
 
   /* ---------- PRACTICE ---------- */
   function start(label, pool, opts) {
-    stopMtc();
+    stopMtc(); DG = null;
     S = { label, pool, opts: opts || {}, i: 0, total: SESSION_LEN, results: [], streak: 0, best: 0, used: {}, seen: new Set(), changes: [], q: null, answered: false };
     nextQuestion();
   }
@@ -441,10 +468,10 @@
     stopMtc();
     screen = { name: 'parent' };
     const rows = M.topics.map((t) => {
-      const head = `<tr class="tp"><td colspan="4">${t.icon} ${t.title}</td></tr>`;
+      const head = `<tr class="tp"><td colspan="5">${t.icon} ${t.title}</td></tr>`;
       const body = t.skills.map((s) => {
         const r = store.skills[s.id];
-        return `<tr><td>${esc(s.name)}</td><td><select class="lvlsel" data-lvl="${s.id}" aria-label="Level for ${esc(s.name)}">${[1, 2, 3].map((l) => `<option value="${l}"${(r ? r.lvl : 1) === l ? ' selected' : ''}>Level ${l}</option>`).join('')}</select></td><td>${r && r.n ? pillFor(recentAcc(r), r.n) : pillFor(0, 0)}</td><td>${r && r.n ? Math.round((r.c / r.n) * 100) + '% of ' + r.n : '–'}</td></tr>`;
+        return `<tr><td>${esc(s.name)}</td><td><select class="lvlsel" data-lvl="${s.id}" aria-label="Level for ${esc(s.name)}">${[1, 2, 3].map((l) => `<option value="${l}"${(r ? r.lvl : 1) === l ? ' selected' : ''}>Level ${l}</option>`).join('')}</select></td><td>${r && r.n ? pillFor(recentAcc(r), r.n) : pillFor(0, 0)}</td><td>${r && r.n ? Math.round((r.c / r.n) * 100) + '% of ' + r.n : '–'}</td><td>${statusPill(s.id) || '<span class="pill n">–</span>'}</td></tr>`;
       }).join('');
       return head + body;
     }).join('');
@@ -458,6 +485,7 @@
           <button class="btn alt" id="weak">${ico('target', 18)}Practise weak spots</button>`
           : '<p>Nothing flagged yet. A skill shows here once it has been tried 2+ times with recent accuracy under 75%.</p>'}
       </div>
+      ${diagParentPanel()}
       <div class="panel"><h2 class="ptitle">Practice days</h2>${calendarHTML(14)}
         <p>Practised on <b>${RW.recentDays(store.days, 14).filter((d) => d.on).length}</b> of the last 14 days · ${store.stars} stars · ${badgeCount()} badges</p></div>
       ${mtcParentPanel()}
@@ -467,9 +495,10 @@
       </div>
       <div class="panel"><h2 class="ptitle">All skills</h2>
         <p><small>Levels adjust automatically (up after 4 right in a row, down after 2 wrong in the last 3), or set a starting level yourself. "Recent" is the last 10 answers.</small></p>
-        <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Level</th><th>Recent</th><th>Overall</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Level</th><th>Recent</th><th>Overall</th><th>Check-up</th></tr></thead><tbody>${rows}</tbody></table></div>
       </div>
       <div class="panel"><h2 class="ptitle">Settings</h2>
+        <div class="name-form inline"><span><b>Learner:</b> ${esc(store.name || 'Not named yet')}${db.order.length > 1 ? ` · ${db.order.length} learners on this device` : ''}</span><button class="btn ghost small" id="switchLearner">Switch or add a learner</button></div>
         <div class="name-form inline"><label for="nm"><b>Name:</b></label>
           <input id="nm" maxlength="30" value="${esc(store.name || '')}"><button class="btn ghost" id="saveName">Save name</button></div>
         <div class="name-form inline"><label for="termSel"><b>Class is on:</b></label>
@@ -478,15 +507,201 @@
             ${Object.keys(SC.terms).map((k) => `<option value="${k}"${store.term === k ? ' selected' : ''}>${SC.terms[k].label}</option>`).join('')}
             <option value="off"${store.term === 'off' ? ' selected' : ''}>Don't highlight a term</option></select></div>
         <p class="hint">${esc(SC.note)}</p>
-        <button class="btn ghost" id="reset">Reset all progress…</button></div>`);
+        <div class="cta-row" style="margin:0"><button class="btn ghost" id="reset">Reset ${esc(store.name || 'this learner')}'s progress…</button>
+          ${db.order.length > 1 ? '<button class="btn ghost" id="delLearner">Remove this learner…</button>' : ''}</div></div>`);
+    on('#switchLearner', 'click', profilesView);
+    on('#delLearner', 'click', () => { if (confirm('Remove ' + (store.name || 'this learner') + ' and all their progress from this device? This cannot be undone.')) { deleteProfile(db.current); home(); } });
     onAll('#termSel', 'change', (el) => { store.term = el.value; save(); parentView(); });
     on('#back', 'click', home);
+    on('#pvDiag', 'click', diagHub);
     onAll('.lvlsel', 'change', (el) => { const r = rec(el.dataset.lvl); r.lvl = Number(el.value); r.streak = 0; save(); });
     on('#weak', 'click', () => start('Weak spots', weakPool()));
     on('#saveName', 'click', () => { store.name = $app.querySelector('#nm').value.trim(); save(); parentView(); });
-    on('#reset', 'click', () => { if (confirm('Delete ALL saved progress on this device? This cannot be undone.')) { store = blank(); save(); home(); } });
+    on('#reset', 'click', () => { if (confirm('Delete all of ' + (store.name || 'this learner') + "'s saved progress? This cannot be undone.")) { const nm = store.name; store = db.profiles[db.current] = blank(); store.name = nm; save(); home(); } });
   }
 
+
+
+  /* ---------- LEARNERS (more than one child on a device) ---------- */
+  function switchProfile(id) { if (!db.profiles[id]) return; stopMtc(); db.current = id; store = db.profiles[id]; lastNav = ''; save(); home(); }
+  function addProfile() { stopMtc(); const id = newId(); db.profiles[id] = blank(); db.order.push(id); db.current = id; store = db.profiles[id]; lastNav = ''; save(); home(); }
+  function deleteProfile(id) {
+    if (db.order.length < 2) return;
+    delete db.profiles[id]; db.order = db.order.filter((x) => x !== id);
+    if (db.current === id) { db.current = db.order[0]; store = db.profiles[db.current]; lastNav = ''; }
+    save();
+  }
+  function profilesView() {
+    stopMtc(); DG = null;
+    screen = { name: 'profiles' };
+    set(`
+      ${backBtn('Back')}
+      ${pageHead(ico('user', 26), "Who's practising?", 'Each learner has their own levels, stars and check-up results on this device.', '#4263eb')}
+      <section class="panel"><div class="learners">${db.order.map((id) => {
+        const pr = db.profiles[id];
+        return `<button class="learner${id === db.current ? ' on' : ''}" data-learner="${id}"><span class="avatar" aria-hidden="true">${pr.name ? esc(pr.name.trim().charAt(0).toUpperCase()) : '?'}</span>
+          <span class="lmeta"><b>${esc(pr.name || 'New learner')}</b><small>${pr.stars} stars</small></span>${id === db.current ? '<span class="chip">Current</span>' : ''}</button>`;
+      }).join('')}
+        <button class="learner add" id="addLearner"><span class="avatar plus" aria-hidden="true">+</span><span class="lmeta"><b>Add a learner</b><small>For a friend or sibling</small></span></button></div></section>`);
+    on('#back', 'click', home);
+    onAll('[data-learner]', 'click', (el) => switchProfile(el.dataset.learner));
+    on('#addLearner', 'click', addProfile);
+  }
+
+  /* ---------- FIND MY GAPS (check-ups) ---------- */
+  let DG = null; // current check-up run
+  const termFirst = () => M.topics.slice().sort((a, b) => b.skills.filter((k) => inTerm(k.id)).length - a.skills.filter((k) => inTerm(k.id)).length);
+  const diagPill = (status) => `<span class="pill s-${status}">${D.STATUS[status].label}</span>`;
+  const fmtDay = (ts) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+  function diagHub() {
+    stopMtc(); DG = null;
+    screen = { name: 'diag' };
+    const ds = store.diag.skills;
+    const done = D.topicsComplete(M.topics, ds), focus = D.focus(ds);
+    set(`
+      ${backBtn('Home')}
+      ${pageHead(ico('search', 26), 'Find my gaps', 'Short check-ups that show what you already know and what to practise next. It is not a test score, and some questions will be harder. That is normal. Say "Not sure" if you do not know.', '#7950f2')}
+      <section class="panel">
+        <div class="diagtop"><span><b>${done} of ${M.topics.length}</b> topics checked</span><div class="meter" style="--c:#7950f2;max-width:260px"><i style="width:${Math.round((done / M.topics.length) * 100)}%"></i></div></div>
+        ${focus.length ? `<h2 class="ptitle" style="margin-top:16px">Practise these next</h2>
+          <p>${focus.slice(0, 8).map((id) => `<span class="chip">${esc(SK[id].skill.name)}</span>`).join('')}${focus.length > 8 ? `<span class="chip">+${focus.length - 8} more</span>` : ''}</p>
+          <button class="btn" id="diagPractice">${ico('play', 18)}Practise these</button>` : ''}
+      </section>
+      <section class="panel"><h2 class="ptitle">Check-ups</h2>
+        ${termFirst().map((t) => {
+          const sum = D.topicSummary(t, ds), pin = t.skills.some((k) => inTerm(k.id));
+          const when = sum.complete ? Math.max(...t.skills.map((k) => ds[k.id].ts || 0)) : 0;
+          return `<div class="drow"><span class="tile" style="--c:${t.color}">${t.icon}</span>
+            <div class="dtext"><div class="dhead"><b>${t.title}</b>${pin ? `<span class="badge-inline">${ico('pin', 12)}This term</span>` : ''}</div>
+              <div class="dbar" role="img" aria-label="${sum.checked} of ${sum.total} skills checked">${t.skills.map((k) => `<i class="seg ${ds[k.id] ? ds[k.id].status : 'none'}" title="${esc(k.name)}${ds[k.id] ? ': ' + D.STATUS[ds[k.id].status].label : ''}"></i>`).join('')}</div>
+              <small>${sum.complete ? 'Done ' + fmtDay(when) : sum.checked ? sum.checked + ' of ' + sum.total + ' skills checked' : 'Not started · about ' + Math.round(sum.total * 2.5) + ' questions'}</small></div>
+            <button class="btn small${sum.complete ? ' ghost' : ''}" data-diag="${t.id}" data-mode="${sum.complete ? 'redo' : 'go'}">${sum.complete ? 'Do again' : sum.checked ? 'Continue' : 'Start'}</button></div>`;
+        }).join('')}
+        <p class="hint">${['strong', 'secure', 'building', 'gap'].map((k) => `<span class="legend"><i class="seg ${k}"></i>${D.STATUS[k].label}</span>`).join('')}<span class="legend"><i class="seg none"></i>Not checked</span></p>
+      </section>`);
+    on('#back', 'click', home);
+    on('#diagPractice', 'click', () => start('Practise next', focus.slice(0, 12)));
+    onAll('[data-diag]', 'click', (el) => diagStart(el.dataset.diag, el.dataset.mode === 'redo'));
+  }
+
+  function diagStart(topicId, redo) {
+    stopMtc();
+    const t = M.topics.find((x) => x.id === topicId);
+    let queue = t.skills.map((k) => k.id);
+    const pending = queue.filter((id) => !store.diag.skills[id]);
+    if (!redo && pending.length) queue = pending;
+    DG = { topicId, queue, idx: 0, hist: [], seen: new Set(), asked: 0, correct: 0, newly: {}, q: null };
+    diagNext();
+  }
+
+  /* Move on to the next question, finishing any skill whose check is complete */
+  function diagNext() {
+    for (;;) {
+      if (DG.idx >= DG.queue.length) return diagFinish();
+      const id = DG.queue[DG.idx], plan = D.plan(DG.hist);
+      if (plan.done) {
+        D.apply(rec(id), plan.done, DG.hist);
+        store.diag.skills[id] = { status: plan.done, lvl: D.STATUS[plan.done].lvl, ts: Date.now() };
+        DG.newly[id] = plan.done; DG.idx++; DG.hist = []; save();
+        continue;
+      }
+      let q, tries = 0;
+      do { q = SK[id].skill.gen(plan.ask); tries++; } while (DG.seen.has(q.prompt + (q.visual || '')) && tries < 15);
+      DG.seen.add(q.prompt + (q.visual || ''));
+      q.skill = id; q.askLvl = plan.ask;
+      DG.q = q;
+      return diagDraw();
+    }
+  }
+
+  function diagDraw() {
+    screen = { name: 'play' };
+    const q = DG.q, t = M.topics.find((x) => x.id === DG.topicId), n = DG.queue.length;
+    const pct = Math.round(((DG.idx + DG.hist.length / 3) / n) * 100);
+    const hint = q.hint || (q.kind === 'fraction' ? 'Type a fraction like 3/8' : q.kind === 'time' ? 'Type the time like 4:35' : q.kind === 'coords' ? 'Type like 3,4' : '');
+    const wide = ['text', 'fraction', 'time', 'coords'].includes(q.kind);
+    set(`
+      <div class="playbar">
+        <button class="iconbtn" id="quit" aria-label="Stop the check-up">${ico('close', 20)}</button>
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${DG.idx}"><i style="width:${pct}%"></i></div>
+        <div class="counter">Skill <b>${DG.idx + 1}</b>/${n}</div>
+      </div>
+      <div class="qcard">
+        <div class="qmeta">${esc(t.title)} check-up</div>
+        <div class="prompt">${q.prompt}</div>
+        ${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
+        <form id="ans" autocomplete="off">
+          <div class="inrow">
+            ${q.prefix ? `<span class="affix">${q.prefix}</span>` : ''}
+            <input id="a" class="${wide ? 'wide' : ''}" type="text" inputmode="${inputMode(q)}" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer">
+            ${q.suffix ? `<span class="affix">${q.suffix}</span>` : ''}
+          </div>
+          ${hint ? `<div class="hint">${esc(hint)}</div>` : ''}
+          <div class="actions"><button class="btn big" id="check" type="submit">Next${ico('arrow', 18)}</button>
+            <button class="btn big ghost" id="unsure" type="button">Not sure</button></div>
+        </form>
+      </div>`);
+    on('#quit', 'click', () => { if (confirm('Stop the check-up? Skills you have finished are saved.')) { DG = null; diagHub(); } });
+    on('#ans', 'submit', (e) => { e.preventDefault(); diagAnswer(false); });
+    on('#unsure', 'click', () => diagAnswer(true));
+    const input = $app.querySelector('#a'); if (input) input.focus();
+  }
+
+  function diagAnswer(unsure) {
+    const input = $app.querySelector('#a'), val = input ? input.value.trim() : '';
+    if (!unsure && !val) { input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus(); return; }
+    const ok = !unsure && M.check(DG.q, val);
+    DG.hist.push({ lvl: DG.q.askLvl, ok });
+    DG.asked++; if (ok) DG.correct++;
+    diagNext();
+  }
+
+  function diagFinish() {
+    const t = M.topics.find((x) => x.id === DG.topicId), ds = store.diag.skills;
+    const asked = DG.asked, correct = DG.correct, label = 'Check-up: ' + t.title;
+    store.sessions.push({ ts: Date.now(), label, score: correct, total: asked, diag: true });
+    if (store.sessions.length > 60) store.sessions.shift();
+    save();
+    const rw = reward({ kind: 'diag', score: correct, total: asked, stars: 2 });
+    const topicFocus = t.skills.filter((k) => ds[k.id] && (ds[k.id].status === 'gap' || ds[k.id].status === 'building')).map((k) => k.id);
+    const next = termFirst().find((x) => x.id !== t.id && !D.topicSummary(x, ds).complete);
+    const sum = D.topicSummary(t, ds);
+    screen = { name: 'diag-results' };
+    DG = null;
+    set(`
+      <section class="panel result">
+        <div class="qmeta">${esc(t.title)} check-up</div>
+        <div class="tile big" style="--c:${t.color};margin:4px auto 8px">${t.icon}</div>
+        <h2>${sum.counts.gap + sum.counts.building === 0 ? 'Brilliant, no gaps here!' : 'All done. Here is your map'}</h2>
+        <p class="muted">${sum.counts.strong + sum.counts.secure} of ${sum.total} skills are secure or strong${sum.counts.gap + sum.counts.building ? ` · ${sum.counts.gap + sum.counts.building} to practise` : ''}</p>
+        ${rewardHTML(rw)}
+      </section>
+      <section class="panel"><h2 class="ptitle">Your map</h2><ul class="review">${t.skills.map((k) => {
+        const d = ds[k.id];
+        return `<li><span class="mark ${!d ? 'n' : d.status === 'strong' || d.status === 'secure' ? 'y' : 'a'}">${!d ? '–' : d.status === 'strong' || d.status === 'secure' ? ico('check', 16) : '~'}</span><div>${esc(k.name)} ${d ? diagPill(d.status) : '<span class="pill n">Not checked</span>'}</div></li>`;
+      }).join('')}</ul></section>
+      <div class="cta-row">
+        ${topicFocus.length ? `<button class="btn big" id="dgPractice">${ico('play', 18)}Practise these ${topicFocus.length}</button>` : ''}
+        ${next ? `<button class="btn big ${topicFocus.length ? 'ghost' : ''}" id="dgNext">Next check-up: ${esc(next.title)}${ico('arrow', 18)}</button>` : ''}
+        <button class="btn big ghost" id="dgHub">All check-ups</button></div>`);
+    on('#dgPractice', 'click', () => start('Practise: ' + t.title, topicFocus));
+    on('#dgNext', 'click', () => diagStart(next.id, false));
+    on('#dgHub', 'click', diagHub);
+  }
+
+  function diagParentPanel() {
+    const ds = store.diag.skills, done = D.topicsComplete(M.topics, ds), focus = D.focus(ds);
+    if (!Object.keys(ds).length) return `<div class="panel"><h2 class="ptitle">Check-up results</h2><p>No check-ups done yet. They take about 10 minutes per topic and set a starting level for every skill.</p><button class="btn ghost" id="pvDiag">Open check-ups</button></div>`;
+    return `<div class="panel"><h2 class="ptitle">Check-up results</h2>
+      <p>${done} of ${M.topics.length} topics fully checked. ${focus.length ? `<b>${focus.length}</b> skills to practise next.` : 'No gaps found so far.'}</p>
+      <div class="tablewrap"><table class="stats"><thead><tr><th>Topic</th><th>Strong</th><th>Secure</th><th>Getting there</th><th>Practise next</th><th>Checked</th></tr></thead><tbody>${M.topics.map((t) => {
+        const sm = D.topicSummary(t, ds);
+        return `<tr><td>${t.icon} ${esc(t.title)}</td><td>${sm.counts.strong}</td><td>${sm.counts.secure}</td><td>${sm.counts.building}</td><td>${sm.counts.gap}</td><td>${sm.checked}/${sm.total}</td></tr>`;
+      }).join('')}</tbody></table></div>
+      ${focus.length ? `<p style="margin-top:12px"><b>Focus on:</b> ${focus.slice(0, 8).map((id) => `<span class="chip">${esc(SK[id].skill.name)}</span>`).join('')}</p>` : ''}
+      <div class="cta-row" style="margin:8px 0 0"><button class="btn ghost" id="pvDiag">Open check-ups</button></div></div>`;
+  }
 
   /* ---------- TIMES TABLES CHECK ---------- */
   const TM = M.mtc;
@@ -637,6 +852,6 @@
     else if (MT && MT.mode === 'practice' && MT.answered) { e.preventDefault(); mtcNext(); }
   });
 
-  window.MathsApp = { get session() { return S; }, get mtc() { return MT; }, get store() { return store; }, start, home, mtcHome, mtcStart, trophies };
+  window.MathsApp = { get session() { return S; }, get mtc() { return MT; }, get store() { return store; }, start, home, mtcHome, mtcStart, trophies, diagHub, diagStart, get diag() { return DG; }, get db() { return db; } };
   home();
 })();
