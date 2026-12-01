@@ -13,7 +13,7 @@
 
   /* ---------- storage ---------- */
   let store = load();
-  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} } }; }
+  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto' }; }
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
@@ -46,6 +46,17 @@
     }).sort((a, b) => recentAcc(store.skills[a]) - recentAcc(store.skills[b]));
   }
 
+  /* ---------- this term (scheme) ---------- */
+  const SC = M.scheme;
+  /* store.term: 'auto' (from today's date), 'autumn' | 'spring' | 'summer', or 'off' */
+  function currentTerm() {
+    const t = store.term || 'auto';
+    if (t === 'off') return null;
+    return t === 'auto' ? SC.termForDate(new Date()) : (SC.terms[t] ? t : null);
+  }
+  const termSkills = () => { const t = currentTerm(); return t ? SC.terms[t].skills : []; };
+  const inTerm = (id) => termSkills().indexOf(id) !== -1;
+
   /* ---------- rendering helpers ---------- */
   const esc = U.esc;
   function set(html) { $app.innerHTML = html; window.scrollTo(0, 0); }
@@ -64,7 +75,9 @@
       const total = t.skills.length * 3;
       const got = t.skills.reduce((a, s) => a + stars(s.id), 0);
       const tried = t.skills.filter((s) => (store.skills[s.id] || {}).n).length;
+      const nTerm = t.skills.filter((s) => inTerm(s.id)).length;
       return `<button class="card" data-topic="${t.id}" style="--c:${t.color}">
+        ${currentTerm() ? `<span class="badge-term${nTerm ? '' : ' none'}">${nTerm ? '📌 ' + (nTerm === t.skills.length ? 'This term' : nTerm + ' of ' + t.skills.length + ' skills this term') : '&nbsp;'}</span>` : ''}
         <span class="ic">${t.icon}</span><h3>${t.title}</h3><p>${t.blurb}</p>
         <div class="meter" role="img" aria-label="${got} of ${total} stars"><i style="width:${Math.round((got / total) * 100)}%"></i></div>
         <small>${tried} of ${t.skills.length} skills started · ⭐ ${got}/${total}</small></button>`;
@@ -77,10 +90,12 @@
         <p>Pick a topic below, or try a mixed round. Ten questions at a time – type your answers and press Enter.</p></div>
       <div class="quick">
         <button class="btn big" id="mixed">🎲 Mixed practice</button>
+        ${currentTerm() ? `<button class="btn big term" id="term">📌 This term</button>` : ''}
         <button class="btn big alt" id="weak">🎯 Weak spots</button>
         <button class="btn big good" id="mtc">⏱ Times tables check</button>
         <button class="btn big ghost" id="parent">👪 Parent view</button>
       </div>
+      ${currentTerm() ? `<p class="note">📌 <b>${SC.terms[currentTerm()].label}</b> is highlighted below: ${SC.terms[currentTerm()].blocks.map(esc).join(' · ')}. <button class="link" id="termChange">Change</button></p>` : ''}
       <p class="note">${hasWeakData() ? 'Weak spots picks the topics that need the most practice, based on recent answers.' : 'Do a few topics first – then <b>Weak spots</b> will find the areas that need extra practice.'}</p>
       <div class="grid">${cards}</div>`);
     on('#nameForm', 'submit', (e) => { e.preventDefault(); store.name = $app.querySelector('#nm').value.trim(); save(); home(); });
@@ -92,6 +107,8 @@
       start('Weak spots', pool);
     });
     on('#mtc', 'click', mtcHome);
+    on('#term', 'click', () => start(SC.terms[currentTerm()].label, termSkills()));
+    on('#termChange', 'click', parentView);
     on('#parent', 'click', parentView);
     onAll('.card', 'click', (el) => topicView(el.dataset.topic));
   }
@@ -107,9 +124,10 @@
       <div class="quick"><button class="btn big" id="go">▶ Start 10 questions</button>
         ${id === 'muldiv' ? '<button class="btn big good" id="mtcGo">⏱ Times tables check</button>' : ''}</div>
       <div class="panel"><h3>Or practise one skill</h3>
+        ${t.skills.some((s) => inTerm(s.id)) ? '<p class="hint" style="margin:-4px 0 8px">📌 = taught this term</p>' : ''}
         ${t.skills.map((s) => {
           const r = store.skills[s.id], lvl = r ? r.lvl : 1, acc = r ? recentAcc(r) : null;
-          return `<div class="skill"><span class="nm">${esc(s.name)}</span>${pips(lvl, t.color)}
+          return `<div class="skill"><span class="nm">${inTerm(s.id) ? '<span title="Taught this term" aria-label="Taught this term">📌</span> ' : ''}${esc(s.name)}</span>${pips(lvl, t.color)}
             <span>${pillFor(acc, r && r.n)}</span><button class="btn ghost" data-skill="${s.id}">Practise</button></div>`;
         }).join('')}</div>`);
     on('#back', 'click', home);
@@ -308,7 +326,14 @@
       <div class="panel"><h3>Settings</h3>
         <div class="name-form" style="box-shadow:none;padding:0;margin:0 0 12px"><label for="nm"><b>Name:</b></label>
           <input id="nm" maxlength="30" value="${esc(store.name || '')}"><button class="btn ghost" id="saveName">Save name</button></div>
+        <div class="name-form" style="box-shadow:none;padding:0;margin:0 0 12px"><label for="termSel"><b>Class is on:</b></label>
+          <select id="termSel" class="lvlsel" style="font-size:1rem">
+            <option value="auto"${(store.term || 'auto') === 'auto' ? ' selected' : ''}>Automatic (${SC.terms[SC.termForDate(new Date())].label}, from today's date)</option>
+            ${Object.keys(SC.terms).map((k) => `<option value="${k}"${store.term === k ? ' selected' : ''}>${SC.terms[k].label}</option>`).join('')}
+            <option value="off"${store.term === 'off' ? ' selected' : ''}>Don't highlight a term</option></select></div>
+        <p class="hint" style="margin:-4px 0 12px">${esc(SC.note)}</p>
         <button class="btn ghost" id="reset">Reset all progress…</button></div>`);
+    onAll('#termSel', 'change', (el) => { store.term = el.value; save(); parentView(); });
     on('#back', 'click', home);
     onAll('.lvlsel', 'change', (el) => { const r = rec(el.dataset.lvl); r.lvl = Number(el.value); r.streak = 0; save(); });
     on('#weak', 'click', () => start('Weak spots', weakPool()));

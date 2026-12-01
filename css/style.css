@@ -47,6 +47,8 @@ button { cursor: pointer; }
 .btn.ghost:active { box-shadow: 0 0 0 var(--line); }
 .btn.good { background: var(--good); box-shadow: 0 4px 0 #167a41; }
 .btn.good:active { box-shadow: 0 1px 0 #167a41; }
+.btn.term { background: #7a5cff; box-shadow: 0 4px 0 #5b3fd9; }
+.btn.term:active { box-shadow: 0 1px 0 #5b3fd9; }
 .btn.big { padding: .85em 1.4em; font-size: 1.1rem; }
 .btn[disabled] { opacity: .5; cursor: not-allowed; }
 .link { background: none; border: 0; color: var(--brand-d); font-weight: 800; padding: .3em .1em; text-decoration: underline; }
@@ -212,3 +214,8 @@ table.data thead th { background: #eef1ff; }
 @media (max-width: 560px) { .mtc-q { font-size: 2.6rem; } .mtc-row input { font-size: 2.2rem; } }
 @media (prefers-reduced-motion: reduce) { .timer > i { animation-duration: 0.01ms !important; } }
 .mtc .actions { justify-content: center; }
+
+/* ---------- This term ---------- */
+.card { position: relative; }
+.badge-term { align-self: flex-start; background: #efe9ff; color: #5b3fd9; font-weight: 800; font-size: .78rem; border-radius: 99px; padding: .1em .7em; margin-bottom: 6px; }
+.badge-term.none { visibility: hidden; }

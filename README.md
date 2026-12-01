@@ -15,7 +15,7 @@ Progress is saved in that browser on that device (localStorage). A different bro
 
 ## What's in it
 
-8 topics, 49 skills, endless generated questions with typed answers and a worked explanation after each one.
+8 topics, 50 skills, endless generated questions with typed answers and a worked explanation after each one.
 
 | Topic | Skills |
 |---|---|
