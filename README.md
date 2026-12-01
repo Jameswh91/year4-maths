@@ -71,6 +71,10 @@ One short, adaptive check-up per topic that finds what she already knows and wha
 
 "Secure" needs level 2 right twice, so one slip or one lucky guess can't settle a skill. There is no right/wrong feedback during a check-up (so it measures rather than teaches) and a **Not sure** button counts as a miss without guessing. Each skill's result sets its starting practice level, feeds **Weak spots**, and shows on the topic page, the check-up hub and the parent view. Quitting keeps the skills already finished. Topics from this term come first.
 
+## Workings pad
+
+A **Workings** button on practice and check-up questions opens a pad for jotting working out (column sums, partitioning, number lines), on squared or plain paper. It works with a finger, a stylus or a mouse (when a stylus is in use, a resting palm is ignored), with three pen colours, a rubber, undo and clear (undo also brings back a cleared pad). It sits beside the question on wide screens and below it on phones, stays visible next to the explanation after checking, and clears for the next question. Whether it is open, and the paper type, are remembered per device. It is deliberately left out of the times tables check, which has no workings in the real one. Workings are not saved.
+
 ## Learners
 
 More than one child can use the same browser: the sidebar footer switches learner or adds one, and each has their own levels, stars, badges and check-up results. Older single-learner saves are migrated automatically. Progress is still stored only in that browser on that device. Removing a learner or resetting progress is in the Parent view.

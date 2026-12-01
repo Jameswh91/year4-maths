@@ -26,14 +26,14 @@
       if (raw && raw.profiles && raw.order && raw.order.length) {
         Object.keys(raw.profiles).forEach((id) => { raw.profiles[id] = withDefaults(raw.profiles[id]); });
         if (!raw.profiles[raw.current]) raw.current = raw.order[0];
-        raw.prefs = Object.assign({ navCollapsed: false }, raw.prefs || {});
+        raw.prefs = Object.assign({ navCollapsed: false, workings: false, paper: 'grid' }, raw.prefs || {});
         return raw;
       }
     } catch (e) { /* corrupt or private mode: start fresh */ }
     let first = blank();
     try { const old = JSON.parse(localStorage.getItem(KEY_V1)); if (old && typeof old === 'object') first = withDefaults(old); } catch (e) { /* nothing saved before */ }
     const id = newId();
-    return { v: 2, current: id, order: [id], profiles: { [id]: first }, prefs: { navCollapsed: false } };
+    return { v: 2, current: id, order: [id], profiles: { [id]: first }, prefs: { navCollapsed: false, workings: false, paper: 'grid' } };
   }
   let db = loadDB();
   let store = db.profiles[db.current]; // the current learner's progress
@@ -73,7 +73,7 @@
 
   /* ---------- rendering helpers ---------- */
   const esc = U.esc;
-  function set(html) { $app.innerHTML = html; syncShell(); window.scrollTo(0, 0); }
+  function set(html) { $app.innerHTML = html; $app.classList.toggle('playing', screen.name === 'play'); syncShell(); window.scrollTo(0, 0); }
   function on(sel, ev, fn) { const el = $app.querySelector(sel); if (el) el.addEventListener(ev, fn); }
   function onAll(sel, ev, fn) { $app.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, () => fn(el))); }
   const pips = (lvl, color) => `<span class="pips" style="--c:${color}" aria-label="Level ${lvl} of 3">${[1, 2, 3].map((i) => `<i class="pip${i <= lvl ? ' on' : ''}"></i>`).join('')}</span>`;
@@ -96,6 +96,11 @@
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     play: '<path d="M7 5l12 7-12 7V5z"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+    pencil: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/>',
+    eraser: '<path d="M7 21h12M5.5 13.5l7-7a2.1 2.1 0 0 1 3 0l3 3a2.1 2.1 0 0 1 0 3L11 20H8l-2.5-2.5a2.1 2.1 0 0 1 0-3z"/>',
+    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    grid: '<path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>',
     home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1v-9z"/>',
   };
   const ICON_FILLED = {
@@ -187,6 +192,117 @@
   });
   document.getElementById('scrim').addEventListener('click', closeDrawer);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+
+
+  /* ---------- WORKINGS (a scratch pad for jotting working out) ---------- */
+  const PAD = { strokes: [], tool: 'pen', color: '#172033', penSeen: false, cleared: null };
+  const PAD_COLORS = [['#172033', 'Black'], ['#4263eb', 'Blue'], ['#d6452a', 'Red']];
+  let padObserver = null;
+  const padReset = () => { PAD.strokes = []; PAD.cleared = null; };
+
+  /* Toggle button for the question screens */
+  const workBtn = () => `<button class="btn big ghost" id="workBtn" type="button" aria-pressed="${prefs.workings ? 'true' : 'false'}" title="Show or hide the workings pad">${ico('pencil', 18)}Workings</button>`;
+  const workingsHTML = () => `
+    <aside class="workings" aria-label="Workings pad">
+      <div class="wtools">
+        <span class="wtitle">Workings</span>
+        <span class="wgroup" role="group" aria-label="Pen colour">${PAD_COLORS.map(([c, n]) => `<button class="swatch${PAD.tool === 'pen' && PAD.color === c ? ' on' : ''}" type="button" data-color="${c}" style="--sw:${c}" aria-label="${n} pen" title="${n} pen"></button>`).join('')}</span>
+        <button class="wbtn${PAD.tool === 'eraser' ? ' on' : ''}" type="button" id="padEraser" aria-label="Rubber" title="Rubber">${ico('eraser', 18)}</button>
+        <button class="wbtn" type="button" id="padUndo" aria-label="Undo" title="Undo">${ico('undo', 18)}</button>
+        <button class="wbtn" type="button" id="padClear" aria-label="Clear everything" title="Clear everything">${ico('trash', 18)}</button>
+        <button class="wbtn" type="button" id="padPaper" aria-label="Switch between squared and plain paper" title="Squared or plain paper">${ico('grid', 18)}</button>
+        <button class="wbtn wclose" type="button" id="padClose" aria-label="Hide workings" title="Hide workings">${ico('close', 18)}</button>
+      </div>
+      <div class="wpaper ${prefs.paper === 'plain' ? 'plain' : 'grid'}"><canvas id="padCanvas" aria-label="Drawing area for your workings"></canvas></div>
+      <p class="hint">Use your finger, a pen or the mouse. It clears for the next question.</p>
+    </aside>`;
+
+  /* Wire up the pad after a question screen has been rendered */
+  function initPad() {
+    if (padObserver) { padObserver.disconnect(); padObserver = null; }
+    const cv = $app.querySelector('#padCanvas'), wrap = $app.querySelector('.qwrap');
+    if (!cv || !wrap) return;
+    const ctx = cv.getContext('2d');
+    const box = () => cv.getBoundingClientRect();
+    const setStyle = (st) => {
+      ctx.globalCompositeOperation = st.tool === 'eraser' ? 'destination-out' : 'source-over';
+      ctx.strokeStyle = st.color; ctx.fillStyle = st.color; ctx.lineWidth = st.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    };
+    function redraw() {
+      const r = box();
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.restore();
+      PAD.strokes.forEach((st) => {
+        setStyle(st);
+        const pts = st.pts.map((q) => [q[0] * r.width, q[1] * r.height]);
+        ctx.beginPath();
+        if (pts.length === 1) { ctx.arc(pts[0][0], pts[0][1], st.w / 2, 0, Math.PI * 2); ctx.fill(); return; }
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.quadraticCurveTo(pts[i - 1][0], pts[i - 1][1], (pts[i - 1][0] + pts[i][0]) / 2, (pts[i - 1][1] + pts[i][1]) / 2);
+        ctx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+        ctx.stroke();
+      });
+    }
+    function fit() { // match the canvas to its on-screen size (and the screen's pixel density), then repaint
+      const r = box(); if (!r.width || !r.height) return;
+      const d = window.devicePixelRatio || 1;
+      cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+      ctx.setTransform(d, 0, 0, d, 0, 0);
+      redraw();
+    }
+    padObserver = new ResizeObserver(fit); padObserver.observe(cv);
+    fit();
+
+    const norm = (e) => { const r = box(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+    let cur = null;
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'pen') PAD.penSeen = true;
+      if (e.pointerType === 'touch' && PAD.penSeen) return; // palm rejection when a stylus is in use
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      try { cv.setPointerCapture(e.pointerId); } catch (_) { /* synthetic or already released */ }
+      const st = { tool: PAD.tool, color: PAD.color, w: PAD.tool === 'eraser' ? 26 : 3.2, pts: [norm(e)], id: e.pointerId };
+      PAD.strokes.push(st); PAD.cleared = null; cur = st;
+      const r = box(); setStyle(st); ctx.beginPath(); ctx.arc(st.pts[0][0] * r.width, st.pts[0][1] * r.height, st.w / 2, 0, Math.PI * 2); ctx.fill();
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!cur || e.pointerId !== cur.id) return;
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      (evs.length ? evs : [e]).forEach((ev) => {
+        const p = norm(ev), prev = cur.pts[cur.pts.length - 1], r = box();
+        cur.pts.push(p);
+        setStyle(cur); ctx.beginPath(); ctx.moveTo(prev[0] * r.width, prev[1] * r.height); ctx.lineTo(p[0] * r.width, p[1] * r.height); ctx.stroke();
+      });
+    });
+    const end = (e) => { if (cur && e.pointerId === cur.id) { cur = null; if (e.pointerType === 'mouse') refocus(); } };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    cv.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    const refocus = () => { const i = $app.querySelector('#a'); if (i && !i.disabled) i.focus(); };
+    const mark = () => {
+      $app.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', PAD.tool === 'pen' && b.dataset.color === PAD.color));
+      const er = $app.querySelector('#padEraser'); if (er) er.classList.toggle('on', PAD.tool === 'eraser');
+    };
+    onAll('[data-color]', 'click', (el) => { PAD.tool = 'pen'; PAD.color = el.dataset.color; mark(); });
+    on('#padEraser', 'click', () => { PAD.tool = PAD.tool === 'eraser' ? 'pen' : 'eraser'; mark(); });
+    on('#padUndo', 'click', () => {
+      if (PAD.strokes.length) PAD.strokes.pop();
+      else if (PAD.cleared) { PAD.strokes = PAD.cleared; PAD.cleared = null; }
+      redraw();
+    });
+    on('#padClear', 'click', () => { if (PAD.strokes.length) { PAD.cleared = PAD.strokes; PAD.strokes = []; redraw(); } });
+    on('#padPaper', 'click', () => {
+      prefs.paper = prefs.paper === 'plain' ? 'grid' : 'plain'; save();
+      const paper = $app.querySelector('.wpaper'); paper.classList.toggle('plain', prefs.paper === 'plain'); paper.classList.toggle('grid', prefs.paper !== 'plain');
+    });
+    const setOpen = (open) => {
+      prefs.workings = open; save();
+      wrap.classList.toggle('open', open);
+      const b = $app.querySelector('#workBtn'); if (b) b.setAttribute('aria-pressed', String(open));
+      refocus();
+    };
+    on('#padClose', 'click', () => setOpen(false));
+    on('#workBtn', 'click', () => setOpen(!prefs.workings));
+  }
 
   /* ---------- REWARDS ---------- */
   /* Called when a round is finished: logs the day, awards stars and any new badges */
@@ -349,6 +465,7 @@
     const pct = Math.round((S.i / S.total) * 100);
     const hint = q.hint || (q.kind === 'fraction' ? 'Type a fraction like 3/8' : q.kind === 'time' ? 'Type the time like 4:35' : q.kind === 'coords' ? 'Type like 3,4' : '');
     const wide = ['text', 'fraction', 'time', 'coords'].includes(q.kind);
+    padReset();
     set(`
       <div class="playbar">
         <button class="iconbtn" id="quit" aria-label="Stop practising">${ico('close', 20)}</button>
@@ -356,6 +473,7 @@
         <div class="counter"><b>${S.i + 1}</b>/${S.total}</div>
         <div class="streak">${streakHTML(S.streak)}</div>
       </div>
+      <div class="qwrap${prefs.workings ? ' open' : ''}">
       <div class="qcard">
         <div class="qmeta">${esc(t.title)}</div>
         <div class="prompt">${q.prompt}</div>
@@ -368,10 +486,13 @@
             ${q.suffix ? `<span class="affix">${q.suffix}</span>` : ''}
           </div>
           ${hint ? `<div class="hint">${esc(hint)}</div>` : ''}
-          <div class="actions"><button class="btn big" id="check" type="submit">Check</button></div>
+          <div class="actions"><button class="btn big" id="check" type="submit">Check</button>${workBtn()}</div>
         </form>
         <div id="fb" role="status"></div>
+      </div>
+      ${workingsHTML()}
       </div>`);
+    initPad();
     on('#quit', 'click', () => { if (confirm('Stop this practice? Your answers so far are saved.')) { S = null; home(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); S.answered ? advance() : submitAnswer(); });
     const input = $app.querySelector('#a');
@@ -621,12 +742,14 @@
     const pct = Math.round(((DG.idx + DG.hist.length / 3) / n) * 100);
     const hint = q.hint || (q.kind === 'fraction' ? 'Type a fraction like 3/8' : q.kind === 'time' ? 'Type the time like 4:35' : q.kind === 'coords' ? 'Type like 3,4' : '');
     const wide = ['text', 'fraction', 'time', 'coords'].includes(q.kind);
+    padReset();
     set(`
       <div class="playbar">
         <button class="iconbtn" id="quit" aria-label="Stop the check-up">${ico('close', 20)}</button>
         <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${DG.idx}"><i style="width:${pct}%"></i></div>
         <div class="counter">Skill <b>${DG.idx + 1}</b>/${n}</div>
       </div>
+      <div class="qwrap${prefs.workings ? ' open' : ''}">
       <div class="qcard">
         <div class="qmeta">${esc(t.title)} check-up</div>
         <div class="prompt">${q.prompt}</div>
@@ -639,9 +762,12 @@
           </div>
           ${hint ? `<div class="hint">${esc(hint)}</div>` : ''}
           <div class="actions"><button class="btn big" id="check" type="submit">Next${ico('arrow', 18)}</button>
-            <button class="btn big ghost" id="unsure" type="button">Not sure</button></div>
+            <button class="btn big ghost" id="unsure" type="button">Not sure</button>${workBtn()}</div>
         </form>
+      </div>
+      ${workingsHTML()}
       </div>`);
+    initPad();
     on('#quit', 'click', () => { if (confirm('Stop the check-up? Skills you have finished are saved.')) { DG = null; diagHub(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); diagAnswer(false); });
     on('#unsure', 'click', () => diagAnswer(true));
@@ -852,6 +978,6 @@
     else if (MT && MT.mode === 'practice' && MT.answered) { e.preventDefault(); mtcNext(); }
   });
 
-  window.MathsApp = { get session() { return S; }, get mtc() { return MT; }, get store() { return store; }, start, home, mtcHome, mtcStart, trophies, diagHub, diagStart, get diag() { return DG; }, get db() { return db; } };
+  window.MathsApp = { get session() { return S; }, get mtc() { return MT; }, get store() { return store; }, start, home, mtcHome, mtcStart, trophies, diagHub, diagStart, get diag() { return DG; }, get db() { return db; }, get pad() { return PAD; } };
   home();
 })();

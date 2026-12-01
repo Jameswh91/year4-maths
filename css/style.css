@@ -333,7 +333,7 @@ table.data thead th { background: var(--line-2); font-size: .8rem; text-transfor
   .star.on, .newbadge, .ring-fill { animation: none !important; }
   .timer > i { animation-duration: .01ms !important; }
 }
-@media print { .btn, .link, .sidebar, .topbar, .back { display: none !important; } .shell { display: block; } body { background: #fff; } }
+@media print { .btn, .link, .sidebar, .topbar, .back, .workings { display: none !important; } .shell { display: block; } body { background: #fff; } }
 
 /* ---------- Sidebar layout ---------- */
 .shell { display: grid; grid-template-columns: var(--side-w, 288px) minmax(0, 1fr); min-height: 100vh; transition: grid-template-columns .2s ease; }
@@ -426,3 +426,28 @@ table.data thead th { background: var(--line-2); font-size: .8rem; text-transfor
 button.nme { width: 100%; border: 0; background: none; text-align: left; border-radius: 11px; color: inherit; padding: 8px; }
 button.nme:hover { background: var(--line-2); }
 @media (max-width: 600px) { .callout { flex-wrap: wrap; } .callout .btn { width: 100%; } .drow { flex-wrap: wrap; } }
+
+/* ---------- Workings pad ---------- */
+#app.playing { max-width: 1120px; }
+.qwrap .workings { display: none; }
+.qwrap.open { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); gap: 16px; align-items: start; }
+.qwrap.open .workings { display: block; }
+.workings { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); padding: 14px 14px 10px; position: sticky; top: 12px; }
+.wtools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.wtitle { font-weight: 800; margin-right: 4px; }
+.wgroup { display: inline-flex; gap: 6px; align-items: center; margin-right: 2px; }
+.swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--surface); background: var(--sw); box-shadow: 0 0 0 1.5px var(--line); padding: 0; }
+.swatch.on { box-shadow: 0 0 0 2.5px var(--brand); }
+.wbtn { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-2); padding: 0; }
+.wbtn:hover { background: var(--line-2); }
+.wbtn.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-d); }
+.wbtn.wclose { margin-left: auto; border-color: transparent; }
+.wpaper { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background-color: #fff; }
+.wpaper.grid { background-image: linear-gradient(#e3e9f6 1px, transparent 1px), linear-gradient(90deg, #e3e9f6 1px, transparent 1px); background-size: 26px 26px; }
+.wpaper canvas { display: block; width: 100%; height: 360px; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+#workBtn[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-d); }
+@media (max-width: 800px) {
+  .qwrap.open { display: block; }
+  .qwrap.open .workings { margin-top: 14px; position: static; }
+  .wpaper canvas { height: 280px; }
+}
