@@ -45,6 +45,8 @@ button { cursor: pointer; }
 .btn.alt:active { box-shadow: 0 1px 0 #d85a3a; }
 .btn.ghost { background: #fff; color: var(--ink); border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line); }
 .btn.ghost:active { box-shadow: 0 0 0 var(--line); }
+.btn.good { background: var(--good); box-shadow: 0 4px 0 #167a41; }
+.btn.good:active { box-shadow: 0 1px 0 #167a41; }
 .btn.big { padding: .85em 1.4em; font-size: 1.1rem; }
 .btn[disabled] { opacity: .5; cursor: not-allowed; }
 .link { background: none; border: 0; color: var(--brand-d); font-weight: 800; padding: .3em .1em; text-decoration: underline; }
@@ -191,3 +193,22 @@ table.data thead th { background: #eef1ff; }
   h1 { font-size: 1.6rem; }
 }
 @media print { .btn, .link, .quick { display: none; } body { background: #fff; } }
+
+/* ---------- Times tables check ---------- */
+.mtc { text-align: center; }
+.mtc-row { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; margin: 18px 0 8px; }
+.mtc-q { font-size: 3.4rem; font-weight: 900; color: var(--brand-d); letter-spacing: .02em; }
+.mtc-row input { width: 4.2em; font-size: 2.8rem; font-weight: 900; text-align: center; padding: .15em .2em; border: 3px solid var(--line); border-radius: 16px; background: #fbfcff; }
+.mtc-row input:focus { border-color: var(--brand); outline: none; }
+.mtc-row input:disabled { background: #eef1f8; }
+.timer { height: 12px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 14px auto 4px; max-width: 420px; }
+.timer > i { display: block; height: 100%; width: 100%; background: var(--warn); border-radius: 99px; transform-origin: left; animation: shrink linear forwards; }
+@keyframes shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.mtc-pause { min-height: 190px; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: var(--line); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rchip { display: inline-block; padding: .3em .8em; border-radius: 12px; font-weight: 700; background: #eef1f8; }
+.rchip.n { background: var(--bad-bg); }
+.rchip small { font-weight: 400; color: var(--muted); }
+@media (max-width: 560px) { .mtc-q { font-size: 2.6rem; } .mtc-row input { font-size: 2.2rem; } }
+@media (prefers-reduced-motion: reduce) { .timer > i { animation-duration: 0.01ms !important; } }
+.mtc .actions { justify-content: center; }

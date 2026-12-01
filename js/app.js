@@ -13,7 +13,7 @@
 
   /* ---------- storage ---------- */
   let store = load();
-  function blank() { return { name: null, skills: {}, sessions: [] }; }
+  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} } }; }
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
@@ -56,6 +56,7 @@
 
   /* ---------- HOME ---------- */
   function home() {
+    stopMtc();
     screen = { name: 'home' };
     const nm = store.name;
     const askName = nm === null;
@@ -77,6 +78,7 @@
       <div class="quick">
         <button class="btn big" id="mixed">🎲 Mixed practice</button>
         <button class="btn big alt" id="weak">🎯 Weak spots</button>
+        <button class="btn big good" id="mtc">⏱ Times tables check</button>
         <button class="btn big ghost" id="parent">👪 Parent view</button>
       </div>
       <p class="note">${hasWeakData() ? 'Weak spots picks the topics that need the most practice, based on recent answers.' : 'Do a few topics first – then <b>Weak spots</b> will find the areas that need extra practice.'}</p>
@@ -89,18 +91,21 @@
       if (!pool.length) { alert('No weak spots yet! Do some practice in a few topics first and this will find the tricky ones.'); return; }
       start('Weak spots', pool);
     });
+    on('#mtc', 'click', mtcHome);
     on('#parent', 'click', parentView);
     onAll('.card', 'click', (el) => topicView(el.dataset.topic));
   }
 
   /* ---------- TOPIC ---------- */
   function topicView(id) {
+    stopMtc();
     const t = M.topics.find((x) => x.id === id);
     screen = { name: 'topic', id };
     set(`
       <div class="top"><button class="btn ghost" id="back">← All topics</button></div>
       <div class="hero" style="background:${t.color}"><h1>${t.icon} ${t.title}</h1><p>${t.blurb}</p></div>
-      <div class="quick"><button class="btn big" id="go">▶ Start 10 questions</button></div>
+      <div class="quick"><button class="btn big" id="go">▶ Start 10 questions</button>
+        ${id === 'muldiv' ? '<button class="btn big good" id="mtcGo">⏱ Times tables check</button>' : ''}</div>
       <div class="panel"><h3>Or practise one skill</h3>
         ${t.skills.map((s) => {
           const r = store.skills[s.id], lvl = r ? r.lvl : 1, acc = r ? recentAcc(r) : null;
@@ -109,11 +114,13 @@
         }).join('')}</div>`);
     on('#back', 'click', home);
     on('#go', 'click', () => start(t.title, t.skills.map((s) => s.id)));
+    on('#mtcGo', 'click', mtcHome);
     onAll('[data-skill]', 'click', (el) => start(SK[el.dataset.skill].skill.name, [el.dataset.skill]));
   }
 
   /* ---------- PRACTICE ---------- */
   function start(label, pool) {
+    stopMtc();
     S = { label, pool, i: 0, total: SESSION_LEN, results: [], streak: 0, best: 0, used: {}, seen: new Set(), changes: [], q: null, answered: false };
     nextQuestion();
   }
@@ -269,6 +276,7 @@
 
   /* ---------- PARENT VIEW ---------- */
   function parentView() {
+    stopMtc();
     screen = { name: 'parent' };
     const rows = M.topics.map((t) => {
       const head = `<tr class="tp"><td colspan="4">${t.icon} ${t.title}</td></tr>`;
@@ -288,6 +296,7 @@
           <button class="btn alt" id="weak">🎯 Practise weak spots</button>`
           : '<p>Nothing flagged yet. A skill shows here once it has been tried 2+ times with recent accuracy under 75%.</p>'}
       </div>
+      ${mtcParentPanel()}
       <div class="panel"><h3>Recent sessions</h3>
         ${sessions.length ? `<div class="tablewrap"><table class="stats"><thead><tr><th>When</th><th>What</th><th>Score</th></tr></thead><tbody>${sessions.map((x) =>
           `<tr><td>${new Date(x.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(x.label)}</td><td>${x.score}/${x.total}</td></tr>`).join('')}</tbody></table></div>` : '<p>No sessions yet.</p>'}
@@ -307,11 +316,158 @@
     on('#reset', 'click', () => { if (confirm('Delete ALL saved progress on this device? This cannot be undone.')) { store = blank(); save(); home(); } });
   }
 
+
+  /* ---------- TIMES TABLES CHECK ---------- */
+  const TM = M.mtc;
+  let MT = null; // current times-tables-check run
+  function stopMtc() { if (MT) { clearTimeout(MT.timer); clearTimeout(MT.pause); MT = null; } }
+
+  function mtcHome() {
+    stopMtc();
+    screen = { name: 'mtc' };
+    const timedRuns = store.mtc.history.filter((x) => x.mode === 'timed' && !x.focus);
+    const best = timedRuns.length ? Math.max(...timedRuns.map((x) => x.score)) : null;
+    const tricky = TM.tricky(store.mtc.facts);
+    set(`
+      <div class="top"><button class="btn ghost" id="back">← All topics</button></div>
+      <div class="hero" style="background:linear-gradient(135deg,#1f9d55,#2dbf86)"><h1>⏱ Times tables check</h1>
+        <p>The real Year 4 check is on a screen: 25 questions, 6 seconds for each, with a short pause in between. Practise here first, with no pressure.</p></div>
+      <div class="panel">
+        <h3>Choose how to practise</h3>
+        <div class="quick">
+          <button class="btn big" id="mtcPractice">🧠 Practice (no timer)</button>
+          <button class="btn big alt" id="mtcTimed">⏱ Timed check (like the real thing)</button>
+        </div>
+        <p class="hint">Practice shows the answer and a memory trick after every question. The timed check hides the answers until the end, just like the real check.</p>
+        ${best !== null ? `<p>Your best timed score: <b>${best} / ${TM.COUNT}</b></p>` : ''}
+      </div>
+      ${tricky.length ? `<div class="panel"><h3>Tricky facts</h3>
+        <p>${tricky.slice(0, 12).map((k) => `<span class="chip">${TM.label(k)}</span>`).join('')}</p>
+        <button class="btn good" id="mtcTricky">🎯 Practise tricky facts</button></div>` : ''}
+      <p class="note">This is practice, not the official check, so the score is just for you.</p>`);
+    on('#back', 'click', home);
+    on('#mtcPractice', 'click', () => mtcStart('practice'));
+    on('#mtcTimed', 'click', () => mtcStart('timed'));
+    on('#mtcTricky', 'click', () => mtcStart('practice', tricky.slice(0, 10)));
+  }
+
+  function mtcStart(mode, focus) {
+    stopMtc();
+    const count = focus ? Math.min(20, Math.max(8, focus.length * 2)) : TM.COUNT;
+    MT = { mode, focus: !!focus, qs: TM.make(count, focus), i: 0, results: [], answered: false, timer: null, pause: null };
+    mtcShow();
+  }
+
+  function mtcShow() {
+    if (MT.i >= MT.qs.length) return mtcFinish();
+    const q = MT.qs[MT.i], timed = MT.mode === 'timed', n = MT.qs.length;
+    set(`
+      <div class="playbar">
+        <button class="btn ghost" id="quit" aria-label="Stop">✕</button>
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${MT.i}"><i style="width:${Math.round((MT.i / n) * 100)}%"></i></div>
+        <div class="streak">${MT.i + 1}/${n}</div>
+      </div>
+      <div class="qcard mtc">
+        <div class="qmeta">${timed ? 'Timed check' : 'Practice'}</div>
+        <form id="ans" autocomplete="off">
+          <div class="mtc-row"><span class="mtc-q">${q.a} × ${q.b} =</span>
+            <input id="a" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer"></div>
+          ${timed ? `<div class="timer" aria-hidden="true"><i style="animation-duration:${TM.timing.answerMs}ms"></i></div>`
+            : '<div class="actions"><button class="btn big" id="check" type="submit">Check</button></div>'}
+        </form>
+        <div id="fb" role="status"></div>
+      </div>`);
+    on('#quit', 'click', () => { if (!timed || confirm('Stop the check? This attempt will not be saved.')) { stopMtc(); mtcHome(); } });
+    on('#ans', 'submit', (e) => { e.preventDefault(); if (MT.answered) { mtcNext(); } else { mtcSubmit(false); } });
+    const input = $app.querySelector('#a'); if (input) input.focus();
+    if (timed) MT.timer = setTimeout(() => mtcSubmit(true), TM.timing.answerMs);
+  }
+
+  function mtcSubmit(timeUp) {
+    if (!MT || MT.answered) return;
+    const input = $app.querySelector('#a');
+    const val = input ? input.value.trim() : '';
+    const q = MT.qs[MT.i], timed = MT.mode === 'timed';
+    if (!timed && !val) { input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus(); return; }
+    clearTimeout(MT.timer);
+    MT.answered = true;
+    const ok = /^\d+$/.test(val) && Number(val) === q.answer;
+    MT.results.push({ q, given: val, ok });
+    TM.record(store.mtc.facts, q.key, ok);
+    save();
+    if (input) input.disabled = true;
+    const bar = $app.querySelector('.progress > i'); if (bar) bar.style.width = Math.round(((MT.i + 1) / MT.qs.length) * 100) + '%';
+    if (timed) {
+      // no feedback in the timed check: blank pause, then the next question
+      const card = $app.querySelector('.qcard'); if (card) card.innerHTML = '<div class="mtc-pause" aria-hidden="true">•</div>';
+      MT.pause = setTimeout(mtcNext, TM.timing.pauseMs);
+      return;
+    }
+    $app.querySelector('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}">
+      <strong class="t">${ok ? U.pick(PRAISE) + ' ✅' : U.pick(TRY)}</strong>
+      ${ok ? '' : `<div>${q.a} × ${q.b} = <b>${q.answer}</b></div>`}
+      <div class="why">${ok ? '' : 'Memory trick: '}${ok ? '' : TM.tip(q.a, q.b)}</div></div>
+      <div class="actions"><button class="btn big" id="next" type="button">${MT.i + 1 >= MT.qs.length ? 'See my results' : 'Next →'}</button></div>`;
+    const chk = $app.querySelector('#check'); if (chk) chk.classList.add('hide');
+    const next = $app.querySelector('#next'); next.addEventListener('click', mtcNext);
+    setTimeout(() => next.focus(), 30);
+  }
+
+  function mtcNext() { if (!MT || !MT.answered) return; MT.i++; MT.answered = false; mtcShow(); }
+
+  function mtcFinish() {
+    const results = MT.results, mode = MT.mode, focus = MT.focus;
+    const score = results.filter((r) => r.ok).length, total = results.length;
+    const prev = store.mtc.history.filter((x) => x.mode === 'timed' && !x.focus).map((x) => x.score);
+    const newBest = mode === 'timed' && !focus && score > Math.max(0, ...prev);
+    store.mtc.history.push({ ts: Date.now(), mode, focus, score, total });
+    if (store.mtc.history.length > 40) store.mtc.history.shift();
+    save();
+    stopMtc();
+    const wrong = results.filter((r) => !r.ok);
+    const tricky = TM.tricky(store.mtc.facts);
+    const msg = score === total ? 'Perfect! 🏆' : score >= total * 0.85 ? 'Fantastic! 🌟' : score >= total * 0.6 ? 'Really good effort! 👏' : 'Good practice – these will stick! 💪';
+    screen = { name: 'mtc-results' };
+    set(`
+      <div class="panel" style="text-align:center">
+        <div class="qmeta">${mode === 'timed' ? 'Timed check' : focus ? 'Tricky facts' : 'Practice'}</div>
+        <div class="score">${score} / ${total}</div>
+        <h2>${msg}</h2>
+        ${newBest ? '<p><span class="chip">🎉 New personal best!</span></p>' : ''}
+        <div class="quick" style="justify-content:center;margin-top:12px">
+          <button class="btn big" id="again">Go again</button>
+          ${tricky.length ? '<button class="btn big good" id="tricky">🎯 Tricky facts</button>' : ''}
+          <button class="btn big ghost" id="home">All topics</button></div>
+      </div>
+      ${wrong.length ? `<div class="panel"><h3>Have another look at these</h3><div class="chips">${wrong.map((r) =>
+        `<span class="rchip n">${r.q.a} × ${r.q.b} = <b>${r.q.answer}</b><small>${r.given ? ' (you typed ' + esc(r.given) + ')' : ' (no answer)'}</small></span>`).join('')}</div></div>` : ''}`);
+    on('#again', 'click', () => (focus ? mtcStart('practice', tricky.slice(0, 10)) : mtcStart(mode)));
+    on('#tricky', 'click', () => mtcStart('practice', tricky.slice(0, 10)));
+    on('#home', 'click', home);
+  }
+
+  function mtcParentPanel() {
+    const h = store.mtc.history;
+    const timed = h.filter((x) => x.mode === 'timed' && !x.focus);
+    const best = timed.length ? Math.max(...timed.map((x) => x.score)) : null;
+    const tricky = TM.tricky(store.mtc.facts);
+    const recent = h.slice(-5).reverse();
+    return `<div class="panel"><h3>⏱ Times tables check</h3>
+      ${h.length ? `<p>Best timed score: <b>${best === null ? '–' : best + ' / ' + TM.COUNT}</b> · attempts: ${h.length}</p>
+        <div class="tablewrap"><table class="stats"><thead><tr><th>When</th><th>Mode</th><th>Score</th></tr></thead><tbody>${recent.map((x) =>
+          `<tr><td>${new Date(x.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${x.mode === 'timed' ? 'Timed' : x.focus ? 'Tricky facts' : 'Practice'}</td><td>${x.score}/${x.total}</td></tr>`).join('')}</tbody></table></div>`
+        : '<p>No attempts yet.</p>'}
+      ${tricky.length ? `<p style="margin-top:10px"><b>Tricky facts:</b> ${tricky.slice(0, 12).map((k) => `<span class="chip">${TM.label(k)}</span>`).join('')}</p>` : ''}
+    </div>`;
+  }
+
   /* Enter always moves on once an answer has been checked (unless the Next button itself has focus, which handles Enter natively) */
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && S && S.answered && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); advance(); }
+    if (e.key !== 'Enter' || (e.target && e.target.tagName === 'BUTTON')) return;
+    if (S && S.answered) { e.preventDefault(); advance(); }
+    else if (MT && MT.mode === 'practice' && MT.answered) { e.preventDefault(); mtcNext(); }
   });
 
-  window.MathsApp = { get session() { return S; }, get store() { return store; }, start, home };
+  window.MathsApp = { get session() { return S; }, get mtc() { return MT; }, get store() { return store; }, start, home, mtcHome, mtcStart };
   home();
 })();
