@@ -13,7 +13,7 @@
 
   /* ---------- storage ---------- */
   let store = load();
-  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto', stars: 0, badges: {}, days: {} }; }
+  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto', stars: 0, badges: {}, days: {}, navCollapsed: false }; }
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
@@ -55,11 +55,116 @@
 
   /* ---------- rendering helpers ---------- */
   const esc = U.esc;
-  function set(html) { $app.innerHTML = html; window.scrollTo(0, 0); }
+  function set(html) { $app.innerHTML = html; syncShell(); window.scrollTo(0, 0); }
   function on(sel, ev, fn) { const el = $app.querySelector(sel); if (el) el.addEventListener(ev, fn); }
   function onAll(sel, ev, fn) { $app.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, () => fn(el))); }
   const pips = (lvl, color) => `<span class="pips" style="--c:${color}" aria-label="Level ${lvl} of 3">${[1, 2, 3].map((i) => `<i class="pip${i <= lvl ? ' on' : ''}"></i>`).join('')}</span>`;
   const pillFor = (acc, n) => (n ? `<span class="pill ${acc >= 0.8 ? 'g' : acc >= 0.6 ? 'a' : 'r'}">${Math.round(acc * 100)}%</span>` : '<span class="pill n">–</span>');
+
+
+  /* ---------- icons (inline SVG so they match the font and colour) ---------- */
+  const ICON_PATHS = {
+    back: '<path d="M15 18l-6-6 6-6"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+    shuffle: '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+    pin: '<path d="M12 17v5M9 3h6l-1 6 3 3H7l3-3-1-6z"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    play: '<path d="M7 5l12 7-12 7V5z"/>',
+    home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1v-9z"/>',
+  };
+  const ICON_FILLED = {
+    star: '<path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9L12 2.6z"/>',
+    flame: '<path d="M12 2c.7 3.3-1.4 4.7-3 6.6C7.6 10.3 6.5 12 6.5 14.4A5.5 5.5 0 0 0 12 20.5a5.5 5.5 0 0 0 5.5-5.6c0-2.1-1-3.5-2.1-4.7-.4 1 .1 2.4-.9 3C14.7 9.1 14.3 4.6 12 2z"/>',
+  };
+  const ico = (name, size, cls) => ICON_FILLED[name]
+    ? `<svg class="ico ${cls || ''}" width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICON_FILLED[name]}</svg>`
+    : `<svg class="ico ${cls || ''}" width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
+  const backBtn = (label) => `<button class="back" id="back">${ico('back', 18)}<span>${label}</span></button>`;
+  const pageHead = (tile, title, sub, color) => `<header class="pagehead" style="--c:${color}"><span class="tile big">${tile}</span><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></header>`;
+  /* progress ring used on the results screens */
+  const ring = (score, total) => {
+    const C = 2 * Math.PI * 52, p = total ? score / total : 0;
+    return `<div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="52"/><circle class="ring-fill" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C * (1 - p)).toFixed(1)};--full:${C.toFixed(1)}"/></svg><div class="score">${score} / ${total}</div></div>`;
+  };
+
+
+  /* ---------- SIDEBAR ---------- */
+  const navEl = document.getElementById('nav'), shellEl = document.getElementById('shell');
+  let lastNav = '';
+  const goMixed = () => start('Mixed practice', ALL);
+  const goWeak = () => {
+    const pool = weakPool();
+    if (!pool.length) { alert('No weak spots yet! Do some practice in a few topics first and this will find the tricky ones.'); return; }
+    start('Weak spots', pool);
+  };
+  const goTerm = () => start(SC.terms[currentTerm()].label, termSkills(), { term: true });
+
+  function activeNav() {
+    switch (screen.name) {
+      case 'home': return 'home';
+      case 'topic': return 'topic:' + screen.id;
+      case 'mtc': case 'mtc-results': return 'mtc';
+      case 'trophies': return 'trophies';
+      case 'parent': return 'parent';
+      default: return null;
+    }
+  }
+  function navHTML() {
+    const act = activeNav(), term = currentTerm();
+    const item = (key, go, icon, label, o) => {
+      o = o || {};
+      return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}" ${go} title="${esc(o.title || label)}"${act === key ? ' aria-current="page"' : ''}>
+        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span>${o.dot ? '<span class="ndot" title="Taught this term"></span>' : ''}</button>`;
+    };
+    const streak = RW.dayStreak(store.days, new Date());
+    const nm = store.name ? esc(store.name) : 'Practising';
+    return `
+      <div class="sbrand"><span class="brand"><span class="logo" aria-hidden="true"><i>+</i><i>−</i><i>×</i><i>÷</i></span><span class="nlabel">Year 4 Maths</span></span>
+        <button class="sbtoggle" id="navToggle" aria-label="${store.navCollapsed ? 'Expand menu' : 'Collapse menu'}" title="${store.navCollapsed ? 'Expand menu' : 'Collapse menu'}">${ico(store.navCollapsed ? 'next' : 'back', 18)}</button></div>
+      ${item('home', 'data-go="home"', ico('home', 18), 'Home')}
+      <div class="ngroup">Practise</div>
+      ${term ? item('term', 'data-go="term"', ico('pin', 18), 'This term', { title: SC.terms[term].label + ' topics' }) : ''}
+      ${item('mixed', 'data-go="mixed"', ico('shuffle', 18), 'Mixed practice')}
+      ${item('weak', 'data-go="weak"', ico('target', 18), 'Weak spots', hasWeakData() ? {} : { dim: true, title: 'Weak spots (unlocks after a few rounds)' })}
+      ${item('mtc', 'data-go="mtc"', ico('clock', 18), 'Times tables check')}
+      <div class="ngroup">Topics</div>
+      ${M.topics.map((t) => item('topic:' + t.id, `data-topic="${t.id}"`, t.icon, esc(t.title), { emoji: true, color: t.color, dot: !!term && t.skills.some((k) => inTerm(k.id)) })).join('')}
+      <div class="nfoot">
+        ${item('trophies', 'data-go="trophies"', ico('trophy', 18), 'Trophies')}
+        ${item('parent', 'data-go="parent"', ico('user', 18), 'Parent view')}
+        <div class="nme"><span class="avatar" aria-hidden="true">${store.name ? esc(store.name.trim().charAt(0).toUpperCase()) : ico('user', 16)}</span>
+          <span class="nlabel nmeta"><b>${nm}</b><small>${store.stars} stars · ${streak} day streak</small></span></div>
+      </div>`;
+  }
+  function closeDrawer() { shellEl.classList.remove('open'); const b = document.getElementById('menuBtn'); if (b) b.setAttribute('aria-expanded', 'false'); }
+  /* Called after every render: hides the sidebar during a round and keeps it up to date */
+  function syncShell() {
+    shellEl.classList.toggle('focus', screen.name === 'play');
+    shellEl.classList.toggle('collapsed', !!store.navCollapsed);
+    closeDrawer();
+    const html = navHTML();
+    if (html !== lastNav) { navEl.innerHTML = html; lastNav = html; }
+  }
+  navEl.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-go],[data-topic],#navToggle');
+    if (!t) return;
+    if (t.id === 'navToggle') { store.navCollapsed = !store.navCollapsed; save(); syncShell(); return; }
+    closeDrawer();
+    if (t.dataset.topic) { topicView(t.dataset.topic); return; }
+    ({ home, term: goTerm, mixed: goMixed, weak: goWeak, mtc: mtcHome, trophies, parent: parentView }[t.dataset.go] || home)();
+  });
+  document.getElementById('menuBtn').addEventListener('click', () => {
+    const open = shellEl.classList.toggle('open');
+    document.getElementById('menuBtn').setAttribute('aria-expanded', String(open));
+  });
+  document.getElementById('scrim').addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 
   /* ---------- REWARDS ---------- */
   /* Called when a round is finished: logs the day, awards stars and any new badges */
@@ -73,8 +178,8 @@
     return { stars: n, fresh, streak: RW.dayStreak(store.days, new Date()) };
   }
   const rewardHTML = (r) => `
-    <div class="stars" role="img" aria-label="${r.stars} out of 3 stars">${[1, 2, 3].map((i) => `<span class="star${i <= r.stars ? ' on' : ''}" style="animation-delay:${i * 0.18}s">★</span>`).join('')}</div>
-    ${r.streak >= 2 ? `<p><span class="chip">🔥 ${r.streak} days in a row</span></p>` : ''}
+    <div class="stars" role="img" aria-label="${r.stars} out of 3 stars">${[1, 2, 3].map((i) => `<span class="star${i <= r.stars ? ' on' : ''}" style="animation-delay:${0.25 + i * 0.18}s">${ico('star', 40)}</span>`).join('')}</div>
+    ${r.streak >= 2 ? `<p><span class="chip streakchip">${ico('flame', 14)} ${r.streak} days in a row</span></p>` : ''}
     ${r.fresh.map((b) => `<div class="newbadge"><span class="bi">${b.icon}</span><div><b>New badge: ${esc(b.name)}</b><br><small>${esc(b.desc)}</small></div></div>`).join('')}`;
   const calendarHTML = (n) => `<div class="cal" role="img" aria-label="Days practised in the last ${n} days">${RW.recentDays(store.days, n).map((d) =>
     `<span class="calday"><i class="${d.on ? 'on' : ''}${d.today ? ' today' : ''}" title="${d.key}"></i><small>${d.label}</small></span>`).join('')}</div>`;
@@ -85,66 +190,65 @@
     screen = { name: 'trophies' };
     const streak = RW.dayStreak(store.days, new Date());
     set(`
-      <div class="top"><button class="btn ghost" id="back">← Back</button></div>
-      <div class="hero" style="background:linear-gradient(135deg,#f2b01e,#ff7a59)"><h1>🏆 My trophies</h1>
-        <p>⭐ ${store.stars} stars · 🔥 ${streak} day${streak === 1 ? '' : 's'} in a row · 🏅 ${badgeCount()} of ${RW.BADGES.length} badges</p></div>
-      <div class="panel"><h3>Last 14 days</h3>${calendarHTML(14)}
-        <p class="hint">A filled circle means you practised that day. Even one round counts!</p></div>
-      <div class="panel"><h3>Badges</h3><div class="trophy-grid">${RW.BADGES.map((b) => {
+      ${backBtn('Back')}
+      ${pageHead('🏆', 'My trophies', `${store.stars} stars · ${streak} day${streak === 1 ? '' : 's'} in a row · ${badgeCount()} of ${RW.BADGES.length} badges`, '#f59f00')}
+      <section class="panel"><h2 class="ptitle">Last 14 days</h2>${calendarHTML(14)}
+        <p class="hint">A filled circle means you practised that day. Even one round counts!</p></section>
+      <section class="panel"><h2 class="ptitle">Badges</h2><div class="trophy-grid">${RW.BADGES.map((b) => {
         const got = store.badges[b.id];
-        return `<div class="trophy${got ? ' got' : ''}"><span class="bi">${got ? b.icon : '🔒'}</span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small>${got ? `<small class="when">${new Date(got).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small>` : ''}</div>`;
-      }).join('')}</div></div>`);
+        return `<div class="trophy${got ? ' got' : ''}"><span class="bi">${got ? b.icon : ico('lock', 26)}</span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small>${got ? `<small class="when">${new Date(got).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small>` : ''}</div>`;
+      }).join('')}</div></section>`);
     on('#back', 'click', home);
   }
 
   /* ---------- HOME ---------- */
+  const action = (id, icon, title, sub, color, extra) => `<button class="action${extra || ''}" id="${id}" style="--c:${color}"><span class="tile">${ico(icon, 22)}</span><span class="atext"><b>${title}</b><small>${sub}</small></span></button>`;
+
   function home() {
     stopMtc();
     screen = { name: 'home' };
     const nm = store.name;
     const askName = nm === null;
+    const term = currentTerm();
     const cards = M.topics.map((t) => {
       const total = t.skills.length * 3;
       const got = t.skills.reduce((a, s) => a + stars(s.id), 0);
       const tried = t.skills.filter((s) => (store.skills[s.id] || {}).n).length;
       const nTerm = t.skills.filter((s) => inTerm(s.id)).length;
       return `<button class="card" data-topic="${t.id}" style="--c:${t.color}">
-        ${currentTerm() ? `<span class="badge-term${nTerm ? '' : ' none'}">${nTerm ? '📌 ' + (nTerm === t.skills.length ? 'This term' : nTerm + ' of ' + t.skills.length + ' skills this term') : '&nbsp;'}</span>` : ''}
-        <span class="ic">${t.icon}</span><h3>${t.title}</h3><p>${t.blurb}</p>
+        ${nTerm ? `<span class="badge-term">${ico('pin', 12)}${nTerm === t.skills.length ? 'This term' : nTerm + ' of ' + t.skills.length + ' skills this term'}</span>` : ''}
+        <span class="tile">${t.icon}</span><h3>${t.title}</h3><p>${t.blurb}</p>
         <div class="meter" role="img" aria-label="${got} of ${total} stars"><i style="width:${Math.round((got / total) * 100)}%"></i></div>
-        <small>${tried} of ${t.skills.length} skills started · ⭐ ${got}/${total}</small></button>`;
+        <div class="cardfoot"><span>${tried} of ${t.skills.length} skills started</span><span class="mstars">${ico('star', 13)}${got}/${total}</span></div></button>`;
     }).join('');
     set(`
-      ${askName ? `<form class="name-form" id="nameForm"><label for="nm"><b>Who's practising today?</b></label>
-        <input id="nm" maxlength="30" placeholder="Type a first name (optional)" autocomplete="off"><button class="btn" type="submit">Let's go!</button>
+      ${askName ? `<form class="name-form card-form" id="nameForm"><label for="nm"><b>Who's practising today?</b></label>
+        <input id="nm" maxlength="30" placeholder="Type a first name (optional)" autocomplete="off"><button class="btn" type="submit">Let's go</button>
         <button class="link" type="button" id="skipName">Skip</button></form>` : ''}
-      <div class="hero"><h1>Year 4 Maths ${nm ? '— hi ' + esc(nm) + '!' : ''}</h1>
-        <p>Pick a topic below, or try a mixed round. Ten questions at a time – type your answers and press Enter.</p></div>
-      <div class="rewardbar"><span>⭐ <b>${store.stars}</b> stars</span><span>🔥 <b>${RW.dayStreak(store.days, new Date())}</b> day streak</span><span>🏅 <b>${badgeCount()}</b>/${RW.BADGES.length} badges</span>
-        ${calendarHTML(7)}<button class="link" id="trophies">🏆 My trophies</button></div>
-      <div class="quick">
-        <button class="btn big" id="mixed">🎲 Mixed practice</button>
-        ${currentTerm() ? `<button class="btn big term" id="term">📌 This term</button>` : ''}
-        <button class="btn big alt" id="weak">🎯 Weak spots</button>
-        <button class="btn big good" id="mtc">⏱ Times tables check</button>
-        <button class="btn big ghost" id="parent">👪 Parent view</button>
-      </div>
-      ${currentTerm() ? `<p class="note">📌 <b>${SC.terms[currentTerm()].label}</b> is highlighted below: ${SC.terms[currentTerm()].blocks.map(esc).join(' · ')}. <button class="link" id="termChange">Change</button></p>` : ''}
-      <p class="note">${hasWeakData() ? 'Weak spots picks the topics that need the most practice, based on recent answers.' : 'Do a few topics first – then <b>Weak spots</b> will find the areas that need extra practice.'}</p>
+      <section class="welcome"><h1>${nm ? 'Hi ' + esc(nm) + '!' : 'Welcome!'}</h1>
+        <p>What would you like to practise today? Type your answers and press Enter.</p></section>
+      <section class="rewardbar" aria-label="Your progress">
+        <div class="stat"><span class="si gold">${ico('star', 20)}</span><span><b>${store.stars}</b> stars</span></div>
+        <div class="stat"><span class="si fire">${ico('flame', 20)}</span><span><b>${RW.dayStreak(store.days, new Date())}</b> day streak</span></div>
+        <div class="stat"><span class="si blue">${ico('trophy', 20)}</span><span><b>${badgeCount()}</b>/${RW.BADGES.length} badges</span></div>
+        ${calendarHTML(7)}
+      </section>
+      <section class="actions-grid">
+        ${term ? action('term', 'pin', 'This term', `${SC.terms[term].label} topics`, '#7950f2') : ''}
+        ${action('mtc', 'clock', 'Times tables check', '25 questions, 6 seconds each', '#12a35e')}
+        ${action('weak', 'target', 'Weak spots', hasWeakData() ? 'Extra practice where it is needed' : 'Unlocks after a few rounds', '#f76707', hasWeakData() ? '' : ' dim')}
+        ${action('mixed', 'shuffle', 'Mixed practice', '10 questions from every topic', '#4263eb')}
+      </section>
+      ${term ? `<p class="note">${ico('pin', 14, 'inline')} <b>${SC.terms[term].label}</b> is highlighted below: ${SC.terms[term].blocks.map(esc).join(' · ')}. <button class="link" id="termChange">Change</button></p>` : ''}
+      <h2 class="section">Topics</h2>
       <div class="grid">${cards}</div>`);
     on('#nameForm', 'submit', (e) => { e.preventDefault(); store.name = $app.querySelector('#nm').value.trim(); save(); home(); });
     on('#skipName', 'click', () => { store.name = ''; save(); home(); });
-    on('#mixed', 'click', () => start('Mixed practice', ALL));
-    on('#weak', 'click', () => {
-      const pool = weakPool();
-      if (!pool.length) { alert('No weak spots yet! Do some practice in a few topics first and this will find the tricky ones.'); return; }
-      start('Weak spots', pool);
-    });
+    on('#mixed', 'click', goMixed);
+    on('#weak', 'click', goWeak);
     on('#mtc', 'click', mtcHome);
-    on('#trophies', 'click', trophies);
-    on('#term', 'click', () => start(SC.terms[currentTerm()].label, termSkills(), { term: true }));
+    on('#term', 'click', goTerm);
     on('#termChange', 'click', parentView);
-    on('#parent', 'click', parentView);
     onAll('.card', 'click', (el) => topicView(el.dataset.topic));
   }
 
@@ -154,17 +258,17 @@
     const t = M.topics.find((x) => x.id === id);
     screen = { name: 'topic', id };
     set(`
-      <div class="top"><button class="btn ghost" id="back">← All topics</button></div>
-      <div class="hero" style="background:${t.color}"><h1>${t.icon} ${t.title}</h1><p>${t.blurb}</p></div>
-      <div class="quick"><button class="btn big" id="go">▶ Start 10 questions</button>
-        ${id === 'muldiv' ? '<button class="btn big good" id="mtcGo">⏱ Times tables check</button>' : ''}</div>
-      <div class="panel"><h3>Or practise one skill</h3>
-        ${t.skills.some((s) => inTerm(s.id)) ? '<p class="hint" style="margin:-4px 0 8px">📌 = taught this term</p>' : ''}
+      ${backBtn('All topics')}
+      ${pageHead(t.icon, t.title, t.blurb, t.color)}
+      <div class="cta-row"><button class="btn big" id="go">${ico('play', 18)}Start 10 questions</button>
+        ${id === 'muldiv' ? `<button class="btn big good" id="mtcGo">${ico('clock', 18)}Times tables check</button>` : ''}</div>
+      <section class="panel"><h2 class="ptitle">Or practise one skill</h2>
+        ${t.skills.some((s) => inTerm(s.id)) ? `<p class="hint" style="margin:-2px 0 6px">${ico('pin', 13, 'inline')} = taught this term</p>` : ''}
         ${t.skills.map((s) => {
           const r = store.skills[s.id], lvl = r ? r.lvl : 1, acc = r ? recentAcc(r) : null;
-          return `<div class="skill"><span class="nm">${inTerm(s.id) ? '<span title="Taught this term" aria-label="Taught this term">📌</span> ' : ''}${esc(s.name)}</span>${pips(lvl, t.color)}
-            <span>${pillFor(acc, r && r.n)}</span><button class="btn ghost" data-skill="${s.id}">Practise</button></div>`;
-        }).join('')}</div>`);
+          return `<div class="skill"><span class="nm">${inTerm(s.id) ? `<span class="pinmark" title="Taught this term" aria-label="Taught this term">${ico('pin', 14)}</span>` : ''}${esc(s.name)}</span>${pips(lvl, t.color)}
+            <span>${pillFor(acc, r && r.n)}</span><button class="btn ghost small" data-skill="${s.id}">Practise</button></div>`;
+        }).join('')}</section>`);
     on('#back', 'click', home);
     on('#go', 'click', () => start(t.title, t.skills.map((s) => s.id)));
     on('#mtcGo', 'click', mtcHome);
@@ -213,18 +317,20 @@
   }
 
   function drawQuestion() {
+    screen = { name: 'play' };
     const q = S.q, t = SK[q.skill].topic;
     const pct = Math.round((S.i / S.total) * 100);
     const hint = q.hint || (q.kind === 'fraction' ? 'Type a fraction like 3/8' : q.kind === 'time' ? 'Type the time like 4:35' : q.kind === 'coords' ? 'Type like 3,4' : '');
     const wide = ['text', 'fraction', 'time', 'coords'].includes(q.kind);
     set(`
       <div class="playbar">
-        <button class="btn ghost" id="quit" aria-label="Stop practising">✕</button>
+        <button class="iconbtn" id="quit" aria-label="Stop practising">${ico('close', 20)}</button>
         <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${S.total}" aria-valuenow="${S.i}"><i style="width:${pct}%"></i></div>
-        <div class="streak">${S.streak >= 2 ? '🔥 ' + S.streak : '&nbsp;'}</div>
+        <div class="counter"><b>${S.i + 1}</b>/${S.total}</div>
+        <div class="streak">${streakHTML(S.streak)}</div>
       </div>
       <div class="qcard">
-        <div class="qmeta">Question ${S.i + 1} of ${S.total} · ${esc(t.title)}</div>
+        <div class="qmeta">${esc(t.title)}</div>
         <div class="prompt">${q.prompt}</div>
         ${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
         <form id="ans" autocomplete="off">
@@ -245,6 +351,7 @@
     if (input) input.focus();
   }
 
+  const streakHTML = (n) => (n >= 2 ? `${ico('flame', 16)}<b>${n}</b>` : '');
   const PRAISE = ['Brilliant!', 'Spot on!', 'Great work!', 'Nice one!', 'Correct!', 'Yes!', 'Superb!'];
   const TRY = ['Not quite.', 'Nearly!', 'Good try.', 'Have another look.'];
 
@@ -262,18 +369,18 @@
     input.disabled = true;
     const last = S.i >= S.total;
     const fb = $app.querySelector('#fb');
-    fb.innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}">
-      <strong class="t">${ok ? U.pick(PRAISE) + (S.streak >= 3 ? ' 🔥 ' + S.streak + ' in a row!' : ' ✅') : U.pick(TRY)}</strong>
+    fb.innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}"><span class="fbicon">${ico(ok ? 'check' : 'close', 18)}</span><div>
+      <strong class="t">${ok ? U.pick(PRAISE) + (S.streak >= 3 ? ' ' + S.streak + ' in a row!' : '') : U.pick(TRY)}</strong>
       ${ok ? '' : `<div>The answer is <b>${M.answerHTML(q)}</b>.</div>`}
-      <div class="why">${q.explain || ''}</div></div>
-      <div class="actions"><button class="btn big" id="next" type="button">${last ? 'See my results' : 'Next →'}</button></div>`;
+      <div class="why">${q.explain || ''}</div></div></div>
+      <div class="actions"><button class="btn big" id="next" type="button">${last ? 'See my results' : 'Next'}${ico('arrow', 18)}</button></div>`;
     const chk = $app.querySelector('#check'); if (chk) chk.classList.add('hide');
     const next = $app.querySelector('#next');
     next.addEventListener('click', advance);
     setTimeout(() => next.focus(), 30);
     // update progress bar + streak display
     const bar = $app.querySelector('.progress > i'); if (bar) bar.style.width = Math.round((S.i / S.total) * 100) + '%';
-    const st = $app.querySelector('.streak'); if (st) st.innerHTML = S.streak >= 2 ? '🔥 ' + S.streak : '&nbsp;';
+    const st = $app.querySelector('.streak'); if (st) st.innerHTML = streakHTML(S.streak);
   }
 
   function advance() { if (S && S.answered) nextQuestion(); }
@@ -301,7 +408,7 @@
     if (store.sessions.length > 60) store.sessions.shift();
     save();
     const rw = reward({ kind: 'session', score, total: S.total, best: S.best, term: !!S.opts.term });
-    const msg = score === S.total ? 'Perfect score! 🏆' : score >= 8 ? 'Fantastic work! 🌟' : score >= 6 ? 'Really good effort! 👏' : score >= 4 ? 'Good try – practice makes progress! 💪' : 'Every go makes you better. Try again! 🌱';
+    const msg = score === S.total ? 'Perfect score!' : score >= 8 ? 'Fantastic work!' : score >= 6 ? 'Really good effort!' : score >= 4 ? 'Good try. Practice makes progress!' : 'Every go makes you better. Try again!';
     const wrong = S.results.filter((r) => !r.ok);
     const ups = S.changes.filter((c) => c.dir === 'up');
     const bySkill = {};
@@ -309,21 +416,21 @@
     const pool = S.pool, label = S.label, opts = S.opts;
     screen = { name: 'results' };
     set(`
-      <div class="panel" style="text-align:center">
+      <section class="panel result">
         <div class="qmeta">${esc(label)}</div>
-        <div class="score">${score} / ${S.total}</div>
+        ${ring(score, S.total)}
         <h2>${msg}</h2>
         ${rewardHTML(rw)}
-        <p>Best streak: <b>${S.best}</b> in a row</p>
-        ${ups.map((c) => `<span class="chip">⬆ Level ${c.lvl}: ${esc(SK[c.id].skill.name)}</span>`).join('')}
-        <div class="quick" style="justify-content:center;margin-top:12px">
+        <p class="muted">Best streak: <b>${S.best}</b> in a row</p>
+        ${ups.map((c) => `<span class="chip">Level ${c.lvl}: ${esc(SK[c.id].skill.name)}</span>`).join('')}
+        <div class="cta-row center">
           <button class="btn big" id="again">Practise again</button>
           <button class="btn big ghost" id="home">All topics</button></div>
-      </div>
-      ${wrong.length ? `<div class="panel"><h3>Have another look at these</h3><ul class="review">${wrong.map((r) =>
-        `<li><span class="mark n">✗</span><div>${r.prompt}<br><small>You typed: ${esc(r.given)} · Answer: <b>${r.answer}</b></small></div></li>`).join('')}</ul></div>` : ''}
-      <div class="panel"><h3>How each skill went</h3><ul class="review">${Object.keys(bySkill).map((id) =>
-        `<li><span class="mark ${bySkill[id].ok === bySkill[id].n ? 'y' : bySkill[id].ok ? 'a' : 'n'}">${bySkill[id].ok === bySkill[id].n ? '✓' : bySkill[id].ok ? '~' : '✗'}</span><div>${esc(SK[id].skill.name)} <small>· ${bySkill[id].ok}/${bySkill[id].n}</small></div></li>`).join('')}</ul></div>`);
+      </section>
+      ${wrong.length ? `<section class="panel"><h2 class="ptitle">Have another look at these</h2><ul class="review">${wrong.map((r) =>
+        `<li><span class="mark n">${ico('close', 16)}</span><div>${r.prompt}<br><small>You typed: ${esc(r.given)} · Answer: <b>${r.answer}</b></small></div></li>`).join('')}</ul></section>` : ''}
+      <section class="panel"><h2 class="ptitle">How each skill went</h2><ul class="review">${Object.keys(bySkill).map((id) =>
+        `<li><span class="mark ${bySkill[id].ok === bySkill[id].n ? 'y' : bySkill[id].ok ? 'a' : 'n'}">${bySkill[id].ok === bySkill[id].n ? ico('check', 16) : bySkill[id].ok ? '~' : ico('close', 16)}</span><div>${esc(SK[id].skill.name)} <small>· ${bySkill[id].ok}/${bySkill[id].n}</small></div></li>`).join('')}</ul></section>`);
     S = null;
     on('#again', 'click', () => start(label, pool, opts));
     on('#home', 'click', home);
@@ -344,33 +451,33 @@
     const weak = weakPool();
     const sessions = store.sessions.slice(-10).reverse();
     set(`
-      <div class="top"><button class="btn ghost" id="back">← Back</button></div>
-      <div class="hero"><h1>👪 Parent view</h1><p>Progress is saved in this browser on this device only.</p></div>
-      <div class="panel"><h3>Needs most practice</h3>
+      ${backBtn('Back')}
+      ${pageHead(ico('user', 26), 'Parent view', 'Progress is saved in this browser on this device only.', '#4263eb')}
+      <div class="panel"><h2 class="ptitle">Needs most practice</h2>
         ${weak.length ? `<p>${weak.slice(0, 6).map((id) => `<span class="chip">${esc(SK[id].skill.name)} · ${Math.round(recentAcc(store.skills[id]) * 100)}%</span>`).join('')}</p>
-          <button class="btn alt" id="weak">🎯 Practise weak spots</button>`
+          <button class="btn alt" id="weak">${ico('target', 18)}Practise weak spots</button>`
           : '<p>Nothing flagged yet. A skill shows here once it has been tried 2+ times with recent accuracy under 75%.</p>'}
       </div>
-      <div class="panel"><h3>Practice days</h3>${calendarHTML(14)}
-        <p>Practised on <b>${RW.recentDays(store.days, 14).filter((d) => d.on).length}</b> of the last 14 days · ⭐ ${store.stars} stars · 🏅 ${badgeCount()} badges</p></div>
+      <div class="panel"><h2 class="ptitle">Practice days</h2>${calendarHTML(14)}
+        <p>Practised on <b>${RW.recentDays(store.days, 14).filter((d) => d.on).length}</b> of the last 14 days · ${store.stars} stars · ${badgeCount()} badges</p></div>
       ${mtcParentPanel()}
-      <div class="panel"><h3>Recent sessions</h3>
+      <div class="panel"><h2 class="ptitle">Recent sessions</h2>
         ${sessions.length ? `<div class="tablewrap"><table class="stats"><thead><tr><th>When</th><th>What</th><th>Score</th></tr></thead><tbody>${sessions.map((x) =>
           `<tr><td>${new Date(x.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(x.label)}</td><td>${x.score}/${x.total}</td></tr>`).join('')}</tbody></table></div>` : '<p>No sessions yet.</p>'}
       </div>
-      <div class="panel"><h3>All skills</h3>
+      <div class="panel"><h2 class="ptitle">All skills</h2>
         <p><small>Levels adjust automatically (up after 4 right in a row, down after 2 wrong in the last 3), or set a starting level yourself. "Recent" is the last 10 answers.</small></p>
         <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Level</th><th>Recent</th><th>Overall</th></tr></thead><tbody>${rows}</tbody></table></div>
       </div>
-      <div class="panel"><h3>Settings</h3>
-        <div class="name-form" style="box-shadow:none;padding:0;margin:0 0 12px"><label for="nm"><b>Name:</b></label>
+      <div class="panel"><h2 class="ptitle">Settings</h2>
+        <div class="name-form inline"><label for="nm"><b>Name:</b></label>
           <input id="nm" maxlength="30" value="${esc(store.name || '')}"><button class="btn ghost" id="saveName">Save name</button></div>
-        <div class="name-form" style="box-shadow:none;padding:0;margin:0 0 12px"><label for="termSel"><b>Class is on:</b></label>
-          <select id="termSel" class="lvlsel" style="font-size:1rem">
+        <div class="name-form inline"><label for="termSel"><b>Class is on:</b></label>
+          <select id="termSel" class="lvlsel">
             <option value="auto"${(store.term || 'auto') === 'auto' ? ' selected' : ''}>Automatic (${SC.terms[SC.termForDate(new Date())].label}, from today's date)</option>
             ${Object.keys(SC.terms).map((k) => `<option value="${k}"${store.term === k ? ' selected' : ''}>${SC.terms[k].label}</option>`).join('')}
             <option value="off"${store.term === 'off' ? ' selected' : ''}>Don't highlight a term</option></select></div>
-        <p class="hint" style="margin:-4px 0 12px">${esc(SC.note)}</p>
+        <p class="hint">${esc(SC.note)}</p>
         <button class="btn ghost" id="reset">Reset all progress…</button></div>`);
     onAll('#termSel', 'change', (el) => { store.term = el.value; save(); parentView(); });
     on('#back', 'click', home);
@@ -393,21 +500,16 @@
     const best = timedRuns.length ? Math.max(...timedRuns.map((x) => x.score)) : null;
     const tricky = TM.tricky(store.mtc.facts);
     set(`
-      <div class="top"><button class="btn ghost" id="back">← All topics</button></div>
-      <div class="hero" style="background:linear-gradient(135deg,#1f9d55,#2dbf86)"><h1>⏱ Times tables check</h1>
-        <p>The real Year 4 check is on a screen: 25 questions, 6 seconds for each, with a short pause in between. Practise here first, with no pressure.</p></div>
-      <div class="panel">
-        <h3>Choose how to practise</h3>
-        <div class="quick">
-          <button class="btn big" id="mtcPractice">🧠 Practice (no timer)</button>
-          <button class="btn big alt" id="mtcTimed">⏱ Timed check (like the real thing)</button>
-        </div>
-        <p class="hint">Practice shows the answer and a memory trick after every question. The timed check hides the answers until the end, just like the real check.</p>
-        ${best !== null ? `<p>Your best timed score: <b>${best} / ${TM.COUNT}</b></p>` : ''}
-      </div>
-      ${tricky.length ? `<div class="panel"><h3>Tricky facts</h3>
+      ${backBtn('All topics')}
+      ${pageHead(ico('clock', 26), 'Times tables check', 'The real Year 4 check is on a screen: 25 questions, 6 seconds for each, with a short pause in between. Practise here first, with no pressure.', '#12a35e')}
+      <section class="options">
+        <button class="option" id="mtcPractice" style="--c:#4263eb"><span class="tile">🧠</span><b>Practice</b><small>No timer. Shows the answer and a memory trick after every question.</small></button>
+        <button class="option" id="mtcTimed" style="--c:#f76707"><span class="tile">⏱️</span><b>Timed check</b><small>25 questions, 6 seconds each, just like the real thing. Answers at the end.</small></button>
+      </section>
+      ${best !== null ? `<p class="note">Your best timed score: <b>${best} / ${TM.COUNT}</b></p>` : ''}
+      ${tricky.length ? `<section class="panel"><h2 class="ptitle">Tricky facts</h2>
         <p>${tricky.slice(0, 12).map((k) => `<span class="chip">${TM.label(k)}</span>`).join('')}</p>
-        <button class="btn good" id="mtcTricky">🎯 Practise tricky facts</button></div>` : ''}
+        <button class="btn good" id="mtcTricky">${ico('target', 18)}Practise tricky facts</button></section>` : ''}
       <p class="note">This is practice, not the official check, so the score is just for you.</p>`);
     on('#back', 'click', home);
     on('#mtcPractice', 'click', () => mtcStart('practice'));
@@ -424,12 +526,13 @@
 
   function mtcShow() {
     if (MT.i >= MT.qs.length) return mtcFinish();
+    screen = { name: 'play' };
     const q = MT.qs[MT.i], timed = MT.mode === 'timed', n = MT.qs.length;
     set(`
       <div class="playbar">
-        <button class="btn ghost" id="quit" aria-label="Stop">✕</button>
+        <button class="iconbtn" id="quit" aria-label="Stop">${ico('close', 20)}</button>
         <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${MT.i}"><i style="width:${Math.round((MT.i / n) * 100)}%"></i></div>
-        <div class="streak">${MT.i + 1}/${n}</div>
+        <div class="counter"><b>${MT.i + 1}</b>/${n}</div>
       </div>
       <div class="qcard mtc">
         <div class="qmeta">${timed ? 'Timed check' : 'Practice'}</div>
@@ -467,11 +570,11 @@
       MT.pause = setTimeout(mtcNext, TM.timing.pauseMs);
       return;
     }
-    $app.querySelector('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}">
-      <strong class="t">${ok ? U.pick(PRAISE) + ' ✅' : U.pick(TRY)}</strong>
+    $app.querySelector('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}"><span class="fbicon">${ico(ok ? 'check' : 'close', 18)}</span><div>
+      <strong class="t">${ok ? U.pick(PRAISE) : U.pick(TRY)}</strong>
       ${ok ? '' : `<div>${q.a} × ${q.b} = <b>${q.answer}</b></div>`}
-      <div class="why">${ok ? '' : 'Memory trick: '}${ok ? '' : TM.tip(q.a, q.b)}</div></div>
-      <div class="actions"><button class="btn big" id="next" type="button">${MT.i + 1 >= MT.qs.length ? 'See my results' : 'Next →'}</button></div>`;
+      <div class="why">${ok ? '' : 'Memory trick: '}${ok ? '' : TM.tip(q.a, q.b)}</div></div></div>
+      <div class="actions"><button class="btn big" id="next" type="button">${MT.i + 1 >= MT.qs.length ? 'See my results' : 'Next'}${ico('arrow', 18)}</button></div>`;
     const chk = $app.querySelector('#check'); if (chk) chk.classList.add('hide');
     const next = $app.querySelector('#next'); next.addEventListener('click', mtcNext);
     setTimeout(() => next.focus(), 30);
@@ -491,22 +594,22 @@
     stopMtc();
     const wrong = results.filter((r) => !r.ok);
     const tricky = TM.tricky(store.mtc.facts);
-    const msg = score === total ? 'Perfect! 🏆' : score >= total * 0.85 ? 'Fantastic! 🌟' : score >= total * 0.6 ? 'Really good effort! 👏' : 'Good practice – these will stick! 💪';
+    const msg = score === total ? 'Perfect!' : score >= total * 0.85 ? 'Fantastic!' : score >= total * 0.6 ? 'Really good effort!' : 'Good practice. These will stick!';
     screen = { name: 'mtc-results' };
     set(`
-      <div class="panel" style="text-align:center">
+      <section class="panel result">
         <div class="qmeta">${mode === 'timed' ? 'Timed check' : focus ? 'Tricky facts' : 'Practice'}</div>
-        <div class="score">${score} / ${total}</div>
+        ${ring(score, total)}
         <h2>${msg}</h2>
         ${rewardHTML(rw)}
-        ${newBest ? '<p><span class="chip">🎉 New personal best!</span></p>' : ''}
-        <div class="quick" style="justify-content:center;margin-top:12px">
+        ${newBest ? '<p><span class="chip">New personal best!</span></p>' : ''}
+        <div class="cta-row center">
           <button class="btn big" id="again">Go again</button>
-          ${tricky.length ? '<button class="btn big good" id="tricky">🎯 Tricky facts</button>' : ''}
+          ${tricky.length ? `<button class="btn big good" id="tricky">${ico('target', 18)}Tricky facts</button>` : ''}
           <button class="btn big ghost" id="home">All topics</button></div>
-      </div>
-      ${wrong.length ? `<div class="panel"><h3>Have another look at these</h3><div class="chips">${wrong.map((r) =>
-        `<span class="rchip n">${r.q.a} × ${r.q.b} = <b>${r.q.answer}</b><small>${r.given ? ' (you typed ' + esc(r.given) + ')' : ' (no answer)'}</small></span>`).join('')}</div></div>` : ''}`);
+      </section>
+      ${wrong.length ? `<section class="panel"><h2 class="ptitle">Have another look at these</h2><div class="chips">${wrong.map((r) =>
+        `<span class="rchip n">${r.q.a} × ${r.q.b} = <b>${r.q.answer}</b><small>${r.given ? ' (you typed ' + esc(r.given) + ')' : ' (no answer)'}</small></span>`).join('')}</div></section>` : ''}`);
     on('#again', 'click', () => (focus ? mtcStart('practice', tricky.slice(0, 10)) : mtcStart(mode)));
     on('#tricky', 'click', () => mtcStart('practice', tricky.slice(0, 10)));
     on('#home', 'click', home);
@@ -518,7 +621,7 @@
     const best = timed.length ? Math.max(...timed.map((x) => x.score)) : null;
     const tricky = TM.tricky(store.mtc.facts);
     const recent = h.slice(-5).reverse();
-    return `<div class="panel"><h3>⏱ Times tables check</h3>
+    return `<div class="panel"><h2 class="ptitle">Times tables check</h2>
       ${h.length ? `<p>Best timed score: <b>${best === null ? '–' : best + ' / ' + TM.COUNT}</b> · attempts: ${h.length}</p>
         <div class="tablewrap"><table class="stats"><thead><tr><th>When</th><th>Mode</th><th>Score</th></tr></thead><tbody>${recent.map((x) =>
           `<tr><td>${new Date(x.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${x.mode === 'timed' ? 'Timed' : x.focus ? 'Tricky facts' : 'Practice'}</td><td>${x.score}/${x.total}</td></tr>`).join('')}</tbody></table></div>`
