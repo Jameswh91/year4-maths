@@ -43,7 +43,7 @@ The home screen highlights the topics normally taught this term, with a **This t
 
 ## Rewards
 
-Every finished round earns 1-3 stars (3 for 90%+). There is a day streak with a calendar, and 18 badges (first round, perfect round, level 3, times tables check scores, and so on) on the **My trophies** page. The parent view shows which days she practised.
+Every finished round earns 1-3 stars (3 for 90%+). There is a day streak with a calendar, and 19 badges (first round, perfect round, level 3, times tables check scores, and so on) on the **My trophies** page. The parent view shows which days she practised.
 
 ## How it behaves
 
@@ -55,10 +55,22 @@ Every finished round earns 1-3 stars (3 for 90%+). There is a day streak with a 
 
 ```
 node tests/generators.test.js   # question generators
-node tests/logic.test.js        # times tables check, term mapping, rewards
+node tests/logic.test.js        # times tables check, term mapping, rewards, review scheduler
+sh tests/run-all.sh             # both, with the logic tests repeated in time zones that have clock changes
 ```
 
 `generators.test.js` generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text.
+
+## Today's practice (spaced review)
+
+Skills she has got right come back after about **1 day, 1 week, 2 weeks and 2 months** (then every 4 months), so they stay learned instead of fading. **Today's practice** (sidebar, home screen, Parent view) is a ten-question mix: up to three skills that are due for review (two questions each, marked "Remember this?"), then weak spots and this term's work.
+
+- **Joining the schedule:** a skill enters when, in a finished round, she gets at least 2 first-try answers and at least 75% of them right. It is then due the next day.
+- **A review** (a due skill, 2 or more first-try answers): 75% or better moves it to the next gap; below that, it drops a stage and comes back tomorrow. Practising a skill *before* it is due never moves it on (spacing needs time); doing very badly early brings it forward. After a long break it moves up one stage at a time, from today.
+- **Only first tries count**, so worked steps and similar questions cannot push a skill further out, and **a round that is not finished changes nothing**.
+- **Not overwhelming:** at most 3 skills are reviewed a day, due skills that are waiting are never used as filler, and no more than 4 skills are scheduled for the same day (extras are nudged a day or two later).
+- The results screen has a **Memory check** ("you remembered it! Next review in 7 days" / "a bit rusty, we will check it again tomorrow"), the sidebar shows how many skills are due, and the Parent view has a **Review schedule** and a **Next review** column. Passing a review after two weeks or more earns the **Long memory** badge.
+- The logic is in `js/review.js`; the intervals and limits are constants at the top of that file.
 
 ## Learning from a mistake
 
@@ -110,6 +122,7 @@ The look is a small token-based stylesheet (`css/style.css`, colours and sizes a
 - `js/visuals.js`: SVG/HTML for clocks, shapes, grids, charts
 - `js/skills-number.js`, `js/skills-other.js`: the question generators, one function per skill
 - `js/mtc.js`: times tables check questions, timings and tricky-fact tracking
+- `js/review.js`: the spaced review scheduler and the plan for Today's practice
 - `js/support.js`: twin questions and worked place-value steps for the "learning from a mistake" flow
 - `js/diagnostic.js`: the check-up engine (which question next, and what each result means)
 - `js/scheme.js`: skills per term (White Rose Year 4)
