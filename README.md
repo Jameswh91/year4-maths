@@ -60,6 +60,10 @@ node tests/logic.test.js        # times tables check, term mapping, rewards
 
 `generators.test.js` generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text.
 
+## Navigation
+
+A left sidebar holds the options (Home, This term, Mixed practice, Weak spots, Times tables check, the eight topics, Trophies, Parent view). It can be folded down to icons (remembered per browser), and on phones it is a slide-out menu. It hides during a round so the question has the whole screen; the ✕ button leaves the round.
+
 ## Design and font
 
 The look is a small token-based stylesheet (`css/style.css`, colours and sizes as CSS variables at the top). The font is [Figtree](https://github.com/erikdkennedy/figtree) (SIL Open Font License, see `fonts/Figtree-OFL.txt`), bundled and inlined in `css/font.css` so it works offline and from `file://`, with no requests to Google. To swap fonts, replace `css/font.css` and the `--font` variable.

@@ -13,7 +13,7 @@
 
   /* ---------- storage ---------- */
   let store = load();
-  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto', stars: 0, badges: {}, days: {} }; }
+  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto', stars: 0, badges: {}, days: {}, navCollapsed: false }; }
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
@@ -55,7 +55,7 @@
 
   /* ---------- rendering helpers ---------- */
   const esc = U.esc;
-  function set(html) { $app.innerHTML = html; window.scrollTo(0, 0); }
+  function set(html) { $app.innerHTML = html; syncShell(); window.scrollTo(0, 0); }
   function on(sel, ev, fn) { const el = $app.querySelector(sel); if (el) el.addEventListener(ev, fn); }
   function onAll(sel, ev, fn) { $app.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, () => fn(el))); }
   const pips = (lvl, color) => `<span class="pips" style="--c:${color}" aria-label="Level ${lvl} of 3">${[1, 2, 3].map((i) => `<i class="pip${i <= lvl ? ' on' : ''}"></i>`).join('')}</span>`;
@@ -76,6 +76,7 @@
     pin: '<path d="M12 17v5M9 3h6l-1 6 3 3H7l3-3-1-6z"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     play: '<path d="M7 5l12 7-12 7V5z"/>',
+    home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1v-9z"/>',
   };
   const ICON_FILLED = {
     star: '<path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9L12 2.6z"/>',
@@ -91,6 +92,79 @@
     const C = 2 * Math.PI * 52, p = total ? score / total : 0;
     return `<div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="52"/><circle class="ring-fill" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C * (1 - p)).toFixed(1)};--full:${C.toFixed(1)}"/></svg><div class="score">${score} / ${total}</div></div>`;
   };
+
+
+  /* ---------- SIDEBAR ---------- */
+  const navEl = document.getElementById('nav'), shellEl = document.getElementById('shell');
+  let lastNav = '';
+  const goMixed = () => start('Mixed practice', ALL);
+  const goWeak = () => {
+    const pool = weakPool();
+    if (!pool.length) { alert('No weak spots yet! Do some practice in a few topics first and this will find the tricky ones.'); return; }
+    start('Weak spots', pool);
+  };
+  const goTerm = () => start(SC.terms[currentTerm()].label, termSkills(), { term: true });
+
+  function activeNav() {
+    switch (screen.name) {
+      case 'home': return 'home';
+      case 'topic': return 'topic:' + screen.id;
+      case 'mtc': case 'mtc-results': return 'mtc';
+      case 'trophies': return 'trophies';
+      case 'parent': return 'parent';
+      default: return null;
+    }
+  }
+  function navHTML() {
+    const act = activeNav(), term = currentTerm();
+    const item = (key, go, icon, label, o) => {
+      o = o || {};
+      return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}" ${go} title="${esc(o.title || label)}"${act === key ? ' aria-current="page"' : ''}>
+        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span>${o.dot ? '<span class="ndot" title="Taught this term"></span>' : ''}</button>`;
+    };
+    const streak = RW.dayStreak(store.days, new Date());
+    const nm = store.name ? esc(store.name) : 'Practising';
+    return `
+      <div class="sbrand"><span class="brand"><span class="logo" aria-hidden="true"><i>+</i><i>−</i><i>×</i><i>÷</i></span><span class="nlabel">Year 4 Maths</span></span>
+        <button class="sbtoggle" id="navToggle" aria-label="${store.navCollapsed ? 'Expand menu' : 'Collapse menu'}" title="${store.navCollapsed ? 'Expand menu' : 'Collapse menu'}">${ico(store.navCollapsed ? 'next' : 'back', 18)}</button></div>
+      ${item('home', 'data-go="home"', ico('home', 18), 'Home')}
+      <div class="ngroup">Practise</div>
+      ${term ? item('term', 'data-go="term"', ico('pin', 18), 'This term', { title: SC.terms[term].label + ' topics' }) : ''}
+      ${item('mixed', 'data-go="mixed"', ico('shuffle', 18), 'Mixed practice')}
+      ${item('weak', 'data-go="weak"', ico('target', 18), 'Weak spots', hasWeakData() ? {} : { dim: true, title: 'Weak spots (unlocks after a few rounds)' })}
+      ${item('mtc', 'data-go="mtc"', ico('clock', 18), 'Times tables check')}
+      <div class="ngroup">Topics</div>
+      ${M.topics.map((t) => item('topic:' + t.id, `data-topic="${t.id}"`, t.icon, esc(t.title), { emoji: true, color: t.color, dot: !!term && t.skills.some((k) => inTerm(k.id)) })).join('')}
+      <div class="nfoot">
+        ${item('trophies', 'data-go="trophies"', ico('trophy', 18), 'Trophies')}
+        ${item('parent', 'data-go="parent"', ico('user', 18), 'Parent view')}
+        <div class="nme"><span class="avatar" aria-hidden="true">${store.name ? esc(store.name.trim().charAt(0).toUpperCase()) : ico('user', 16)}</span>
+          <span class="nlabel nmeta"><b>${nm}</b><small>${store.stars} stars · ${streak} day streak</small></span></div>
+      </div>`;
+  }
+  function closeDrawer() { shellEl.classList.remove('open'); const b = document.getElementById('menuBtn'); if (b) b.setAttribute('aria-expanded', 'false'); }
+  /* Called after every render: hides the sidebar during a round and keeps it up to date */
+  function syncShell() {
+    shellEl.classList.toggle('focus', screen.name === 'play');
+    shellEl.classList.toggle('collapsed', !!store.navCollapsed);
+    closeDrawer();
+    const html = navHTML();
+    if (html !== lastNav) { navEl.innerHTML = html; lastNav = html; }
+  }
+  navEl.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-go],[data-topic],#navToggle');
+    if (!t) return;
+    if (t.id === 'navToggle') { store.navCollapsed = !store.navCollapsed; save(); syncShell(); return; }
+    closeDrawer();
+    if (t.dataset.topic) { topicView(t.dataset.topic); return; }
+    ({ home, term: goTerm, mixed: goMixed, weak: goWeak, mtc: mtcHome, trophies, parent: parentView }[t.dataset.go] || home)();
+  });
+  document.getElementById('menuBtn').addEventListener('click', () => {
+    const open = shellEl.classList.toggle('open');
+    document.getElementById('menuBtn').setAttribute('aria-expanded', String(open));
+  });
+  document.getElementById('scrim').addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 
   /* ---------- REWARDS ---------- */
   /* Called when a round is finished: logs the day, awards stars and any new badges */
@@ -148,11 +222,6 @@
         <div class="cardfoot"><span>${tried} of ${t.skills.length} skills started</span><span class="mstars">${ico('star', 13)}${got}/${total}</span></div></button>`;
     }).join('');
     set(`
-      <header class="appbar">
-        <div class="brand"><span class="logo" aria-hidden="true"><i>+</i><i>−</i><i>×</i><i>÷</i></span><span>Year 4 Maths</span></div>
-        <nav><button class="navbtn" id="trophies">${ico('trophy', 18)}<span>Trophies</span></button>
-          <button class="navbtn" id="parent">${ico('user', 18)}<span>Parent view</span></button></nav>
-      </header>
       ${askName ? `<form class="name-form card-form" id="nameForm"><label for="nm"><b>Who's practising today?</b></label>
         <input id="nm" maxlength="30" placeholder="Type a first name (optional)" autocomplete="off"><button class="btn" type="submit">Let's go</button>
         <button class="link" type="button" id="skipName">Skip</button></form>` : ''}
@@ -175,17 +244,11 @@
       <div class="grid">${cards}</div>`);
     on('#nameForm', 'submit', (e) => { e.preventDefault(); store.name = $app.querySelector('#nm').value.trim(); save(); home(); });
     on('#skipName', 'click', () => { store.name = ''; save(); home(); });
-    on('#mixed', 'click', () => start('Mixed practice', ALL));
-    on('#weak', 'click', () => {
-      const pool = weakPool();
-      if (!pool.length) { alert('No weak spots yet! Do some practice in a few topics first and this will find the tricky ones.'); return; }
-      start('Weak spots', pool);
-    });
+    on('#mixed', 'click', goMixed);
+    on('#weak', 'click', goWeak);
     on('#mtc', 'click', mtcHome);
-    on('#trophies', 'click', trophies);
-    on('#term', 'click', () => start(SC.terms[currentTerm()].label, termSkills(), { term: true }));
+    on('#term', 'click', goTerm);
     on('#termChange', 'click', parentView);
-    on('#parent', 'click', parentView);
     onAll('.card', 'click', (el) => topicView(el.dataset.topic));
   }
 
@@ -254,6 +317,7 @@
   }
 
   function drawQuestion() {
+    screen = { name: 'play' };
     const q = S.q, t = SK[q.skill].topic;
     const pct = Math.round((S.i / S.total) * 100);
     const hint = q.hint || (q.kind === 'fraction' ? 'Type a fraction like 3/8' : q.kind === 'time' ? 'Type the time like 4:35' : q.kind === 'coords' ? 'Type like 3,4' : '');
@@ -462,6 +526,7 @@
 
   function mtcShow() {
     if (MT.i >= MT.qs.length) return mtcFinish();
+    screen = { name: 'play' };
     const q = MT.qs[MT.i], timed = MT.mode === 'timed', n = MT.qs.length;
     set(`
       <div class="playbar">

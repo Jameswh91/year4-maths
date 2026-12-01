@@ -72,13 +72,9 @@ button { cursor: pointer; }
 .back:hover { color: var(--ink); }
 
 /* ---------- Home: app bar, welcome, stats, actions ---------- */
-.appbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; letter-spacing: -.02em; }
 .logo { display: grid; grid-template-columns: 1fr 1fr; width: 36px; height: 36px; border-radius: 10px; background: var(--brand); color: #fff; padding: 5px; font-style: normal; }
 .logo i { display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: .8rem; line-height: 1; }
-.appbar nav { display: flex; gap: 6px; }
-.navbtn { display: inline-flex; align-items: center; gap: 7px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: .42em .95em; font-weight: 600; font-size: .95rem; }
-.navbtn:hover { background: var(--line-2); color: var(--ink); }
 .welcome { margin: 4px 0 18px; }
 .welcome h1 { font-size: 2.2rem; margin-bottom: .15em; }
 .welcome p { color: var(--muted); font-size: 1.05rem; margin: 0; }
@@ -318,8 +314,7 @@ table.data thead th { background: var(--line-2); font-size: .8rem; text-transfor
   h1, .welcome h1 { font-size: 1.7rem; }
   .pagehead h1 { font-size: 1.4rem; }
   .navbtn span { display: none; }
-  .navbtn { padding: .5em .65em; }
-  .qcard { padding: 20px 18px; border-radius: 18px; }
+    .qcard { padding: 20px 18px; border-radius: 18px; }
   .prompt { font-size: 1.3rem; }
   .mtc-q { font-size: 2.6rem; }
   .mtc-row input { font-size: 2.2rem; }
@@ -338,4 +333,57 @@ table.data thead th { background: var(--line-2); font-size: .8rem; text-transfor
   .star.on, .newbadge, .ring-fill { animation: none !important; }
   .timer > i { animation-duration: .01ms !important; }
 }
-@media print { .btn, .link, .appbar nav, .back { display: none; } body { background: #fff; } }
+@media print { .btn, .link, .sidebar, .topbar, .back { display: none !important; } .shell { display: block; } body { background: #fff; } }
+
+/* ---------- Sidebar layout ---------- */
+.shell { display: grid; grid-template-columns: var(--side-w, 288px) minmax(0, 1fr); min-height: 100vh; transition: grid-template-columns .2s ease; }
+.shell.collapsed { --side-w: 76px; }
+.shell.focus { grid-template-columns: minmax(0, 1fr); }
+.shell.focus .sidebar, .shell.focus .topbar, .shell.focus .scrim { display: none; }
+.main { min-width: 0; }
+.topbar { display: none; align-items: center; gap: 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+.topbrand { font-weight: 800; letter-spacing: -.02em; font-size: 1.05rem; }
+.scrim { display: none; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.1rem; letter-spacing: -.02em; min-width: 0; }
+.logo { display: grid; grid-template-columns: 1fr 1fr; flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--brand); color: #fff; padding: 5px; }
+.logo i { display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: .8rem; line-height: 1; }
+
+.sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; overflow-x: hidden; background: var(--surface); border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; z-index: 40; }
+.sbrand { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 6px 10px; }
+.sbtoggle { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; border: 0; background: none; color: var(--muted); }
+.sbtoggle:hover { background: var(--line-2); color: var(--ink); }
+.ngroup { font-size: .7rem; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 12px 10px 4px; }
+.nitem { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 10px; font-size: .97rem; border: 0; background: none; border-radius: 11px; color: var(--ink-2); font-weight: 600; text-align: left; transition: background .12s, color .12s; }
+.nitem:hover { background: var(--line-2); color: var(--ink); }
+.nitem.on { background: var(--brand-soft); color: var(--brand-d); }
+.nitem.dim { opacity: .6; }
+.nico { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; font-size: 1rem; }
+.nico.emoji { background: var(--brand-soft); }
+@supports (background: color-mix(in srgb, red 10%, white)) { .nico.emoji { background: color-mix(in srgb, var(--c, var(--brand)) 13%, white); } }
+.nlabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ndot { width: 8px; height: 8px; border-radius: 50%; background: #7950f2; flex: none; }
+.nfoot { margin-top: auto; position: sticky; bottom: -16px; background: var(--surface); padding: 10px 0 16px; border-top: 1px solid var(--line-2); display: flex; flex-direction: column; gap: 2px; }
+.nme { display: flex; align-items: center; gap: 10px; padding: 8px 8px 0; }
+.avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 800; }
+.nmeta { display: flex; flex-direction: column; line-height: 1.25; }
+.nmeta small { white-space: nowrap; }
+
+/* wide screens: the sidebar holds the options, so the home action tiles would just repeat them */
+@media (min-width: 900px) {
+  .actions-grid { display: none; }
+  .shell.collapsed .nlabel, .shell.collapsed .ngroup, .shell.collapsed .ndot { display: none; }
+  .shell.collapsed .sidebar { padding-left: 10px; padding-right: 10px; }
+  .shell.collapsed .sbrand { flex-direction: column; gap: 10px; padding-bottom: 12px; }
+  .shell.collapsed .nitem { justify-content: center; padding: 7px 0; }
+  .shell.collapsed .nme { justify-content: center; padding-left: 0; padding-right: 0; }
+  .shell.collapsed .nfoot { align-items: stretch; }
+}
+/* phones and small tablets: the sidebar becomes a slide-out menu */
+@media (max-width: 899px) {
+  .shell { display: block; }
+  .topbar { display: flex; }
+  .sidebar { position: fixed; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); height: auto; transform: translateX(-104%); transition: transform .22s ease; box-shadow: none; }
+  .shell.open .sidebar { transform: none; box-shadow: 0 0 40px rgba(16, 24, 40, .25); }
+  .shell.open .scrim { display: block; position: fixed; inset: 0; background: rgba(16, 24, 40, .4); z-index: 30; }
+  .sbtoggle { display: none; }
+}
