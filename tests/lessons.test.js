@@ -57,11 +57,11 @@ const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
   L.ids.forEach((id) => {
     chk(id + ' is a real skill', known.has(id));
     chk(id + ' has a title', L.title(id).length > 3);
-    let shapeBad = 0, junkBad = 0, answerBad = 0, sameBad = 0, pictureBad = 0, tryBad = 0;
+    let guidedBad = 0, shapeBad = 0, junkBad = 0, answerBad = 0, sameBad = 0, pictureBad = 0, tryBad = 0;
     for (let i = 0; i < ITER; i++) {
       const cards = L.cards(id);
-      if (!cards || cards.map((c) => c.type).join() !== 'idea,example,example,try') { shapeBad++; continue; }
-      const [idea, e1, e2, tr] = cards;
+      if (!cards || cards.map((c) => c.type).join() !== 'idea,example,example,try,guided,guided,guided') { shapeBad++; continue; }
+      const [idea, e1, e2, tr, ...gs] = cards;
       if (!idea.html || plain(idea.html).length < 40 || JUNK.test(plain(idea.html + idea.visual))) junkBad++;
       if (e1.q.prompt === e2.q.prompt) sameBad++;
       [e1, e2].forEach((e) => {
@@ -73,18 +73,32 @@ const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
       });
       if (!tr.q || !tr.hint || !M.check(tr.q, tr.q.answer)) tryBad++;
       if (id === 'md-word' && !(tr.opOnly && tr.q.op && tr.q.model)) tryBad++;
+      // guided questions: valid, all different, each with a ladder that stops short of the answer
+      const prompts = new Set([e1.q.prompt, e2.q.prompt, tr.q.prompt]);
+      gs.forEach((g) => {
+        if (prompts.has(g.q.prompt)) guidedBad++;
+        prompts.add(g.q.prompt);
+        if (!g.q || !M.check(g.q, g.q.answer) || !Array.isArray(g.ladder) || g.ladder.length < 1 || g.ladder.some((x) => !plain(x))) guidedBad++;
+        if (JUNK.test(plain(g.ladder.join(' ')))) guidedBad++;
+        if (g.opOnly !== (id === 'md-word') || (g.opOnly && !(g.q.op && g.q.model))) guidedBad++;
+        // a hint must not hand over the answer: the last rung is never the "The answer is" step of a numeric question
+        if (g.q.kind === 'number' && !g.opOnly && /The answer is/i.test(plain(g.ladder[g.ladder.length - 1]))) guidedBad++;
+        if (g.opOnly && g.ladder.some((x) => /Choose the operation/i.test(plain(x)))) guidedBad++;
+      });
     }
-    chk(`${id}: always idea, example, example, try`, shapeBad === 0, shapeBad);
+    chk(`${id}: always idea, example, example, try, then three guided`, shapeBad === 0, shapeBad);
     chk(`${id}: text and steps are clean`, junkBad === 0, junkBad);
     chk(`${id}: worked examples reach their own answer`, answerBad === 0, answerBad);
     chk(`${id}: the two examples are different questions`, sameBad === 0, sameBad);
     chk(`${id}: pictures are well formed`, pictureBad === 0, pictureBad);
     chk(`${id}: the try-it question is valid`, tryBad === 0, tryBad);
+    chk(`${id}: the three guided questions are valid, different, and hints stop short of the answer`, guidedBad === 0, guidedBad);
   });
   // no worked example may open with a step that says nothing (such as a bare "Add in columns:")
   let bare = 0;
   for (let i = 0; i < ITER; i++) L.ids.forEach((id) => L.cards(id).filter((c) => c.type === 'example').forEach((c) => { { const f = plain(c.steps[0]); if (/:$/.test(f) && f.split(' ').length <= 3) bare++; } }));
   chk('every worked example opens with a step worth showing', bare === 0, bare);
+  chk('guided practice is asked for no skill without a lesson', L.guided('as-estimate') === null);
   chk('a skill without a lesson has none', !L.has('as-estimate') && L.cards('as-estimate') === null);
   chk('forSkills keeps order and drops skills with no lesson', JSON.stringify(L.forSkills(['as-estimate', 'as-sub', 'pv-roman', 'as-add'])) === JSON.stringify(['as-sub', 'as-add']));
 })();

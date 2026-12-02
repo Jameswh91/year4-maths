@@ -4,6 +4,8 @@
      example  a worked example, revealed one step at a time. It is made from the skill's own question generator, so it
               is a fresh, correct example each time and is checked by the same tests as the questions
      try      "your turn": one question with a hint on request
+     guided   three questions with a hint ladder: "Show me a hint" reveals the worked steps for THAT question one at a
+              time, built by the same code as the examples. She answers once; there is no retry. Recorded apart from first tries
    Only skills listed in DEFS have a lesson. The teaching text in DEFS is hand-written and is meant to be read and
    corrected by a teacher. Everything else (the numbers, the steps) is computed. */
 (function (root) {
@@ -190,7 +192,27 @@
     cards.push(Object.assign({ type: 'example' }, L.example(id, 2, e1.q.prompt)));
     const q = sk.gen(1);
     cards.push({ type: 'try', q, hint: def.hint, opOnly: !!(def.tryOp && q.op) });
+    L.guided(id, cards.filter((c) => c.q).map((c) => c.q.prompt)).forEach((g) => cards.push(g));
     return cards;
+  };
+
+  /* The guided step: a few questions between the lesson and independent practice, easier first (levels 1, 1, 2).
+     Each has a hint ladder: the worked steps for that very question, minus the last one (the answer itself), so a hint
+     can show how to start without handing over the answer. A word problem asks for the operation only, and its ladder
+     stops before the step that names it. avoid = prompts already used in this lesson, so nothing repeats. */
+  L.GUIDED = 3;
+  L.guided = function (id, avoid) {
+    const def = DEFS[id];
+    if (!def) return null;
+    const seen = new Set(avoid || []), out = [];
+    [1, 1, 2].slice(0, L.GUIDED).forEach((lvl) => {
+      let e, g = 0;
+      do { e = L.example(id, lvl); } while ((seen.has(e.q.prompt) || (def.tryOp && !e.q.op)) && ++g < 40);
+      seen.add(e.q.prompt);
+      const opOnly = !!(def.tryOp && e.q.op);
+      out.push({ type: 'guided', q: e.q, opOnly, ladder: opOnly ? e.steps.slice(0, 2) : e.steps.slice(0, -1) });
+    });
+    return out;
   };
 
   /* Of these skills, the ones that have a lesson, in the same order */
