@@ -497,7 +497,18 @@ if (M.rewards) (function rewards() {
   chk('avatar: the shop has room to grow (cheapest is within one round, dearest needs many)', Math.min.apply(null, A.ITEMS.filter((i) => i.price).map((i) => i.price)) <= 30 && Math.max.apply(null, A.ITEMS.map((i) => i.price)) >= 100);
   // drawing: every item and look draws, with no junk text
   A.ITEMS.forEach((it) => { const av = A.blank(); av.worn[it.slot] = it.id; const svg = A.render(av, { crop: it.slot }); chk('avatar: ' + it.id + ' draws', /^<svg[\s\S]*<\/svg>$/.test(svg) && !/undefined|NaN|\[object/.test(svg), svg.slice(0, 80)); });
-  const looks = A.blank(); A.SKIN.forEach((s, i) => A.HAIR.forEach((h, j) => { looks.look = { skin: i, hair: j }; chk('avatar: look ' + i + '/' + j + ' draws', !/undefined|NaN/.test(A.render(looks))); }));
+  const looks = A.blank(); A.SKIN.forEach((s, i) => A.HAIR.forEach((h, j) => { looks.look = { skin: i, hair: j, style: 0, face: 0, body: 1 }; chk('avatar: look ' + i + '/' + j + ' draws', !/undefined|NaN/.test(A.render(looks))); }));
+  // every hairstyle, face and body shape draws, with and without a hat, and the drawings differ from each other
+  const seen = { style: new Set(), face: new Set(), body: new Set() };
+  [['style', A.STYLES], ['face', A.FACES], ['body', A.BODIES]].forEach(([k, list]) => list.forEach((n, i) => [null, 'hat-crown'].forEach((hat) => {
+    const av = A.blank(); av.look[k] = i; av.worn.hat = hat; const svg = A.render(av);
+    chk('avatar: ' + k + ' ' + n + (hat ? ' with a hat' : '') + ' draws', /^<svg[\s\S]*<\/svg>$/.test(svg) && !/undefined|NaN|\[object/.test(svg), n);
+    if (!hat) seen[k].add(svg);
+  })));
+  chk('avatar: every hairstyle, face and body shape looks different', seen.style.size === A.STYLES.length && seen.face.size === A.FACES.length && seen.body.size === A.BODIES.length, [seen.style.size, seen.face.size, seen.body.size].join());
+  chk('avatar: nothing in the look options is labelled by gender', !/\b(boy|girl|male|female|man|woman|masculine|feminine)\b/i.test([].concat(A.STYLES, A.FACES, A.BODIES, A.SKIN.map((s) => s[1]), A.HAIR.map((s) => s[1])).join(' ')));
+  const bun = A.blank(); bun.look.style = 4; const bunHat = A.blank(); bunHat.look.style = 4; bunHat.worn.hat = 'hat-cap';
+  chk('avatar: tall hair (a bun) gives way to flat hair under a hat', A.render(bun).indexOf('cy="22" r="13"') !== -1 && A.render(bunHat).indexOf('cy="22" r="13"') === -1);
   chk('avatar: a decorative drawing is hidden from screen readers, a lone one is named', /aria-hidden="true"/.test(A.render(A.blank(), { hidden: true })) && /role="img" aria-label="Your character"/.test(A.render(A.blank())));
   const dressed = A.blank(); dressed.worn.hat = 'hat-crown';
   chk('avatar: the label says what she is wearing', /wearing Golden crown/.test(A.render(dressed)));
@@ -523,8 +534,9 @@ if (M.rewards) (function rewards() {
   chk('shop: tops, shoes and backgrounds cannot be taken off, only swapped', !A.takeOff(p, 'top') && !A.takeOff(p, 'shoes') && !A.takeOff(p, 'bg') && p.avatar.worn.top === 'top-blue');
   chk('shop: cannot wear what she does not own', !A.wear(p, 'hat-crown') && p.avatar.worn.hat === null);
   // untrusted data
-  const evil = A.sanitize({ look: { skin: 99, hair: -4 }, owned: ['hat-crown', 'hat-crown', 'top-blue', 'nope', 7, null, '__proto__'], worn: { hat: 'hat-cap', top: 'hat-crown', shoes: 'sh-gold', bg: 'bg-night', glasses: 'gl-sun', extra: 'x' } });
-  chk('avatar.sanitize: look clamped, unknown and duplicate items dropped, free items not "owned"', evil.look.skin === 5 && evil.look.hair === 0 && evil.owned.join() === 'hat-crown', J(evil));
+  const evil = A.sanitize({ look: { skin: 99, hair: -4, style: 99, face: -1, body: 'x' }, owned: ['hat-crown', 'hat-crown', 'top-blue', 'nope', 7, null, '__proto__'], worn: { hat: 'hat-cap', top: 'hat-crown', shoes: 'sh-gold', bg: 'bg-night', glasses: 'gl-sun', extra: 'x' } });
+  chk('avatar.sanitize: look clamped, unknown and duplicate items dropped, free items not "owned"', evil.look.skin === 5 && evil.look.hair === 0 && evil.look.style === 9 && evil.look.face === 0 && evil.look.body === 1 && evil.owned.join() === 'hat-crown', J(evil));
+  chk('avatar.sanitize: a look saved before hairstyles existed keeps its colours and gets the default style', (() => { const o = A.sanitize({ look: { skin: 3, hair: 4 } }).look; return o.skin === 3 && o.hair === 4 && o.style === 0 && o.face === 0 && o.body === 1; })());
   chk('avatar.sanitize: only owned items in the right slot are worn', evil.worn.hat === null && evil.worn.top === 'top-blue' && evil.worn.shoes === 'sh-train' && evil.worn.bg === 'bg-sky' && evil.worn.glasses === null && !('extra' in evil.worn), J(evil.worn));
   chk('avatar.sanitize: junk gives a fresh character', J(A.sanitize('x')) === J(A.blank()) && J(A.sanitize(null)) === J(A.blank()) && J(A.sanitize([1])) === J(A.blank()));
   // backup keeps it all

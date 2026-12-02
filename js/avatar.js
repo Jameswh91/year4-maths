@@ -6,9 +6,13 @@
   const M = (root.Maths = root.Maths || {});
   const A = (M.avatar = {});
 
-  /* ---------- the look she chooses for free ---------- */
+  /* ---------- the look she chooses for free (nothing here is labelled boy or girl) ---------- */
   A.SKIN = [['#fde0c8', 'Very light'], ['#f5c9a1', 'Light'], ['#e0a97a', 'Medium'], ['#c68642', 'Tan'], ['#8d5524', 'Brown'], ['#5c3a1e', 'Dark brown']];
-  A.HAIR = [['#2b2118', 'Black'], ['#6b4423', 'Brown'], ['#b5541c', 'Ginger'], ['#e0b84a', 'Blonde'], ['#8f4bbf', 'Purple'], ['#e35d8f', 'Pink']];
+  A.HAIR = [['#2b2118', 'Black'], ['#6b4423', 'Brown'], ['#b5541c', 'Ginger'], ['#e0b84a', 'Blonde'], ['#8f4bbf', 'Purple'], ['#e35d8f', 'Pink'], ['#3b82f6', 'Blue'], ['#c9ced6', 'Silver']];
+  A.STYLES = ['Short crop', 'Side sweep', 'Long and straight', 'Ponytail', 'Bun', 'Curly', 'Braids', 'Bob', 'Spiky', 'Wavy'];
+  A.FACES = ['Happy', 'Big grin', 'Chilled', 'Wink'];
+  A.BODIES = ['Slim', 'Medium', 'Broad'];
+  const BODY_W = [26, 30, 35]; // half the shoulder width
 
   /* ---------- the shop ---------- */
   A.SLOTS = [
@@ -18,8 +22,8 @@
     { id: 'shoes', label: 'Shoes', icon: '👟' },
     { id: 'bg', label: 'Backgrounds', icon: '🌄' },
   ];
-  /* What part of the picture shows in a shop thumbnail: [x, y, width, height] of the 200 x 240 drawing */
-  A.CROP = { hat: [30, 0, 140, 125], glasses: [50, 55, 100, 70], top: [30, 108, 140, 125], shoes: [45, 190, 110, 50], bg: [0, 0, 200, 240], me: [30, 10, 140, 150] };
+  /* What part of the picture shows in a thumbnail: [x, y, width, height] of the 200 x 290 drawing */
+  A.CROP = { hat: [40, 0, 120, 107], glasses: [52, 28, 96, 86], top: [30, 92, 140, 125], shoes: [40, 183, 120, 107], bg: [0, 40, 200, 178], me: [30, 5, 140, 140], head: [50, 14, 100, 100], full: [0, 0, 200, 290] };
 
   const star = (cx, cy, R, r, n) => {
     const pts = [];
@@ -31,39 +35,43 @@
   /* Each item: id, slot, name, price (0 = she starts with it) and art(). Art for tops returns {back, front, sleeve}. */
   const tee = (fill, o) => Object.assign({ fill }, o || {});
   A.ITEMS = [
-    // hats
-    { id: 'hat-cap', slot: 'hat', name: 'Baseball cap', price: 30, art: () => '<path d="M62 76Q62 42 100 42Q138 42 138 76Z" fill="#e03131"/><path d="M118 74Q152 68 162 80Q142 86 118 82Z" fill="#c92a2a"/><circle cx="100" cy="42" r="4" fill="#c92a2a"/>' },
-    { id: 'hat-bow', slot: 'hat', name: 'Big bow', price: 30, art: () => '<path d="M72 56L48 40V72Z" fill="#f06595"/><path d="M72 56L96 40V72Z" fill="#f06595"/><circle cx="72" cy="56" r="7" fill="#d6336c"/>' },
-    { id: 'hat-sun', slot: 'hat', name: 'Sun hat', price: 40, art: () => '<path d="M70 62Q70 34 100 34Q130 34 130 62Z" fill="#f2cc8f"/><ellipse cx="100" cy="62" rx="60" ry="12" fill="#e9b872"/><path d="M70 54H130V62H70Z" fill="#e03131"/>' },
-    { id: 'hat-top', slot: 'hat', name: 'Top hat', price: 60, art: () => '<rect x="72" y="12" width="56" height="46" rx="4" fill="#212529"/><rect x="72" y="42" width="56" height="9" fill="#e03131"/><ellipse cx="100" cy="58" rx="42" ry="9" fill="#212529"/>' },
-    { id: 'hat-cowboy', slot: 'hat', name: 'Cowboy hat', price: 60, art: () => '<path d="M74 58Q72 26 100 32Q128 26 126 58Z" fill="#b9772f"/><path d="M40 62Q66 78 100 68Q134 78 160 62Q152 52 128 56L72 56Q48 52 40 62Z" fill="#a0662b"/><rect x="76" y="48" width="48" height="7" fill="#5c3a1e"/>' },
-    { id: 'hat-wizard', slot: 'hat', name: 'Wizard hat', price: 90, art: () => `<path d="M68 60L100 4L132 60Z" fill="#5f3dc4"/><ellipse cx="100" cy="60" rx="50" ry="10" fill="#4c2fa8"/>${dots([[96, 36, 3], [110, 48, 3], [88, 52, 2.5]], '#ffd43b')}` },
-    { id: 'hat-grad', slot: 'hat', name: 'Graduation cap', price: 80, art: () => '<path d="M76 52V66Q100 76 124 66V52Z" fill="#343a40"/><polygon points="100,26 158,46 100,66 42,46" fill="#212529"/><path d="M152 48V72" stroke="#f5b800" stroke-width="3"/><circle cx="152" cy="74" r="4" fill="#f5b800"/>' },
-    { id: 'hat-crown', slot: 'hat', name: 'Golden crown', price: 120, art: () => `<path d="M64 58L70 28L86 44L100 24L114 44L130 28L136 58Z" fill="#f5b800" stroke="#e08e00" stroke-width="2" stroke-linejoin="round"/>${dots([[100, 40, 4], [78, 50, 3], [122, 50, 3]], '#e03131')}` },
-    // glasses
-    { id: 'gl-round', slot: 'glasses', name: 'Round glasses', price: 30, art: () => '<g fill="rgba(255,255,255,.3)" stroke="#212529" stroke-width="3"><circle cx="86" cy="94" r="12"/><circle cx="114" cy="94" r="12"/></g><path d="M98 93H102M74 93L62 91M126 93L138 91" stroke="#212529" stroke-width="3" fill="none"/>' },
-    { id: 'gl-sun', slot: 'glasses', name: 'Cool sunglasses', price: 50, art: () => '<rect x="71" y="85" width="27" height="19" rx="7" fill="#212529"/><rect x="102" y="85" width="27" height="19" rx="7" fill="#212529"/><path d="M98 91H102M71 90L62 89M129 90L138 89" stroke="#212529" stroke-width="3" fill="none"/><path d="M76 89L84 89M107 89L115 89" stroke="#fff" stroke-width="2" opacity=".5"/>' },
-    { id: 'gl-star', slot: 'glasses', name: 'Star shades', price: 70, art: () => `<g fill="#f06595" stroke="#c2255c" stroke-width="2" stroke-linejoin="round"><polygon points="${star(85, 94, 15, 7, 5)}"/><polygon points="${star(115, 94, 15, 7, 5)}"/></g><path d="M100 93H100M72 92L62 91M128 92L138 91" stroke="#c2255c" stroke-width="3" fill="none"/>` },
-    // tops
+    // hats (the head is centred at 100,62; the top of the hair is at about y 30)
+    { id: 'hat-cap', slot: 'hat', name: 'Baseball cap', price: 30, art: () => '<path d="M75 52Q75 26 100 26Q125 26 125 52Z" fill="#e03131"/><path d="M106 49Q138 44 148 55Q126 60 106 55Z" fill="#c92a2a"/><circle cx="100" cy="26" r="3" fill="#c92a2a"/>' },
+    { id: 'hat-beanie', slot: 'hat', name: 'Beanie', price: 30, art: () => '<path d="M76 48Q76 18 100 18Q124 18 124 48Z" fill="#37b24d"/><path d="M74 40H126V52Q100 56 74 52Z" fill="#2f9e44"/><path d="M82 41V54M91 41V55M100 41V56M109 41V55M118 41V54" stroke="#2b8a3e" stroke-width="2"/><circle cx="100" cy="15" r="6" fill="#51cf66"/>' },
+    { id: 'hat-bow', slot: 'hat', name: 'Hair bow', price: 30, art: () => '<path d="M84 40L64 30V50Z" fill="#f06595"/><path d="M84 40L104 30V50Z" fill="#f06595"/><circle cx="84" cy="40" r="5" fill="#d6336c"/>' },
+    { id: 'hat-sun', slot: 'hat', name: 'Sun hat', price: 40, art: () => '<path d="M78 46Q78 20 100 20Q122 20 122 46Z" fill="#f2cc8f"/><ellipse cx="100" cy="46" rx="50" ry="9" fill="#e9b872"/><path d="M78 38H122V46H78Z" fill="#e03131"/>' },
+    { id: 'hat-phones', slot: 'hat', name: 'Headphones', price: 50, art: () => '<path d="M76 64Q74 24 100 24Q126 24 124 64" fill="none" stroke="#212529" stroke-width="5" stroke-linecap="round"/><rect x="69" y="56" width="12" height="22" rx="6" fill="#4263eb"/><rect x="119" y="56" width="12" height="22" rx="6" fill="#4263eb"/>' },
+    { id: 'hat-top', slot: 'hat', name: 'Top hat', price: 60, art: () => '<rect x="80" y="2" width="40" height="42" rx="3" fill="#212529"/><rect x="80" y="30" width="40" height="8" fill="#e03131"/><ellipse cx="100" cy="44" rx="33" ry="6" fill="#212529"/>' },
+    { id: 'hat-cowboy', slot: 'hat', name: 'Cowboy hat', price: 60, art: () => '<path d="M80 46Q78 20 100 26Q122 20 120 46Z" fill="#b9772f"/><path d="M54 50Q80 62 100 54Q120 62 146 50Q138 42 122 44H78Q62 42 54 50Z" fill="#a0662b"/><rect x="80" y="38" width="40" height="6" fill="#5c3a1e"/>' },
+    { id: 'hat-wizard', slot: 'hat', name: 'Wizard hat', price: 90, art: () => `<path d="M78 46L100 2L122 46Z" fill="#5f3dc4"/><ellipse cx="100" cy="46" rx="40" ry="7" fill="#4c2fa8"/>${dots([[97, 26, 2.6], [106, 36, 2.6], [92, 38, 2]], '#ffd43b')}` },
+    { id: 'hat-grad', slot: 'hat', name: 'Graduation cap', price: 80, art: () => '<path d="M80 38V50Q100 58 120 50V38Z" fill="#343a40"/><polygon points="100,16 150,32 100,48 50,32" fill="#212529"/><path d="M144 34V58" stroke="#f5b800" stroke-width="3"/><circle cx="144" cy="60" r="4" fill="#f5b800"/>' },
+    { id: 'hat-crown', slot: 'hat', name: 'Golden crown', price: 120, art: () => `<path d="M78 46L82 22L92 34L100 16L108 34L118 22L122 46Z" fill="#f5b800" stroke="#e08e00" stroke-width="2" stroke-linejoin="round"/>${dots([[100, 34, 3.4], [86, 41, 2.4], [114, 41, 2.4]], '#e03131')}` },
+    // glasses (the eyes are at 90,62 and 110,62)
+    { id: 'gl-round', slot: 'glasses', name: 'Round glasses', price: 30, art: () => '<g fill="rgba(255,255,255,.25)" stroke="#212529" stroke-width="2.6"><circle cx="90" cy="62" r="10"/><circle cx="110" cy="62" r="10"/></g><path d="M100 61H100M80 61L75 60M120 61L125 60" stroke="#212529" stroke-width="2.6" fill="none"/>' },
+    { id: 'gl-square', slot: 'glasses', name: 'Square frames', price: 40, art: () => '<g fill="rgba(255,255,255,.25)" stroke="#e03131" stroke-width="2.8" stroke-linejoin="round"><rect x="79" y="54" width="21" height="16" rx="3"/><rect x="100" y="54" width="21" height="16" rx="3"/></g><path d="M79 58L75 57M121 58L125 57" stroke="#e03131" stroke-width="2.6"/>' },
+    { id: 'gl-sun', slot: 'glasses', name: 'Cool sunglasses', price: 50, art: () => '<path d="M78 55H100V63Q100 71 90 71Q78 71 78 63Z" fill="#212529"/><path d="M100 55H122V63Q122 71 110 71Q100 71 100 63Z" fill="#212529"/><path d="M99 57H101M78 57L74 56M122 57L126 56" stroke="#212529" stroke-width="2.6" fill="none"/><path d="M82 58L88 58M104 58L110 58" stroke="#fff" stroke-width="1.8" opacity=".5"/>' },
+    { id: 'gl-star', slot: 'glasses', name: 'Star shades', price: 70, art: () => `<g fill="#f06595" stroke="#c2255c" stroke-width="1.8" stroke-linejoin="round"><polygon points="${star(89, 62, 13, 6, 5)}"/><polygon points="${star(111, 62, 13, 6, 5)}"/></g><path d="M78 60L74 59M122 60L126 59" stroke="#c2255c" stroke-width="2.4"/>` },
+    // tops: parameters, drawn on whichever body shape she chose. fill = the body, sleeve = the arms if different
     { id: 'top-blue', slot: 'top', name: 'Blue tee', price: 0, art: () => tee('#4c6ef5') },
     { id: 'top-red', slot: 'top', name: 'Red tee', price: 20, art: () => tee('#e03131') },
     { id: 'top-green', slot: 'top', name: 'Green tee', price: 20, art: () => tee('#2f9e44') },
-    { id: 'top-stripe', slot: 'top', name: 'Stripy top', price: 40, art: () => tee('#f8f9fa', { stripe: '#f03e3e' }) },
+    { id: 'top-stripe', slot: 'top', name: 'Stripy top', price: 40, art: () => tee('#f8f9fa', { stripe: '#1c3a7a' }) },
     { id: 'top-hoodie', slot: 'top', name: 'Purple hoodie', price: 60, art: () => tee('#7950f2', { hoodie: '#6741d9' }) },
+    { id: 'top-denim', slot: 'top', name: 'Denim jacket', price: 70, art: () => tee('#f8f9fa', { jacket: '#4a78b8', sleeve: '#4a78b8' }) },
     { id: 'top-hero', slot: 'top', name: 'Superhero outfit', price: 100, art: () => tee('#1971c2', { cape: '#e03131', badge: true }) },
     { id: 'top-gold', slot: 'top', name: 'Sparkly gold top', price: 120, art: () => tee('#f5b800', { sparkle: true }) },
     // shoes
-    { id: 'sh-train', slot: 'shoes', name: 'Trainers', price: 0, art: () => ({ fill: '#f1f3f8', accent: '#4263eb' }) },
-    { id: 'sh-boots', slot: 'shoes', name: 'Red boots', price: 30, art: () => ({ fill: '#e03131', accent: '#fff' }) },
-    { id: 'sh-rainbow', slot: 'shoes', name: 'Rainbow trainers', price: 60, art: () => ({ fill: '#fff', accent: '#f76707', stripes: ['#e03131', '#fab005', '#4263eb'] }) },
-    { id: 'sh-gold', slot: 'shoes', name: 'Golden shoes', price: 90, art: () => ({ fill: '#f5b800', accent: '#fff3bf' }) },
-    // backgrounds (they sit behind the character; the lower strip is the ground)
-    { id: 'bg-sky', slot: 'bg', name: 'Sunny sky', price: 0, art: () => `<rect width="200" height="240" fill="#cfe8ff"/><circle cx="160" cy="38" r="17" fill="#ffd43b"/><ellipse cx="44" cy="40" rx="26" ry="9" fill="#fff"/><ellipse cx="60" cy="34" rx="16" ry="9" fill="#fff"/><rect y="206" width="200" height="34" fill="#8ce99a"/>` },
-    { id: 'bg-meadow', slot: 'bg', name: 'Flower meadow', price: 30, art: () => `<rect width="200" height="240" fill="#d3f9d8"/><rect y="200" width="200" height="40" fill="#69db7c"/>${dots([[24, 214, 4], [60, 226, 4], [150, 216, 4], [182, 228, 4], [18, 190, 3], [176, 196, 3]], '#f06595')}${dots([[40, 218, 3], [130, 230, 3], [100, 214, 3]], '#ffd43b')}` },
-    { id: 'bg-beach', slot: 'bg', name: 'Beach', price: 50, art: () => '<rect width="200" height="240" fill="#a5d8ff"/><rect y="140" width="200" height="56" fill="#4dabf7"/><rect y="196" width="200" height="44" fill="#ffe8a3"/><circle cx="40" cy="44" r="16" fill="#ffd43b"/><path d="M0 160Q25 152 50 160T100 160T150 160T200 160" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/>' },
-    { id: 'bg-night', slot: 'bg', name: 'Night sky', price: 60, art: () => `<rect width="200" height="240" fill="#1c2541"/><circle cx="158" cy="44" r="17" fill="#fff3bf"/><circle cx="165" cy="39" r="15" fill="#1c2541"/>${dots([[30, 30, 1.8], [64, 62, 1.4], [100, 24, 1.8], [24, 100, 1.4], [176, 110, 1.6], [120, 70, 1.2]], '#fff')}<rect y="206" width="200" height="34" fill="#2f5233"/>` },
-    { id: 'bg-space', slot: 'bg', name: 'Outer space', price: 90, art: () => `<rect width="200" height="240" fill="#0b0b2e"/><circle cx="150" cy="52" r="22" fill="#f76707"/><ellipse cx="150" cy="52" rx="34" ry="8" fill="none" stroke="#ffd8a8" stroke-width="3"/>${dots([[26, 28, 1.8], [60, 80, 1.4], [96, 30, 1.6], [24, 130, 1.4], [178, 140, 1.8], [120, 100, 1.2], [70, 20, 1.2]], '#fff')}<rect y="208" width="200" height="32" fill="#495057"/>` },
-    { id: 'bg-rainbow', slot: 'bg', name: 'Rainbow', price: 100, art: () => `<rect width="200" height="240" fill="#e7f5ff"/>${['#e03131', '#f76707', '#fab005', '#40c057', '#4263eb', '#7950f2'].map((c, i) => `<path d="M${-6 + i * 8} 214A${106 - i * 8} ${106 - i * 8} 0 0 1 ${206 - i * 8} 214" fill="none" stroke="${c}" stroke-width="9"/>`).join('')}<rect y="206" width="200" height="34" fill="#8ce99a"/>` },
+    { id: 'sh-train', slot: 'shoes', name: 'Trainers', price: 0, art: () => ({ fill: '#f1f3f8', accent: '#4263eb', sole: '#cfd6e6' }) },
+    { id: 'sh-boots', slot: 'shoes', name: 'Red boots', price: 30, art: () => ({ fill: '#e03131', accent: '#fff', sole: '#7a1a1a' }) },
+    { id: 'sh-rainbow', slot: 'shoes', name: 'Rainbow trainers', price: 60, art: () => ({ fill: '#fff', accent: '#f76707', sole: '#cfd6e6', stripes: ['#e03131', '#fab005', '#4263eb'] }) },
+    { id: 'sh-gold', slot: 'shoes', name: 'Golden shoes', price: 90, art: () => ({ fill: '#f5b800', accent: '#fff3bf', sole: '#b98400' }) },
+    // backgrounds (they sit behind the character; the strip from y 262 down is the ground)
+    { id: 'bg-sky', slot: 'bg', name: 'Sunny sky', price: 0, art: () => `<rect width="200" height="290" fill="#cfe8ff"/><circle cx="162" cy="44" r="18" fill="#ffd43b"/><ellipse cx="44" cy="50" rx="28" ry="9" fill="#fff"/><ellipse cx="62" cy="43" rx="17" ry="9" fill="#fff"/><rect y="262" width="200" height="28" fill="#8ce99a"/>` },
+    { id: 'bg-meadow', slot: 'bg', name: 'Flower meadow', price: 30, art: () => `<rect width="200" height="290" fill="#d3f9d8"/><rect y="256" width="200" height="34" fill="#69db7c"/>${dots([[24, 268, 4], [60, 280, 4], [150, 270, 4], [182, 282, 4], [18, 246, 3], [176, 250, 3]], '#f06595')}${dots([[40, 274, 3], [130, 284, 3], [100, 268, 3]], '#ffd43b')}` },
+    { id: 'bg-beach', slot: 'bg', name: 'Beach', price: 50, art: () => '<rect width="200" height="290" fill="#a5d8ff"/><rect y="170" width="200" height="82" fill="#4dabf7"/><rect y="252" width="200" height="38" fill="#ffe8a3"/><circle cx="40" cy="50" r="17" fill="#ffd43b"/><path d="M0 190Q25 182 50 190T100 190T150 190T200 190" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/>' },
+    { id: 'bg-night', slot: 'bg', name: 'Night sky', price: 60, art: () => `<rect width="200" height="290" fill="#1c2541"/><circle cx="160" cy="48" r="18" fill="#fff3bf"/><circle cx="167" cy="43" r="16" fill="#1c2541"/>${dots([[30, 30, 1.8], [64, 70, 1.4], [100, 22, 1.8], [24, 120, 1.4], [176, 130, 1.6], [120, 80, 1.2], [40, 190, 1.2], [168, 200, 1.4]], '#fff')}<rect y="262" width="200" height="28" fill="#2f5233"/>` },
+    { id: 'bg-space', slot: 'bg', name: 'Outer space', price: 90, art: () => `<rect width="200" height="290" fill="#0b0b2e"/><circle cx="150" cy="58" r="23" fill="#f76707"/><ellipse cx="150" cy="58" rx="36" ry="8" fill="none" stroke="#ffd8a8" stroke-width="3"/>${dots([[26, 28, 1.8], [60, 90, 1.4], [96, 30, 1.6], [24, 150, 1.4], [178, 160, 1.8], [120, 110, 1.2], [70, 20, 1.2], [36, 220, 1.4]], '#fff')}<rect y="264" width="200" height="26" fill="#495057"/>` },
+    { id: 'bg-rainbow', slot: 'bg', name: 'Rainbow', price: 100, art: () => `<rect width="200" height="290" fill="#e7f5ff"/>${['#e03131', '#f76707', '#fab005', '#40c057', '#4263eb', '#7950f2'].map((c, i) => `<path d="M${-6 + i * 8} 262A${106 - i * 8} ${106 - i * 8} 0 0 1 ${206 - i * 8} 262" fill="none" stroke="${c}" stroke-width="9"/>`).join('')}<rect y="262" width="200" height="28" fill="#8ce99a"/>` },
   ];
   const BY_ID = {};
   A.ITEMS.forEach((it) => { BY_ID[it.id] = it; });
@@ -72,7 +80,7 @@
   A.slot = (id) => A.SLOTS.filter((s) => s.id === id)[0];
 
   /* ---------- state: what she owns and wears ---------- */
-  A.blank = () => ({ look: { skin: 1, hair: 1 }, owned: [], worn: { hat: null, glasses: null, top: 'top-blue', shoes: 'sh-train', bg: 'bg-sky' } });
+  A.blank = () => ({ look: { skin: 1, hair: 1, style: 0, face: 0, body: 1 }, owned: [], worn: { hat: null, glasses: null, top: 'top-blue', shoes: 'sh-train', bg: 'bg-sky' } });
   const int = (v, lo, hi, d) => { v = Number(v); if (!Number.isFinite(v)) return d; return Math.min(hi, Math.max(lo, Math.round(v))); };
   const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   A.owns = (av, id) => { const it = A.item(id); return !!it && (it.price === 0 || av.owned.indexOf(id) !== -1); };
@@ -81,7 +89,11 @@
   A.sanitize = function (raw) {
     const av = A.blank();
     if (!isObj(raw)) return av;
-    if (isObj(raw.look)) { av.look.skin = int(raw.look.skin, 0, A.SKIN.length - 1, 1); av.look.hair = int(raw.look.hair, 0, A.HAIR.length - 1, 1); }
+    if (isObj(raw.look)) {
+      const l = raw.look;
+      av.look.skin = int(l.skin, 0, A.SKIN.length - 1, 1); av.look.hair = int(l.hair, 0, A.HAIR.length - 1, 1);
+      av.look.style = int(l.style, 0, A.STYLES.length - 1, 0); av.look.face = int(l.face, 0, A.FACES.length - 1, 0); av.look.body = int(l.body, 0, A.BODIES.length - 1, 1);
+    }
     if (Array.isArray(raw.owned)) raw.owned.slice(0, 200).forEach((id) => { const it = A.item(id); if (it && it.price > 0 && av.owned.indexOf(id) === -1) av.owned.push(id); });
     if (isObj(raw.worn)) A.SLOTS.forEach((s) => {
       const id = raw.worn[s.id], it = A.item(id);
@@ -140,38 +152,83 @@
   };
 
   /* ---------- drawing ---------- */
-  /* The character as an SVG string. opts: crop (a slot id or 'me'), label, cls. */
+  /* Hairstyles: { back (behind the head), front (over it), tall (sticks up, so a hat swaps it for the short crop) } */
+  const hairStyles = (c) => [
+    { front: `<path d="M76 62Q72 30 100 30Q128 30 124 62Q122 48 112 44Q100 40 88 44Q78 48 76 62Z" fill="${c}"/>` },
+    { front: `<path d="M76 64Q68 26 104 27Q134 30 124 64Q124 54 118 50Q100 54 80 48Q77 54 76 64Z" fill="${c}"/>` },
+    { back: `<path d="M73 58Q72 28 100 28Q128 28 127 58L131 128Q100 136 69 128Z" fill="${c}"/>`, front: `<path d="M75 64Q74 34 100 33Q126 34 125 64Q118 46 100 44Q82 46 75 64Z" fill="${c}"/>` },
+    { back: `<path d="M118 38Q160 34 156 84Q154 112 140 106Q148 74 122 58Z" fill="${c}"/><circle cx="123" cy="44" r="4.5" fill="#f06595"/>`, front: `<path d="M76 62Q72 30 100 30Q128 30 124 62Q116 44 100 42Q84 44 76 62Z" fill="${c}"/>` },
+    { back: `<circle cx="100" cy="22" r="13" fill="${c}"/>`, front: `<path d="M76 62Q72 30 100 30Q128 30 124 62Q116 44 100 42Q84 44 76 62Z" fill="${c}"/>`, tall: true },
+    { back: `<ellipse cx="100" cy="52" rx="35" ry="32" fill="${c}"/>${dots([[70, 58, 13], [130, 58, 13], [78, 36, 14], [122, 36, 14], [100, 26, 14]], c)}`, front: dots([[84, 42, 7], [100, 38, 8], [116, 42, 7]], c) },
+    { back: dots([[72, 78, 6], [70, 90, 6], [72, 102, 6], [70, 114, 6], [72, 126, 6], [128, 78, 6], [130, 90, 6], [128, 102, 6], [130, 114, 6], [128, 126, 6]], c), front: `<path d="M75 64Q74 34 100 33Q126 34 125 64Q118 46 100 44Q82 46 75 64Z" fill="${c}"/>` },
+    { back: `<path d="M72 60Q70 28 100 28Q130 28 128 60L130 98Q100 106 70 98Z" fill="${c}"/>`, front: `<path d="M75 60Q74 34 100 33Q126 34 125 60L125 56Q100 46 75 56Z" fill="${c}"/>` },
+    { front: `<path d="M80 40L82 14L92 32L100 10L108 32L118 14L120 40Z" fill="${c}"/><path d="M76 62Q72 30 100 30Q128 30 124 62Q122 48 112 44Q100 40 88 44Q78 48 76 62Z" fill="${c}"/>`, tall: true },
+    { back: `<path d="M72 58Q68 28 100 28Q132 28 128 58Q136 82 126 98Q132 108 120 116L82 116Q68 108 74 98Q64 82 72 58Z" fill="${c}"/>`, front: `<path d="M76 64Q68 26 104 27Q134 30 124 64Q124 54 118 50Q100 54 80 48Q77 54 76 64Z" fill="${c}"/>` },
+  ];
+
+  const faceSvg = (n, c) => {
+    const eye = (x) => `<ellipse cx="${x}" cy="62" rx="2.8" ry="3.6" fill="#212529"/><circle cx="${x + 1}" cy="60.6" r="1" fill="#fff"/>`;
+    const brows = `<path d="M84 54Q90 51 96 54M104 54Q110 51 116 54" stroke="${c}" stroke-width="2.3" fill="none" stroke-linecap="round" opacity=".85"/>`;
+    const nose = '<path d="M100 64Q97 71 101 71" stroke="#00000030" stroke-width="1.8" fill="none" stroke-linecap="round"/>';
+    const cheeks = '<circle cx="84" cy="72" r="5" fill="#ff8787" opacity=".25"/><circle cx="116" cy="72" r="5" fill="#ff8787" opacity=".25"/>';
+    const eyes = [eye(90) + eye(110) + brows,
+      eye(90) + eye(110) + brows,
+      '<path d="M85 62Q90 59 95 62M105 62Q110 59 115 62" stroke="#212529" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M85 64Q90 68 95 64M105 64Q110 68 115 64" stroke="#212529" stroke-width="0" fill="none"/>' + `<path d="M84 55Q90 53 96 55M104 54Q110 52 116 55" stroke="${c}" stroke-width="2.3" fill="none" stroke-linecap="round" opacity=".85"/>`,
+      eye(90) + '<path d="M105 62Q110 57 115 62" stroke="#212529" stroke-width="2.4" fill="none" stroke-linecap="round"/>' + brows][n];
+    const mouth = ['<path d="M93 77Q100 83 107 77" stroke="#212529" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+      '<path d="M91 75Q100 89 109 75Z" fill="#fff" stroke="#212529" stroke-width="2.2" stroke-linejoin="round"/>',
+      '<path d="M94 78Q101 81 108 76" stroke="#212529" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+      '<path d="M93 77Q100 83 107 77" stroke="#212529" stroke-width="2.4" fill="none" stroke-linecap="round"/>'][n];
+    return eyes + nose + mouth + cheeks;
+  };
+
+  /* A top, drawn on the body shape she chose. Returns { back (behind everything), arms, body (over the torso) } */
+  const drawTop = (t, sx, ex, skin) => {
+    const sleeve = t.sleeve || t.fill;
+    let back = '', arms = '', body = '';
+    if (t.cape) back += `<path d="M${sx + 6} 104Q${sx - 22} 190 ${sx - 8} 254H${ex + 8}Q${ex + 22} 190 ${ex - 6} 104Z" fill="${t.cape}"/>`;
+    if (t.hoodie) back += `<path d="M${sx + 6} 102Q100 76 ${ex - 6} 102Q100 120 ${sx + 6} 102Z" fill="${t.hoodie}"/>`;
+    arms += `<rect x="${sx - 11}" y="103" width="13" height="74" rx="6.5" fill="${sleeve}"/><rect x="${ex - 2}" y="103" width="13" height="74" rx="6.5" fill="${sleeve}"/>`;
+    const torso = `M${sx} 112Q${sx} 100 ${sx + 12} 100H${ex - 12}Q${ex} 100 ${ex} 112L${ex - 3} 182H${sx + 3}Z`;
+    body += `<path d="${torso}" fill="${t.fill}"/>`;
+    if (t.stripe) {
+      body += [112, 126, 140, 154, 168].map((y) => `<rect x="${sx + 3}" y="${y}" width="${ex - sx - 6}" height="6" fill="${t.stripe}"/>`).join('');
+      arms += [112, 126, 140, 154, 168].map((y) => `<rect x="${sx - 11}" y="${y}" width="13" height="6" fill="${t.stripe}"/><rect x="${ex - 2}" y="${y}" width="13" height="6" fill="${t.stripe}"/>`).join('');
+    }
+    if (t.jacket) body += `<path d="M${sx} 112Q${sx} 100 ${sx + 12} 100H90L94 182H${sx + 3}Z" fill="${t.jacket}"/><path d="M${ex} 112Q${ex} 100 ${ex - 12} 100H110L106 182H${ex - 3}Z" fill="${t.jacket}"/><path d="M90 100L96 116L100 104L104 116L110 100" fill="${t.jacket}" stroke="#00000022" stroke-width="1"/><path d="M${sx + 8} 140H${sx + 20}M${ex - 8} 140H${ex - 20}" stroke="#ffffff66" stroke-width="2" stroke-dasharray="3 3"/>`;
+    body += `<path d="M100 100H${ex - 12}Q${ex} 100 ${ex} 112L${ex - 3} 182H100Z" fill="#00000012"/>`; // a little shading on one side
+    if (!t.jacket) body += `<path d="M91 100Q100 114 109 100Z" fill="${skin}"/>`;
+    if (t.hoodie) body += `<rect x="84" y="152" width="32" height="18" rx="6" fill="${t.hoodie}"/><path d="M93 106V128M107 106V128" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`;
+    if (t.badge) body += `<polygon points="${star(100, 134, 13, 6, 5)}" fill="#ffd43b" stroke="#e08e00" stroke-width="1.5" stroke-linejoin="round"/>`;
+    if (t.sparkle) body += `<g fill="#fff">${[[86, 122, 5], [114, 118, 4], [102, 146, 6], [84, 160, 4], [118, 168, 4]].map((q) => `<polygon points="${star(q[0], q[1], q[2], q[2] / 2.4, 4)}"/>`).join('')}</g>`;
+    return { back, arms, body };
+  };
+
+  /* The character as an SVG string. opts: crop (a slot id, 'me', 'head' or 'full'), label, cls, hidden. */
   A.render = function (av, opts) {
     opts = opts || {};
-    const skin = A.SKIN[av.look.skin][0], hair = A.HAIR[av.look.hair][0];
+    const lk = av.look, skin = A.SKIN[lk.skin][0], hair = A.HAIR[lk.hair][0], bw = BODY_W[lk.body], sx = 100 - bw, ex = 100 + bw, d = Math.round((bw - 30) / 3);
     const worn = (slot) => (av.worn[slot] && A.item(av.worn[slot])) || null;
     const top = (worn('top') || A.item('top-blue')).art(), shoes = (worn('shoes') || A.item('sh-train')).art(), bg = worn('bg') || A.item('bg-sky');
     const hat = worn('hat'), gl = worn('glasses');
-    const fill = top.fill, dark = top.hoodie || '#00000026';
-    let s = bg.art();
-    if (top.cape) s += `<path d="M66 140Q36 190 50 224L150 224Q164 190 134 140Z" fill="${top.cape}"/>`;
-    if (top.hoodie) s += `<path d="M68 136Q100 102 132 136Q100 150 68 136Z" fill="${top.hoodie}"/>`;
-    s += `<ellipse cx="100" cy="90" rx="46" ry="48" fill="${hair}"/>`;                                      // hair behind the head
-    s += `<rect x="79" y="194" width="18" height="30" rx="5" fill="#2b3a67"/><rect x="103" y="194" width="18" height="30" rx="5" fill="#2b3a67"/>`; // legs
-    s += `<ellipse cx="88" cy="228" rx="18" ry="9" fill="${shoes.fill}"/><ellipse cx="112" cy="228" rx="18" ry="9" fill="${shoes.fill}"/>`;
-    s += `<path d="M72 230Q88 234 104 230M96 230Q112 234 128 230" stroke="${shoes.accent}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-    if (shoes.stripes) s += shoes.stripes.map((c, i) => `<path d="M${74 + i * 2} ${224 + i * 2.5}H${102 - i * 2}M${98 + i * 2} ${224 + i * 2.5}H${126 - i * 2}" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`).join('');
-    s += `<rect x="46" y="146" width="26" height="48" rx="13" fill="${fill}"/><rect x="128" y="146" width="26" height="48" rx="13" fill="${fill}"/>`; // sleeves
-    s += `<rect x="66" y="138" width="68" height="64" rx="20" fill="${fill}"/>`;
-    if (top.stripe) s += [150, 164, 178, 192].map((y) => `<rect x="68" y="${y}" width="64" height="6" fill="${top.stripe}"/>`).join('') + [156, 170].map((y) => `<rect x="48" y="${y}" width="22" height="6" fill="${top.stripe}"/><rect x="130" y="${y}" width="22" height="6" fill="${top.stripe}"/>`).join('');
-    if (top.hoodie) s += `<rect x="80" y="178" width="40" height="17" rx="7" fill="${dark}"/><path d="M92 142V162M108 142V162" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`;
-    if (top.badge) s += `<polygon points="${star(100, 168, 13, 6, 5)}" fill="#ffd43b" stroke="#e08e00" stroke-width="1.5" stroke-linejoin="round"/>`;
-    if (top.sparkle) s += `<g fill="#fff">${[[84, 156, 5], [114, 150, 4], [104, 176, 6], [80, 186, 4], [124, 190, 4]].map((p) => `<polygon points="${star(p[0], p[1], p[2], p[2] / 2.4, 4)}"/>`).join('')}</g>`;
-    s += `<circle cx="59" cy="196" r="9" fill="${skin}"/><circle cx="141" cy="196" r="9" fill="${skin}"/>`;       // hands
-    s += `<rect x="91" y="122" width="18" height="22" rx="6" fill="${skin}"/>`;                                    // neck
-    s += `<circle cx="58" cy="94" r="8" fill="${skin}"/><circle cx="142" cy="94" r="8" fill="${skin}"/>`;           // ears
-    s += `<circle cx="100" cy="90" r="42" fill="${skin}"/>`;
-    s += `<path d="M58 88Q54 44 100 44Q146 44 142 88Q124 62 100 64Q76 62 58 88Z" fill="${hair}"/>`;                // fringe
-    s += `<circle cx="86" cy="96" r="4.8" fill="#212529"/><circle cx="114" cy="96" r="4.8" fill="#212529"/><circle cx="87.5" cy="94.5" r="1.5" fill="#fff"/><circle cx="115.5" cy="94.5" r="1.5" fill="#fff"/>`;
-    s += `<path d="M88 110Q100 122 112 110" stroke="#212529" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="76" cy="108" r="6" fill="#ff8787" opacity=".35"/><circle cx="124" cy="108" r="6" fill="#ff8787" opacity=".35"/>`;
+    const styles = hairStyles(hair);
+    let hs = styles[lk.style];
+    if (hat && hs.tall) hs = styles[0]; // a hat sits on flat hair
+    const t = drawTop(top, sx, ex, skin);
+    let s = bg.art() + t.back + (hs.back || '');
+    // legs (jeans) and shoes
+    s += `<rect x="${79 - d}" y="176" width="20" height="86" rx="7" fill="#2f4a8a"/><rect x="${101 + d}" y="176" width="20" height="86" rx="7" fill="#2f4a8a"/><path d="M${89 - d} 190V260M${111 + d} 190V260" stroke="#00000022" stroke-width="2"/>`;
+    const shoe = `<path d="M${78 - d} 254H${99 - d}V268Q${99 - d} 275 ${92 - d} 275H${72 - d}Q${65 - d} 275 ${65 - d} 269Q${65 - d} 262 ${78 - d} 254Z" fill="${shoes.fill}"/><path d="M${65 - d} 268H${99 - d}V272Q${99 - d} 276 ${93 - d} 276H${71 - d}Q${65 - d} 276 ${65 - d} 272Z" fill="${shoes.sole}"/><path d="M${80 - d} 260L${92 - d} 260" stroke="${shoes.accent}" stroke-width="3" stroke-linecap="round"/>${(shoes.stripes || []).map((c, i) => `<path d="M${68 - d} ${263 + i * 3}H${84 - d}" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`).join('')}`;
+    s += shoe + `<g transform="translate(200 0) scale(-1 1)">${shoe}</g>`;
+    s += t.arms + `<circle cx="${sx - 4.5}" cy="182" r="6.5" fill="${skin}"/><circle cx="${ex + 4.5}" cy="182" r="6.5" fill="${skin}"/>`;
+    s += t.body;
+    s += `<rect x="92" y="84" width="16" height="20" rx="5" fill="${skin}"/><path d="M92 88H108V94Q100 99 92 94Z" fill="#0000001f"/>`; // neck and its shadow
+    s += `<ellipse cx="77" cy="65" rx="4" ry="6" fill="${skin}"/><ellipse cx="123" cy="65" rx="4" ry="6" fill="${skin}"/>`;           // ears
+    s += `<ellipse cx="100" cy="62" rx="23" ry="28" fill="${skin}"/>`;
+    s += (hs.front || '') + faceSvg(lk.face, hair);
     if (gl) s += gl.art();
     if (hat) s += hat.art();
-    const c = A.CROP[opts.crop] || [0, 0, 200, 240];
+    const c = A.CROP[opts.crop] || A.CROP.full;
     const names = ['top', 'shoes', 'hat', 'glasses', 'bg'].map((k) => worn(k)).filter((it) => it && it.price > 0).map((it) => it.name);
     const label = opts.label != null ? opts.label : 'Your character' + (names.length ? ', wearing ' + names.join(', ') : '');
     const a11y = opts.hidden ? 'aria-hidden="true"' : `role="img" aria-label="${label.replace(/"/g, '')}"`;

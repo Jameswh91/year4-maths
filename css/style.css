@@ -633,7 +633,7 @@ details.fold > summary:focus-visible { outline: 3px solid color-mix(in srgb, var
 
 /* the shop */
 .shoptop { display: flex; gap: 22px; align-items: center; margin-bottom: 16px; }
-.shopview { flex: none; width: 190px; border-radius: 18px; overflow: hidden; border: 2px solid var(--line); background: var(--surface); line-height: 0; }
+.shopview { flex: none; width: 170px; border-radius: 18px; overflow: hidden; border: 2px solid var(--line); background: var(--surface); line-height: 0; }
 .shopview .avsvg { display: block; width: 100%; height: auto; }
 .shopside { flex: 1; min-width: 0; }
 .bank { display: flex; align-items: center; gap: 8px; font-size: 1.4rem; margin: 0 0 10px; color: var(--ink); }
@@ -658,6 +658,8 @@ details.fold > summary:focus-visible { outline: 3px solid color-mix(in srgb, var
 .shopitem.trying { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
 .thumb { display: block; width: 100%; border-radius: 9px; overflow: hidden; line-height: 0; }
 .thumb .avsvg { display: block; width: 100%; height: auto; }
+.shopgrid.small { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); margin-bottom: 14px; }
+.melabel { font-size: 1rem; margin: 6px 0 8px; color: var(--ink-2); }
 .swatchrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .swlabel { width: 3.2em; font-weight: 700; color: var(--ink-2); }
 .swatch { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--surface); background: var(--sw); box-shadow: 0 0 0 2px var(--line); }
@@ -665,7 +667,7 @@ details.fold > summary:focus-visible { outline: 3px solid color-mix(in srgb, var
 @media (max-width: 600px) {
   /* the character stays in view under the top bar, so she can see what she is trying on while she scrolls the list */
   .shoptop { position: sticky; top: 62px; z-index: 5; gap: 14px; margin: -8px -8px 12px; padding: 8px; background: var(--surface); border-bottom: 1px solid var(--line-2); }
-  .shopview { width: 112px; border-radius: 14px; }
+  .shopview { width: 96px; border-radius: 14px; }
   .bank { font-size: 1.15rem; margin-bottom: 4px; }
   .shopact { min-height: 0; }
   .shopact p { margin-bottom: .3em; font-size: .95rem; }

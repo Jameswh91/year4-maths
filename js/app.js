@@ -409,12 +409,12 @@
     on('#back', 'click', home);
     const root = $app.querySelector('#shopRoot');
     root.addEventListener('click', (e) => {
-      const t = e.target.closest('[data-tab],[data-item],[data-skin],[data-hair],#shopBuy,#shopWear,#shopOff');
+      const t = e.target.closest('[data-tab],[data-item],[data-skin],[data-hair],[data-style],[data-face],[data-body],#shopBuy,#shopWear,#shopOff');
       if (!t) return;
       if (t.dataset.tab) { shopUI.tab = t.dataset.tab; shopUI.pick = null; shopUI.msg = ''; paintShop(`[data-tab="${t.dataset.tab}"]`); return; }
       if (t.dataset.item) { shopUI.pick = shopUI.pick === t.dataset.item ? null : t.dataset.item; shopUI.msg = ''; paintShop(`[data-item="${t.dataset.item}"]`); return; }
-      if (t.dataset.skin) { store.avatar.look.skin = Number(t.dataset.skin); save(); paintShop(`[data-skin="${t.dataset.skin}"]`); return; }
-      if (t.dataset.hair) { store.avatar.look.hair = Number(t.dataset.hair); save(); paintShop(`[data-hair="${t.dataset.hair}"]`); return; }
+      const lk = ['skin', 'hair', 'style', 'face', 'body'].filter((k) => t.dataset[k] !== undefined)[0];
+      if (lk) { store.avatar.look[lk] = Number(t.dataset[lk]); save(); paintShop(`[data-${lk}="${t.dataset[lk]}"]`); return; }
       const it = AV.item(shopUI.pick);
       if (t.id === 'shopBuy' && it) {
         const r = AV.buy(store, it.id);
@@ -448,13 +448,22 @@
     } else if (shopUI.msg) {
       act = `<p class="boughtmsg"><b>${esc(shopUI.msg)}</b></p>`;
     } else {
-      act = tab === 'me' ? '<p class="muted">Choose how you look. This is free.</p>' : '<p class="muted">Tap something to try it on. You only spend coins when you press Buy.</p>';
+      act = tab === 'me' ? '<p class="muted">Choose how you look: hair, face and shape. Mix it however you like. This is free.</p>' : '<p class="muted">Tap something to try it on. You only spend coins when you press Buy.</p>';
     }
     // what is on offer
     let body;
     if (tab === 'me') {
-      body = `<div class="swatchrow"><span class="swlabel">Skin</span>${AV.SKIN.map((c, i) => `<button class="swatch${av.look.skin === i ? ' on' : ''}" data-skin="${i}" style="--sw:${c[0]}" aria-label="${c[1]} skin" aria-pressed="${av.look.skin === i}"></button>`).join('')}</div>
-        <div class="swatchrow"><span class="swlabel">Hair</span>${AV.HAIR.map((c, i) => `<button class="swatch${av.look.hair === i ? ' on' : ''}" data-hair="${i}" style="--sw:${c[0]}" aria-label="${c[1]} hair" aria-pressed="${av.look.hair === i}"></button>`).join('')}</div>`;
+      // her look: free, and not labelled boy or girl. Thumbnails show each option on her own character
+      const opt = (key, i, name, crop, tweak) => {
+        const t = copy(av); t.look[key] = i; if (tweak) tweak(t);
+        return `<button class="shopitem${av.look[key] === i ? ' wearing' : ''}" data-${key}="${i}" aria-pressed="${av.look[key] === i}"><span class="thumb">${AV.render(t, { crop, hidden: true })}</span><b>${name}</b></button>`;
+      };
+      const bare = (t) => { t.worn.hat = null; t.worn.glasses = null; };
+      const sw = (key, list, word) => `<div class="swatchrow"><span class="swlabel">${word}</span>${list.map((c, i) => `<button class="swatch${av.look[key] === i ? ' on' : ''}" data-${key}="${i}" style="--sw:${c[0]}" aria-label="${c[1]} ${word.toLowerCase()}" aria-pressed="${av.look[key] === i}"></button>`).join('')}</div>`;
+      body = `<h3 class="melabel">Hairstyle</h3><div class="shopgrid small">${AV.STYLES.map((n, i) => opt('style', i, n, 'head', bare)).join('')}</div>
+        ${sw('hair', AV.HAIR, 'Hair')}${sw('skin', AV.SKIN, 'Skin')}
+        <h3 class="melabel">Face</h3><div class="shopgrid small">${AV.FACES.map((n, i) => opt('face', i, n, 'head', bare)).join('')}</div>
+        <h3 class="melabel">Body shape</h3><div class="shopgrid small">${AV.BODIES.map((n, i) => opt('body', i, n, 'full', bare)).join('')}</div>`;
     } else {
       body = `<div class="shopgrid">${AV.itemsFor(tab).map((it) => {
         const owned = AV.owns(av, it.id), wearing = av.worn[tab] === it.id, trying = shopUI.pick === it.id;
