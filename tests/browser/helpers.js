@@ -1,0 +1,143 @@
+/* Shared helpers for the browser tests.
+ *
+ * The app is one closure, so its state (the current question) is private. To know the right answer we wrap each
+ * skill's generator after the page loads and remember the question it made last. Nothing in the app changes for this.
+ * Randomness is seeded and the clock starts at a fixed date, so a failure can be replayed (SEED=n node tests/browser/run.js).
+ */
+'use strict';
+const assert = require('assert');
+
+const START_TIME = '2026-12-02T12:00:00'; // a Wednesday in the autumn term; the clock then runs normally from here
+const SEED = Number(process.env.SEED) || 20261202;
+
+const seedScript = (seed) => `(function () {
+  let a = ${seed} >>> 0;
+  Math.random = function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+})();`;
+
+/* Open a fresh page in its own browser context (so each test starts with empty storage).
+ * opts: viewport, storage ({ key: value } written before the app first runs), reducedMotion */
+async function openPage(browser, opts) {
+  opts = opts || {};
+  const ctx = await browser.newContext({
+    viewport: opts.viewport || { width: 1280, height: 800 },
+    acceptDownloads: true,
+    reducedMotion: opts.reducedMotion || 'no-preference',
+    locale: 'en-GB',
+    timezoneId: 'Europe/London',
+  });
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.dialogs = [];
+  page.dialogAnswer = true; // what to do with confirm() boxes; a test can set it to false
+  page.on('pageerror', (e) => page.errors.push('page error: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') page.errors.push('console.error: ' + m.text()); });
+  page.on('requestfailed', (r) => page.errors.push('request failed: ' + r.url()));
+  page.on('dialog', (d) => { page.dialogs.push(d.message()); (page.dialogAnswer ? d.accept() : d.dismiss()).catch(() => {}); });
+  await page.clock.install({ time: new Date(START_TIME) });
+  await ctx.addInitScript(seedScript(SEED));
+  if (opts.storage) {
+    // only on the first load of the tab, so a later reload keeps whatever the app saved in the meantime
+    await ctx.addInitScript((items) => {
+      try { if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('__seeded', '1'); Object.keys(items).forEach((k) => localStorage.setItem(k, items[k])); } } catch (e) { /* ignore */ }
+    }, opts.storage);
+  }
+  return page;
+}
+
+/* Load the app and wrap the generators so tests can read the question on screen. */
+async function load(page, url) {
+  await page.goto(url);
+  await page.waitForSelector('#app .welcome');
+  await instrument(page);
+}
+async function reload(page) {
+  await page.reload();
+  await page.waitForSelector('#app .welcome');
+  await instrument(page);
+}
+function instrument(page) {
+  return page.evaluate(() => {
+    window.Maths.topics.forEach((t) => t.skills.forEach((s) => {
+      const gen = s.gen;
+      s.gen = function () { const q = gen.apply(this, arguments); window.__q = q; return q; };
+    }));
+  });
+}
+
+/* The question the app is showing (as last generated), reduced to plain data */
+function currentQuestion(page) {
+  return page.evaluate(() => { const q = window.__q; return q && { kind: q.kind, answer: q.answer, prompt: q.prompt, skill: q.skill, lvl: q.lvl }; });
+}
+
+/* Answer the question on screen, right or wrong, and wait for the feedback. Returns the question. */
+async function answer(page, right) {
+  const q = await currentQuestion(page);
+  const shown = await page.$eval('.prompt', (el) => el.innerHTML);
+  assert.strictEqual(shown, q.prompt, 'the question on screen should be the one the generator just made');
+  await page.fill('#a', right ? String(q.answer) : 'zzz');
+  await page.click('#check');
+  await page.waitForSelector(right ? '#fb .fb.ok' : '#fb .fb.bad');
+  return q;
+}
+
+/* Play a round of ten: pattern is an array of true/false (right/wrong). Wrong answers are skipped past (no similar question). */
+async function playRound(page, pattern) {
+  for (let i = 0; i < pattern.length; i++) {
+    await answer(page, pattern[i]);
+    await page.click('#next');
+  }
+  await page.waitForSelector('.result');
+}
+
+/* Text of an element once it exists */
+async function text(page, sel) { return (await page.locator(sel).first().innerText()).replace(/\s+/g, ' ').trim(); }
+
+/* The "learner has just landed on the home screen and been asked their name" shortcut */
+async function nameIs(page, name) {
+  await page.fill('#nm', name);
+  await page.click('#nameForm button[type=submit]');
+  await page.waitForSelector('.welcome h1:has-text("Hi ' + name + '")');
+}
+
+/* Is the sidebar actually on screen? (On a phone it slides in from the left, so "visible" in the DOM is not enough.) */
+async function navShown(page) {
+  const box = await page.locator('#nav').boundingBox();
+  const vw = page.viewportSize().width;
+  return !!box && box.width > 0 && box.x + box.width > 1 && box.x < vw - 1;
+}
+async function openNav(page) { if (!(await navShown(page))) await page.click('#menuBtn'); }
+
+/* Click a sidebar item by its label (on a phone, open the menu first) */
+async function goNav(page, label) {
+  await openNav(page);
+  await page.locator('#nav .nitem', { hasText: label }).first().click();
+  await settleNav(page);
+}
+/* On a phone the menu slides away after a choice; wait until it has gone so the next click is not aimed at a moving target */
+async function settleNav(page) {
+  if (await page.locator('#menuBtn').isVisible()) await page.waitForFunction(() => document.getElementById('nav').getBoundingClientRect().right <= 1);
+}
+/* The learner button at the bottom of the sidebar (opens the "Who's practising?" screen) */
+async function goLearners(page) {
+  await openNav(page);
+  await page.click('#nav .nme');
+  await page.waitForSelector('[data-learner]');
+  await settleNav(page);
+}
+
+/* All skills as [{ id, name, topic }] straight from the app's data */
+function allSkills(page) {
+  return page.evaluate(() => window.Maths.topics.flatMap((t) => t.skills.map((s) => ({ id: s.id, name: s.name, topic: t.id }))));
+}
+
+/* A saved learner in the app's storage format; the app fills in everything not given */
+function seedDB(profile) {
+  const id = 'pseed1';
+  return JSON.stringify({ v: 2, current: id, order: [id], profiles: { [id]: profile }, prefs: { navCollapsed: false, workings: false, paper: 'grid' }, flags: [] });
+}
+
+/* Anything the app wrote into the page that looks like a bug rather than content */
+const BAD_TEXT = /\bundefined\b|\bNaN\b|\[object |\bnull\b|Infinity/;
+
+module.exports = { START_TIME, SEED, openPage, load, reload, currentQuestion, answer, playRound, text, nameIs, navShown, goNav, goLearners, allSkills, seedDB, BAD_TEXT };

@@ -1,0 +1,55 @@
+name: Tests
+
+# Runs on every pull request and on every push to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Logic and question tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Every script parses
+        run: for f in js/*.js tests/*.js tests/browser/*.js tests/browser/specs/*.js; do node --check "$f" || exit 1; done
+      - name: Question generators, review schedule, rewards, progress log (in 6 time zones)
+        run: sh tests/run-all.sh
+
+  browser:
+    name: Browser tests (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Drive the site in a real browser
+        run: node tests/browser/run.js
+      - name: Keep screenshots of any failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-failures
+          path: tests/browser/artifacts/
+          if-no-files-found: ignore
+          retention-days: 14

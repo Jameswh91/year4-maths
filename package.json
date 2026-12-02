@@ -1,0 +1,14 @@
+{
+  "name": "year4-maths",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Year 4 maths practice site. The site itself needs no install; this file only exists to run the tests.",
+  "scripts": {
+    "test": "sh tests/run-all.sh && node tests/browser/run.js",
+    "test:unit": "sh tests/run-all.sh",
+    "test:browser": "node tests/browser/run.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

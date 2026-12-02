@@ -53,14 +53,36 @@ Every finished round earns 1-3 stars (3 for 90%+). There is a day streak with a 
 
 ## Tests
 
+The site itself needs no install. The tests are the only thing that does (`npm ci` fetches Playwright, the browser driver).
+
+```
+sh tests/run-all.sh             # logic and question tests (plain Node, nothing to install)
+npm ci && npx playwright install chromium    # once, for the browser tests
+node tests/browser/run.js       # drives the real site in Chromium
+npm test                        # both
+```
+
+**Logic tests** (plain Node):
+
 ```
 node tests/generators.test.js   # question generators
 node tests/logic.test.js        # times tables check, term mapping, rewards, review scheduler
 node tests/history.test.js      # progress log, baseline, journey figures, backup cleaning
-sh tests/run-all.sh             # all of them, with the date-based tests repeated in time zones that have clock changes
 ```
 
-`generators.test.js` generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text.
+`generators.test.js` generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text. `run-all.sh` repeats the date-based tests in time zones that have clock changes.
+
+**Browser tests** (`tests/browser/`, 42 of them, about a minute) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
+
+- Every one of the 50 skills draws a question at level 1 and level 3 with no junk text (`undefined`, `NaN`), and the right answer is accepted.
+- A round start to finish: wrong answer, worked steps, similar question (recorded apart from her level), results, stopping part-way, levels moving up.
+- Check-ups, the times tables check (including the 6-second timeout), the workings pad, reporting a question.
+- Parent view: levels, backup download, restore (preview, add, replace, rejecting bad files), several learners, migrating an old save, and surviving a damaged one.
+- Phone, tablet and laptop widths: nothing scrolls sideways on any main screen, the phone menu slides in and out, the sidebar folds, keyboard-only use, every control has a name a screen reader can read.
+
+Each test starts with empty storage, a fixed date (2 Dec 2026) and a seeded `Math.random`, so a failure replays. Options: `-g text` runs only tests whose name contains the text, `HEADED=1` shows the browser, `SEED=123` changes the random sequence. A failing test saves a screenshot and the page HTML to `tests/browser/artifacts/`. To read the question on screen the tests wrap each skill's generator after the page loads; the app is not changed for them.
+
+**On GitHub:** `.github/workflows/ci.yml` runs both on every pull request and every push to `main`, and keeps the screenshots of any failure for 14 days.
 
 ## Today's practice (spaced review)
 
