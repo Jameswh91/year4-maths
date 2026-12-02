@@ -531,3 +531,10 @@ details.fold > summary:focus-visible { outline: 3px solid color-mix(in srgb, var
 .pvn { font-size: 1.05rem; line-height: 1; }
 
 .fb > div { flex: 1; min-width: 0; }
+
+/* ---------- Spaced review ---------- */
+.ncount { margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: #0ea5e9; color: #fff; font-weight: 800; font-size: .78rem; display: inline-grid; place-items: center; }
+.shell.collapsed .ncount { position: absolute; top: 0; right: 4px; min-width: 18px; height: 18px; font-size: .68rem; padding: 0 4px; }
+.callout.today { background: linear-gradient(135deg, #e6f6fe, #eef2ff); border-color: #bfe3f7; }
+.revbanner { background: #e0f2fe; color: #075985; }
+#memoryCheck .mark.y .ico { width: 16px; height: 16px; }

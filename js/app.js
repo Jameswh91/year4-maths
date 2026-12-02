@@ -45,7 +45,10 @@
   const rec = (id) => store.skills[id] || (store.skills[id] = { lvl: 1, n: 0, c: 0, streak: 0, recent: [] });
   const recentAcc = (r) => (r.recent.length ? r.recent.reduce((a, b) => a + b, 0) / r.recent.length : null);
 
-  const RW = M.rewards, D = M.diag, F = M.flags, B = M.backup;
+  const RW = M.rewards, D = M.diag, F = M.flags, B = M.backup, Rv = M.review;
+  const today = () => Rv.dayKey(new Date());
+  /* 'tomorrow', 'in 5 days', 'on 12 Dec' */
+  const whenText = (due) => { const d = Rv.daysBetween(today(), due); return d <= 0 ? 'today' : d === 1 ? 'tomorrow' : d <= 14 ? 'in ' + d + ' days' : 'on ' + new Date(due.replace(/-/g, '/')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
   /* Stars per skill (0-3) shown on topic cards */
   const stars = (id) => RW.skillStars(store.skills[id]);
 
@@ -97,6 +100,7 @@
     pin: '<path d="M12 17v5M9 3h6l-1 6 3 3H7l3-3-1-6z"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     play: '<path d="M7 5l12 7-12 7V5z"/>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',
     chev: '<path d="M6 9l6 6 6-6"/>',
     flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
@@ -135,6 +139,11 @@
     if (!pool.length) { alert('No weak spots yet! Do some practice in a few topics first and this will find the tricky ones.'); return; }
     start('Weak spots', pool);
   };
+  /* A mix of skills due for review, weak spots and this term's work */
+  const goToday = () => {
+    const mix = Rv.plan({ skills: store.skills, today: today(), termSkills: termSkills().length ? termSkills() : ALL, weak: weakPool(), all: ALL });
+    start("Today's practice", Array.from(new Set(mix.plan)), { plan: mix.plan, reviewIds: mix.reviewIds });
+  };
   const goTerm = () => start(SC.terms[currentTerm()].label, termSkills(), { term: true });
 
   function activeNav() {
@@ -149,11 +158,11 @@
     }
   }
   function navHTML() {
-    const act = activeNav(), term = currentTerm();
+    const act = activeNav(), term = currentTerm(), dueCount = Rv.due(store.skills, today()).length;
     const item = (key, go, icon, label, o) => {
       o = o || {};
       return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}${o.sub ? ' sub' : ''}" ${go} title="${esc(o.title || label)}"${act === key ? ' aria-current="page"' : ''}>
-        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span>${o.dot ? '<span class="ndot" title="Taught this term"></span>' : ''}</button>`;
+        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span>${o.dot ? '<span class="ndot" title="Taught this term"></span>' : ''}${o.count ? `<span class="ncount" title="${o.count} to review">${o.count}</span>` : ''}</button>`;
     };
     const streak = RW.dayStreak(store.days, new Date());
     const nm = store.name ? esc(store.name) : 'Practising';
@@ -163,6 +172,7 @@
       <div class="snav">
         ${item('home', 'data-go="home"', ico('home', 18), 'Home')}
         <div class="ngroup">Practise</div>
+        ${item('today', 'data-go="today"', ico('history', 18), "Today's practice", { count: dueCount, title: dueCount ? "Today's practice: " + dueCount + ' skill' + (dueCount === 1 ? '' : 's') + ' to review' : "Today's practice" })}
         ${item('diag', 'data-go="diag"', ico('search', 18), 'Find my gaps')}
         ${term ? item('term', 'data-go="term"', ico('pin', 18), 'This term', { title: SC.terms[term].label + ' topics' }) : ''}
         ${item('mixed', 'data-go="mixed"', ico('shuffle', 18), 'Mixed practice')}
@@ -210,7 +220,7 @@
     if (t.id === 'navToggle') { prefs.navCollapsed = !prefs.navCollapsed; save(); renderNav(); return; }
     closeDrawer();
     if (t.dataset.topic) { topicView(t.dataset.topic); return; }
-    ({ home, term: goTerm, mixed: goMixed, weak: goWeak, mtc: mtcHome, diag: diagHub, profiles: profilesView, trophies, parent: parentView }[t.dataset.go] || home)();
+    ({ home, today: goToday, term: goTerm, mixed: goMixed, weak: goWeak, mtc: mtcHome, diag: diagHub, profiles: profilesView, trophies, parent: parentView }[t.dataset.go] || home)();
   });
   document.getElementById('menuBtn').addEventListener('click', () => {
     const open = shellEl.classList.toggle('open');
@@ -375,6 +385,7 @@
     const askName = nm === null;
     const term = currentTerm();
     const showDiagCallout = D.topicsComplete(M.topics, store.diag.skills) === 0;
+    const dueNow = Rv.due(store.skills, today()), upcoming = Rv.upcoming(store.skills, today());
     const cards = M.topics.map((t) => {
       const total = t.skills.length * 3;
       const got = t.skills.reduce((a, s) => a + stars(s.id), 0);
@@ -398,9 +409,12 @@
         <div class="stat"><span class="si blue">${ico('trophy', 20)}</span><span><b>${badgeCount()}</b>/${RW.BADGES.length} badges</span></div>
         ${calendarHTML(7)}
       </section>
+      ${dueNow.length ? `<section class="callout today" id="todayCard"><span class="tile" style="--c:#0ea5e9">${ico('history', 22)}</span><div class="ctext"><b>Today's practice</b><p>${dueNow.length} skill${dueNow.length === 1 ? ' is' : 's are'} ready to review, mixed with this term's work. Bringing things back after a few days is what makes them stick.</p></div><button class="btn" id="todayGo">Start</button></section>`
+        : upcoming.length ? `<p class="note" id="todayNote">${ico('history', 14, 'inline')} Nothing to review today. Next review ${whenText(upcoming[0].due)}. <button class="link" id="todayAny">Practise anyway</button></p>` : ''}
       ${showDiagCallout ? `<section class="callout"><span class="tile" style="--c:#7950f2">${ico('search', 22)}</span><div class="ctext"><b>New: find my gaps</b><p>Short check-ups that show what you already know and what to practise next. It is not a test score, and no pressure.</p></div><button class="btn" id="diagGo">Start</button></section>` : ''}
       <section class="actions-grid">
         ${term ? action('term', 'pin', 'This term', `${SC.terms[term].label} topics`, '#7950f2') : ''}
+        ${action('todayTile', 'history', "Today's practice", dueNow.length ? dueNow.length + ' to review' : 'Mixed with older skills', '#0ea5e9')}
         ${showDiagCallout ? '' : action('diagTile', 'search', 'Find my gaps', 'Short check-ups', '#7950f2')}
         ${action('mtc', 'clock', 'Times tables check', '25 questions, 6 seconds each', '#12a35e')}
         ${action('weak', 'target', 'Weak spots', hasWeakData() ? 'Extra practice where it is needed' : 'Unlocks after a few rounds', '#f76707', hasWeakData() ? '' : ' dim')}
@@ -415,6 +429,9 @@
     on('#weak', 'click', goWeak);
     on('#mtc', 'click', mtcHome);
     on('#diagGo', 'click', diagHub);
+    on('#todayGo', 'click', goToday);
+    on('#todayTile', 'click', goToday);
+    on('#todayAny', 'click', goToday);
     on('#diagTile', 'click', diagHub);
     on('#term', 'click', goTerm);
     on('#termChange', 'click', parentView);
@@ -448,7 +465,8 @@
   /* ---------- PRACTICE ---------- */
   function start(label, pool, opts) {
     stopMtc(); DG = null;
-    S = { label, pool, opts: opts || {}, i: 0, total: SESSION_LEN, results: [], streak: 0, best: 0, used: {}, seen: new Set(), changes: [], q: null, answered: false, isTwin: false, offerTwin: false, supported: [] };
+    S = { label, pool, opts: opts || {}, i: 0, total: SESSION_LEN, results: [], streak: 0, best: 0, used: {}, seen: new Set(), changes: [], q: null, answered: false, isTwin: false, offerTwin: false, supported: [], plan: (opts && opts.plan && opts.plan.length) ? opts.plan : null, reviewSet: new Set((opts && opts.reviewIds) || []) };
+    if (S.plan) S.total = Math.min(SESSION_LEN, S.plan.length);
     nextQuestion();
   }
 
@@ -470,12 +488,12 @@
     if (S.i >= S.total) return results();
     let q, id, tries = 0;
     do {
-      id = pickSkill();
+      id = S.plan ? S.plan[S.i % S.plan.length] : pickSkill();
       q = SK[id].skill.gen(rec(id).lvl);
       tries++;
     } while (S.seen.has(q.prompt + (q.visual || '')) && tries < 15);
     S.seen.add(q.prompt + (q.visual || ''));
-    q.skill = id; q.lvl = rec(id).lvl; q.uid = newUid();
+    q.skill = id; q.lvl = rec(id).lvl; q.uid = newUid(); q.review = S.reviewSet.has(id);
     S.used[id] = (S.used[id] || 0) + 1;
     S.q = q; S.answered = false;
     drawQuestion();
@@ -504,7 +522,7 @@
       <div class="qwrap${prefs.workings ? ' open' : ''}">
       <div class="qcard">
         ${qhead(esc(t.title))}
-        ${S.isTwin ? '<div class="twinbanner">Your turn: a similar one. Use what you just saw.</div>' : ''}
+        ${S.isTwin ? '<div class="twinbanner">Your turn: a similar one. Use what you just saw.</div>' : q.review ? '<div class="twinbanner revbanner">Remember this? A quick review</div>' : ''}
         <div class="prompt">${q.prompt}</div>
         ${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
         <form id="ans" autocomplete="off">
@@ -617,13 +635,18 @@
     if (store.sessions.length > 60) store.sessions.shift();
     save();
     const recovered = S.supported.filter((x) => x.ok).length;
-    const rw = reward({ kind: 'session', score, total: S.total, best: S.best, term: !!S.opts.term, recovered });
+    // review schedule: only first-try answers count; an unfinished round never reaches here, so it changes nothing
+    const attempts = {}; S.results.forEach((r) => { (attempts[r.skill] = attempts[r.skill] || []).push(r.ok ? 1 : 0); });
+    const events = Rv.evaluate(store.skills, attempts, today());
+    const longReview = events.some((e) => e.type === 'promoted' && e.from >= 2);
+    const rw = reward({ kind: 'session', score, total: S.total, best: S.best, term: !!S.opts.term, recovered, longReview });
     const msg = score === S.total ? 'Perfect score!' : score >= 8 ? 'Fantastic work!' : score >= 6 ? 'Really good effort!' : score >= 4 ? 'Good try. Practice makes progress!' : 'Every go makes you better. Try again!';
     const wrong = S.results.filter((r) => !r.ok);
     const ups = S.changes.filter((c) => c.dir === 'up');
     const bySkill = {};
     S.results.forEach((r) => { (bySkill[r.skill] = bySkill[r.skill] || { ok: 0, n: 0 }); bySkill[r.skill].n++; if (r.ok) bySkill[r.skill].ok++; });
     const pool = S.pool, label = S.label, opts = S.opts, supported = S.supported.slice();
+    const entered = events.filter((e) => e.type === 'entered'), checked = events.filter((e) => e.type !== 'entered');
     screen = { name: 'results' };
     set(`
       <section class="panel result">
@@ -641,6 +664,8 @@
         `<li><span class="mark n">${ico('close', 16)}</span><div>${r.prompt}<br><small>You typed: ${esc(r.given)} · Answer: <b>${r.answer}</b></small></div></li>`).join('')}</ul></section>` : ''}
       ${supported.length ? `<section class="panel"><h2 class="ptitle">After a worked example</h2><p class="hint" style="margin-top:-4px">These were extra, similar questions after a mistake. They do not change your score.</p><ul class="review">${supported.map((x) =>
         `<li><span class="mark ${x.ok ? 'y' : 'a'}">${x.ok ? ico('check', 16) : '~'}</span><div>${esc(SK[x.skill].skill.name)} <small>· ${x.ok ? 'you got the next one' : 'still tricky, try it again soon'}</small></div></li>`).join('')}</ul></section>` : ''}
+      ${checked.length || entered.length ? `<section class="panel" id="memoryCheck"><h2 class="ptitle">Memory check</h2><p class="hint" style="margin-top:-4px">Skills come back after a day, a week, two weeks and two months so they stay in your memory.</p><ul class="review">${checked.map((e) =>
+        `<li><span class="mark ${e.type === 'promoted' ? 'y' : 'a'}">${e.type === 'promoted' ? ico('check', 16) : '~'}</span><div>${esc(SK[e.id].skill.name)} <small>· ${e.type === 'promoted' ? 'you remembered it! Next review ' + whenText(e.due) : 'a bit rusty, so we will check it again ' + whenText(e.due)}</small></div></li>`).join('')}${entered.length ? `<li><span class="mark y">${ico('history', 16)}</span><div>${entered.length} skill${entered.length === 1 ? '' : 's'} added to your reviews <small>· ${entered.map((e) => esc(SK[e.id].skill.name)).slice(0, 3).join(', ')}${entered.length > 3 ? ' and more' : ''}</small></div></li>` : ''}</ul></section>` : ''}
       <section class="panel"><h2 class="ptitle">How each skill went</h2><ul class="review">${Object.keys(bySkill).map((id) =>
         `<li><span class="mark ${bySkill[id].ok === bySkill[id].n ? 'y' : bySkill[id].ok ? 'a' : 'n'}">${bySkill[id].ok === bySkill[id].n ? ico('check', 16) : bySkill[id].ok ? '~' : ico('close', 16)}</span><div>${esc(SK[id].skill.name)} <small>· ${bySkill[id].ok}/${bySkill[id].n}</small></div></li>`).join('')}</ul></section>`);
     S = null;
@@ -653,10 +678,10 @@
     stopMtc();
     screen = { name: 'parent' };
     const rows = M.topics.map((t) => {
-      const head = `<tr class="tp"><td colspan="6">${t.icon} ${t.title}</td></tr>`;
+      const head = `<tr class="tp"><td colspan="7">${t.icon} ${t.title}</td></tr>`;
       const body = t.skills.map((s) => {
         const r = store.skills[s.id];
-        return `<tr><td>${esc(s.name)}</td><td><select class="lvlsel" data-lvl="${s.id}" aria-label="Level for ${esc(s.name)}">${[1, 2, 3].map((l) => `<option value="${l}"${(r ? r.lvl : 1) === l ? ' selected' : ''}>Level ${l}</option>`).join('')}</select></td><td>${r && r.n ? pillFor(recentAcc(r), r.n) : pillFor(0, 0)}</td><td>${r && r.n ? Math.round((r.c / r.n) * 100) + '% of ' + r.n : '–'}</td><td title="Similar questions answered right after a worked example">${r && r.sup && r.sup.n ? r.sup.c + ' of ' + r.sup.n : '–'}</td><td>${statusPill(s.id) || '<span class="pill n">–</span>'}</td></tr>`;
+        return `<tr><td>${esc(s.name)}</td><td><select class="lvlsel" data-lvl="${s.id}" aria-label="Level for ${esc(s.name)}">${[1, 2, 3].map((l) => `<option value="${l}"${(r ? r.lvl : 1) === l ? ' selected' : ''}>Level ${l}</option>`).join('')}</select></td><td>${r && r.n ? pillFor(recentAcc(r), r.n) : pillFor(0, 0)}</td><td>${r && r.n ? Math.round((r.c / r.n) * 100) + '% of ' + r.n : '–'}</td><td title="Similar questions answered right after a worked example">${r && r.sup && r.sup.n ? r.sup.c + ' of ' + r.sup.n : '–'}</td><td>${r && r.rev ? whenText(r.rev.due) : '–'}</td><td>${statusPill(s.id) || '<span class="pill n">–</span>'}</td></tr>`;
       }).join('');
       return head + body;
     }).join('');
@@ -672,6 +697,7 @@
           : '<p>Nothing flagged yet. A skill shows here once it has been tried 2+ times with recent accuracy under 75%.</p>'}
       </div>
       ${diagParentPanel()}
+      ${reviewPanel()}
       <div class="panel"><h2 class="ptitle">Practice days</h2>${calendarHTML(14)}
         <p>Practised on <b>${RW.recentDays(store.days, 14).filter((d) => d.on).length}</b> of the last 14 days · ${store.stars} stars · ${badgeCount()} badges</p></div>
       ${mtcParentPanel()}
@@ -684,7 +710,7 @@
       <details class="panel fold" id="allSkills">
         <summary><h2 class="ptitle">All skills</h2><span class="hint">${ALL.length} skills · levels and results</span><span class="nchev">${ico('chev', 18)}</span></summary>
         <p><small>Levels adjust automatically (up after 4 right in a row, down after 2 wrong in the last 3), or set a starting level yourself. "Recent" is the last 10 answers.</small></p>
-        <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Level</th><th>Recent</th><th>Overall</th><th>After help</th><th>Check-up</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Level</th><th>Recent</th><th>Overall</th><th>After help</th><th>Next review</th><th>Check-up</th></tr></thead><tbody>${rows}</tbody></table></div>
       </details>
       <div class="panel"><h2 class="ptitle">Settings</h2>
         <div class="name-form inline"><span><b>Learner:</b> ${esc(store.name || 'Not named yet')}${db.order.length > 1 ? ` · ${db.order.length} learners on this device` : ''}</span><button class="btn ghost small" id="switchLearner">Switch or add a learner</button></div>
@@ -704,6 +730,7 @@
     onAll('#termSel', 'change', (el) => { store.term = el.value; save(); parentView(); });
     on('#back', 'click', home);
     on('#pvDiag', 'click', diagHub);
+    on('#pvToday', 'click', goToday);
     onAll('.lvlsel', 'change', (el) => { const r = rec(el.dataset.lvl); r.lvl = Number(el.value); r.streak = 0; save(); });
     on('#weak', 'click', () => start('Weak spots', weakPool()));
     on('#saveName', 'click', () => { store.name = $app.querySelector('#nm').value.trim(); save(); parentView(); });
@@ -712,6 +739,23 @@
 
 
 
+
+
+  /* ---------- REVIEW SCHEDULE (parent view) ---------- */
+  const STAGE = ['1st review', '2nd review', '3rd review', '4th review'];
+  function reviewPanel() {
+    const t = today(), sm = Rv.summary(store.skills, t), due = Rv.due(store.skills, t), up = Rv.upcoming(store.skills, t);
+    const how = 'Skills come back about 1 day, 1 week, 2 weeks and 2 months after she last got them right. A good review pushes the next one further away and a poor one brings it back sooner. Only first-try answers count, and a round that is not finished changes nothing.';
+    if (!sm.scheduled) return `<div class="panel" id="reviewPanel"><h2 class="ptitle">Review schedule</h2><p>Nothing is scheduled yet. A skill joins the schedule when she gets at least 2 first-try answers in a round and 75% of them right. ${how}</p></div>`;
+    const rows = due.slice(0, 8).map((d) => ({ id: d.id, box: d.box, text: d.overdue > 0 ? 'overdue by ' + d.overdue + ' day' + (d.overdue === 1 ? '' : 's') : 'due today' }))
+      .concat(up.slice(0, Math.max(0, 8 - due.length)).map((u) => ({ id: u.id, box: u.box, text: whenText(u.due) })));
+    return `<div class="panel" id="reviewPanel"><h2 class="ptitle">Review schedule</h2><p>${how}</p>
+      <p><span class="chip">${sm.dueNow} due now</span><span class="chip">${sm.thisWeek} in the next 7 days</span><span class="chip">${sm.scheduled} in the schedule</span></p>
+      <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Next review</th><th>Stage</th></tr></thead><tbody>${rows.map((r) =>
+        `<tr><td>${esc(SK[r.id].skill.name)}</td><td>${r.text}</td><td>${r.box < STAGE.length ? STAGE[r.box] : 'Long-term'}</td></tr>`).join('')}</tbody></table></div>
+      ${sm.scheduled > rows.length ? `<p class="hint">Showing the next ${rows.length} of ${sm.scheduled}. The full list is in the All skills table.</p>` : ''}
+      <div class="cta-row" style="margin:8px 0 0"><button class="btn" id="pvToday">${ico('history', 18)}Start today's practice</button></div></div>`;
+  }
 
   /* ---------- REPORT A PROBLEM WITH A QUESTION ---------- */
   const qhead = (title) => `<div class="qhead"><div class="qmeta">${title}</div>

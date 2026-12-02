@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const dir = path.join(__dirname, '..', 'js');
 const load = (f) => vm.runInThisContext(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f });
-['core.js', 'visuals.js', 'support.js', 'skills-number.js', 'skills-other.js', 'mtc.js', 'diagnostic.js'].concat(fs.existsSync(path.join(dir, 'scheme.js')) ? ['scheme.js'] : [], fs.existsSync(path.join(dir, 'rewards.js')) ? ['rewards.js'] : [], ['flags.js', 'backup.js']).forEach(load);
+['core.js', 'visuals.js', 'support.js', 'skills-number.js', 'skills-other.js', 'mtc.js', 'diagnostic.js'].concat(fs.existsSync(path.join(dir, 'scheme.js')) ? ['scheme.js'] : [], fs.existsSync(path.join(dir, 'rewards.js')) ? ['rewards.js'] : [], ['flags.js', 'review.js', 'backup.js']).forEach(load);
 const M = globalThis.Maths;
 let failures = 0;
 const chk = (name, cond, extra) => { if (!cond) { failures++; console.log('FAIL', name, extra || ''); } };
@@ -206,6 +206,111 @@ const chk = (name, cond, extra) => { if (!cond) { failures++; console.log('FAIL'
   chk('pvChart: highlights the changed columns', (V.pvChart([0, 1, 0, 0, 0], { changed: [1] }).match(/pvcell chg/g) || []).length === 1);
 })();
 
+/* ---------- Spaced review ---------- */
+(function review() {
+  const Rv = M.review;
+  const lcg = (seed) => () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const J = JSON.stringify;
+  // ---- days
+  chk('review.addDays: month end, year end, leap day', Rv.addDays('2026-12-31', 1) === '2027-01-01' && Rv.addDays('2026-11-30', 1) === '2026-12-01' && Rv.addDays('2028-02-28', 1) === '2028-02-29' && Rv.addDays('2028-02-29', 1) === '2028-03-01' && Rv.addDays('2027-02-28', 1) === '2027-03-01' && Rv.addDays('2026-12-01', -1) === '2026-11-30');
+  chk('review.addDays: UK clock-change days do not skip or repeat a day', Rv.addDays('2027-03-27', 1) === '2027-03-28' && Rv.addDays('2027-03-28', 1) === '2027-03-29' && Rv.addDays('2027-10-30', 1) === '2027-10-31' && Rv.addDays('2027-10-31', 1) === '2027-11-01' && Rv.addDays('2027-03-20', 14) === '2027-04-03' && Rv.addDays('2027-10-01', 60) === '2027-11-30');
+  chk('review.addDays and daysBetween agree for every day of two years (including clock changes)', (() => { let d = '2026-01-01'; for (let i = 0; i < 730; i++) { const nx = Rv.addDays(d, 1); if (Rv.daysBetween(d, nx) !== 1 || Rv.daysBetween(nx, d) !== -1) return false; d = nx; } return d === '2028-01-01'; })());
+  chk('review.daysBetween', Rv.daysBetween('2026-12-01', '2026-12-08') === 7 && Rv.daysBetween('2026-12-08', '2026-12-01') === -7 && Rv.daysBetween('2026-12-01', '2026-12-01') === 0 && Rv.daysBetween('2026-01-01', '2027-01-01') === 365);
+  chk('review.dayKey / isDay', Rv.dayKey(new Date(2026, 2, 5)) === '2026-03-05' && Rv.isDay('2026-03-05') && !Rv.isDay('2026-3-5') && !Rv.isDay(5) && !Rv.isDay(null) && !Rv.isDay('2026-03-05T00'));
+  chk('review.intervalFor: 1, 7, 14, 60 days, then 120', [0, 1, 2, 3, 4, 5, 9].map(Rv.intervalFor).join() === '1,7,14,60,120,120,120');
+  const rec = () => ({ lvl: 1, n: 4, c: 4, streak: 0, recent: [1, 1, 1, 1] });
+  const recs = (...ids) => { const o = {}; ids.forEach((id) => { o[id] = rec(); }); return o; };
+  // ---- entering the schedule
+  let sk = recs('a'); let ev = Rv.evaluate(sk, { a: [1, 1] }, '2026-12-01');
+  chk('review: two right first tries enter the schedule, due tomorrow', sk.a.rev && sk.a.rev.box === 0 && sk.a.rev.due === '2026-12-02' && sk.a.rev.last === '2026-12-01' && ev.length === 1 && ev[0].type === 'entered', J(sk.a.rev));
+  sk = recs('a'); Rv.evaluate(sk, { a: [1, 0] }, '2026-12-01'); chk('review: 1 of 2 does not enter (below 75%)', !sk.a.rev);
+  sk = recs('a'); Rv.evaluate(sk, { a: [1] }, '2026-12-01'); chk('review: a single answer never enters (needs 2 first tries)', !sk.a.rev);
+  sk = recs('a'); Rv.evaluate(sk, { a: [1, 1, 1, 0] }, '2026-12-01'); chk('review: 3 of 4 (75%) enters', !!sk.a.rev);
+  sk = recs('a'); Rv.evaluate(sk, { a: [0, 0] }, '2026-12-01'); chk('review: 0 of 2 does not enter', !sk.a.rev);
+  sk = recs('a'); Rv.evaluate(sk, { a: [] }, '2026-12-01'); Rv.evaluate(sk, { zzz: [1, 1] }, '2026-12-01'); Rv.evaluate(sk, { a: 'x' }, '2026-12-01'); chk('review: empty, unknown or junk attempts are ignored', !sk.a.rev && !sk.zzz);
+  // ---- the ladder over time
+  sk = recs('a'); let day = '2026-12-01'; const seen = [];
+  Rv.evaluate(sk, { a: [1, 1] }, day); seen.push(sk.a.rev.due);
+  for (let i = 0; i < 5; i++) { day = sk.a.rev.due; const e = Rv.evaluate(sk, { a: [1, 1] }, day); seen.push(sk.a.rev.due); if (e[0].type !== 'promoted') seen.push('BAD'); }
+  chk('review ladder: +1 day, +7, +14, +60, then +120 every time', J(seen) === J(['2026-12-02', '2026-12-09', '2026-12-23', '2027-02-21', '2027-06-21', '2027-10-19']), J(seen));
+  chk('review ladder: box counts passes', sk.a.rev.box === 5);
+  // ---- failing a review
+  sk = recs('a'); sk.a.rev = { box: 2, due: '2026-12-10', last: '2026-11-26' }; ev = Rv.evaluate(sk, { a: [0, 1] }, '2026-12-10');
+  chk('review: failing a due review drops a stage and brings it back tomorrow', sk.a.rev.box === 1 && sk.a.rev.due === '2026-12-11' && ev[0].type === 'demoted' && ev[0].from === 2, J(sk.a.rev));
+  sk = recs('a'); sk.a.rev = { box: 0, due: '2026-12-10', last: '2026-12-09' }; Rv.evaluate(sk, { a: [0, 0] }, '2026-12-10');
+  chk('review: failing at the first stage stays there, back tomorrow', sk.a.rev.box === 0 && sk.a.rev.due === '2026-12-11');
+  // ---- practising when it is not due
+  sk = recs('a'); sk.a.rev = { box: 1, due: '2026-12-20', last: '2026-12-13' }; Rv.evaluate(sk, { a: [1, 1, 1] }, '2026-12-15');
+  chk('review: doing well early does NOT move it on (spacing needs time)', J(sk.a.rev) === J({ box: 1, due: '2026-12-20', last: '2026-12-13' }));
+  Rv.evaluate(sk, { a: [1, 0] }, '2026-12-15'); chk('review: a middling early result changes nothing', sk.a.rev.box === 1 && sk.a.rev.due === '2026-12-20');
+  ev = Rv.evaluate(sk, { a: [0, 0, 1] }, '2026-12-15');
+  chk('review: doing badly early pulls it forward (a stage down, tomorrow)', sk.a.rev.box === 0 && sk.a.rev.due === '2026-12-16' && ev[0].type === 'pulled', J(sk.a.rev));
+  sk = recs('a'); sk.a.rev = { box: 1, due: '2026-12-10', last: '2026-12-03' }; const before = J(sk.a);
+  Rv.evaluate(sk, { a: [1] }, '2026-12-10'); chk('review: only one answer on a due skill leaves it still due', J(sk.a) === before);
+  // ---- long absence: one step at a time
+  sk = recs('a'); sk.a.rev = { box: 1, due: '2026-12-08', last: '2026-12-01' }; ev = Rv.evaluate(sk, { a: [1, 1] }, '2027-01-17');
+  chk('review: a skill 40 days overdue moves up one stage only, from today', sk.a.rev.box === 2 && sk.a.rev.due === '2027-01-31' && ev[0].overdue === 40, J(sk.a.rev) + ev[0].overdue);
+  // ---- what is due
+  const many = { a: rec(), b: rec(), c: rec(), d: rec(), e: rec(), f: rec() };
+  many.a.rev = { box: 2, due: '2026-12-01', last: '' }; many.b.rev = { box: 0, due: '2026-12-01', last: '' }; many.c.rev = { box: 1, due: '2026-11-20', last: '' };
+  many.d.rev = { box: 0, due: '2026-12-02', last: '' }; many.e.rev = { box: 3, due: '2026-12-09', last: '' };
+  chk('review.due: most overdue first, then shakiest, includes today, excludes the future', Rv.due(many, '2026-12-01').map((x) => x.id).join() === 'c,b,a' && Rv.due(many, '2026-12-01')[0].overdue === 11, Rv.due(many, '2026-12-01').map((x) => x.id).join());
+  chk('review.upcoming: soonest first with days to go', Rv.upcoming(many, '2026-12-01').map((x) => x.id + ':' + x.inDays).join() === 'd:1,e:8');
+  chk('review.summary', J(Rv.summary(many, '2026-12-01')) === J({ dueNow: 3, thisWeek: 1, scheduled: 5 }), J(Rv.summary(many, '2026-12-01')));
+  chk('review.due: skills with no schedule or junk records are ignored', Rv.due({ a: { n: 1 }, b: null, c: undefined }, '2026-12-01').length === 0);
+  // ---- spreading the load
+  const ten = {}; for (let i = 0; i < 10; i++) ten['s' + i] = rec();
+  const att = {}; Object.keys(ten).forEach((id) => { att[id] = [1, 1]; });
+  Rv.evaluate(ten, att, '2026-12-01');
+  const perDay = {}; Object.keys(ten).forEach((id) => { perDay[ten[id].rev.due] = (perDay[ten[id].rev.due] || 0) + 1; });
+  chk('review: 10 skills entering at once are spread (at most 4 a day): ' + J(perDay), J(perDay) === J({ '2026-12-02': 4, '2026-12-03': 4, '2026-12-04': 2 }));
+  const full = {}; ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q'].forEach((id, i) => { full[id] = rec(); full[id].rev = { box: 0, due: Rv.addDays('2026-12-02', Math.floor(i / 4)), last: '' }; });
+  chk('review.place: a full day nudges later to the next day with room (within 3 days)', Rv.place(full, '2026-12-04', 'zz') === '2026-12-06' && Rv.place(full, '2026-12-05', 'zz') === '2026-12-06' && Rv.place(full, '2026-12-06', 'zz') === '2026-12-06', [Rv.place(full, '2026-12-04', 'zz'), Rv.place(full, '2026-12-05', 'zz')].join());
+  chk('review.place: four full days in a row (02 to 05) leave it where it was, rather than pushing it further', Rv.place(full, '2026-12-02', 'zz') === '2026-12-02');
+  const jam = {}; for (let i = 0; i < 16; i++) { jam['j' + i] = rec(); jam['j' + i].rev = { box: 0, due: Rv.addDays('2026-12-02', Math.floor(i / 4)), last: '' }; }
+  chk('review.place: when every nearby day is full, the original day is used', Rv.place(jam, '2026-12-02', 'zz') === '2026-12-02' && Rv.place(jam, '2026-12-05', 'zz') === '2026-12-06' && Rv.place(jam, '2026-12-06', 'zz') === '2026-12-06');
+  chk('review.place: a skill does not count itself when it is rescheduled', (() => { const o = {}; ['a', 'b', 'c', 'd'].forEach((id) => { o[id] = rec(); o[id].rev = { box: 0, due: '2026-12-02', last: '' }; }); return Rv.place(o, '2026-12-02', 'a') === '2026-12-02' && Rv.place(o, '2026-12-02', 'zz') === '2026-12-03'; })());
+  // ---- Today's practice
+  const ids = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 's11', 's12'];
+  const skills = {}; ids.forEach((id) => { skills[id] = rec(); });
+  ['s1', 's2', 's3', 's4', 's5'].forEach((id, i) => { skills[id].rev = { box: i % 2, due: Rv.addDays('2026-12-01', -i), last: '' }; });
+  const planOf = (seed) => Rv.plan({ skills, today: '2026-12-01', termSkills: ['s8', 's9', 's10', 's11', 's12'], weak: ['s6', 's7'], all: ids, rng: lcg(seed) });
+  let pl = planOf(1);
+  const cnt = {}; pl.plan.forEach((x) => { cnt[x] = (cnt[x] || 0) + 1; });
+  chk('review.plan: 10 questions', pl.plan.length === 10);
+  chk('review.plan: the 3 most overdue skills are reviewed, twice each', J(pl.reviewIds) === J(['s5', 's4', 's3']) && pl.reviewIds.every((id) => cnt[id] === 2), J(pl.reviewIds) + J(cnt));
+  chk('review.plan: the other 4 slots come from weak spots first, then this term', cnt.s6 === 2 && cnt.s7 === 2 && !cnt.s1 && !cnt.s2, J(cnt));
+  chk('review.plan: never the same skill twice in a row', (() => { for (let seed = 1; seed < 200; seed++) { const a = planOf(seed).plan; for (let i = 1; i < a.length; i++) if (a[i] === a[i - 1]) return false; } return true; })());
+  chk('review.plan: the same seed gives the same plan, a different seed a different order', J(planOf(7).plan) === J(planOf(7).plan) && new Set([1, 2, 3, 4, 5, 6].map((x) => J(planOf(x).plan))).size > 1);
+  const none = Rv.plan({ skills: recs('a', 'b'), today: '2026-12-01', termSkills: ['t1', 't2', 't3', 't4', 't5', 't6'], weak: ['w1'], all: ['t1', 't2', 't3', 't4', 't5', 't6', 'w1', 'x1'], rng: lcg(3) });
+  chk('review.plan: with nothing due it is a mix of weak spots and this term, no reviews', none.plan.length === 10 && none.reviewIds.length === 0 && none.plan.includes('w1') && none.plan.every((x) => ['t1', 't2', 't3', 't4', 't5', 't6', 'w1'].includes(x)), J(none.plan));
+  const tiny = Rv.plan({ skills: {}, today: '2026-12-01', termSkills: ['a'], weak: [], all: ['a', 'b'], rng: lcg(5) });
+  chk('review.plan: with very few skills it repeats them to fill 10 (and does not hang)', tiny.plan.length === 10 && tiny.plan.every((x) => x === 'a' || x === 'b'));
+  chk('review.plan: nothing to draw on gives an empty plan', Rv.plan({ skills: {}, today: '2026-12-01', all: [] }).plan.length === 0 && Rv.plan({ today: '2026-12-01' }).plan.length === 0);
+  chk('review.plan: size can be changed', Rv.plan({ skills, today: '2026-12-01', termSkills: ids, all: ids, size: 6, rng: lcg(2) }).plan.length === 6);
+  chk('review.plan: due skills that are not picked today are NOT used as filler (they wait, and the schedule only moves for labelled reviews)', (() => {
+    for (let seed = 1; seed < 300; seed++) { const p = Rv.plan({ skills, today: '2026-12-01', termSkills: [], weak: [], all: ids, rng: lcg(seed) }); const c = new Set(p.plan); if (c.has('s1') || c.has('s2')) return false; if (p.plan.length !== 10 || p.reviewIds.join() !== 's5,s4,s3') return false; }
+    for (let seed = 1; seed < 100; seed++) { const p = Rv.plan({ skills, today: '2026-12-01', termSkills: ['s1', 's2', 's8'], weak: ['s1'], all: ids, rng: lcg(seed) }); if (p.plan.includes('s1') || p.plan.includes('s2')) return false; }
+    return true; })());
+  chk('review.plan: if only due skills exist, it still fills the ten by repeating the reviews', (() => { const sk2 = {}; ['q1', 'q2', 'q3', 'q4'].forEach((id) => { sk2[id] = rec(); sk2[id].rev = { box: 0, due: '2026-11-30', last: '' }; }); const p = Rv.plan({ skills: sk2, today: '2026-12-01', all: ['q1', 'q2', 'q3', 'q4'], rng: lcg(2) }); return p.plan.length === 10 && !p.plan.includes('q4') && p.reviewIds.length === 3; })());
+  chk('review.plan: a due skill is not also picked as a weak or term skill (no doubling up)', (() => { for (let seed = 1; seed < 100; seed++) { const p = Rv.plan({ skills, today: '2026-12-01', termSkills: ids, weak: ['s5', 's6'], all: ids, rng: lcg(seed) }); const c = {}; p.plan.forEach((x) => { c[x] = (c[x] || 0) + 1; }); if (Object.values(c).some((v) => v > 2)) return false; } return true; })());
+  const il = Rv.interleave(['a', 'a', 'a', 'b'], lcg(1));
+  chk('review.interleave: when adjacency cannot be avoided it still returns every question', il.slice().sort().join('') === 'aaab');
+  chk('review.interleave: keeps the same questions, and avoids neighbours wherever it can', (() => { for (let seed = 1; seed < 300; seed++) { const src = ['a', 'a', 'b', 'b', 'c', 'c', 'd', 'd']; const o = Rv.interleave(src, lcg(seed)); if (o.slice().sort().join('') !== src.join('') || o.some((x, i) => i && x === o[i - 1])) return false; } return true; })());
+  // ---- a whole simulated term: every day she does Today's practice and gets it right
+  const sim = {}; ['x', 'y', 'z'].forEach((id) => { sim[id] = rec(); });
+  let today = '2026-12-01'; Rv.evaluate(sim, { x: [1, 1], y: [1, 1], z: [1, 1] }, today);
+  const log = { x: [], y: [], z: [] };
+  for (let d = 1; d <= 130; d++) {
+    today = Rv.addDays('2026-12-01', d);
+    const due = Rv.due(sim, today).map((x) => x.id);
+    if (!due.length) continue;
+    const a = {}; due.slice(0, Rv.REVIEW_SKILLS).forEach((id) => { a[id] = [1, 1]; log[id].push(d); });
+    Rv.evaluate(sim, a, today);
+  }
+  chk('review: three skills practised on day 0 come back on days 1, 8, 22, 82 and 202 (all on schedule): ' + J(log.x), J(log.x) === J([1, 8, 22, 82]) && J(log.y) === J([1, 8, 22, 82]) && J(log.z) === J([1, 8, 22, 82]));
+})();
+
 /* ---------- Reported questions (flags) ---------- */
 (function flags() {
   const F = M.flags;
@@ -276,6 +381,8 @@ const chk = (name, cond, extra) => { if (!cond) { failures++; console.log('FAIL'
   chk('backup.sanitize: numeric strings are accepted, c <= n, recent is the last 10 bits, streak floor', h.skills['pv-round'].lvl === 2 && h.skills['pv-round'].n === 10 && h.skills['pv-round'].c === 10 && h.skills['pv-round'].streak === 0 && h.skills['pv-round'].recent.length === 10, J(h.skills['pv-round']));
   const sup = B.sanitizeProfile({ skills: { 'md-tables': { lvl: 1, n: 5, c: 3, sup: { n: 3, c: 9 } }, 'pv-round': { lvl: 1, n: 2, c: 1, sup: 'x' }, 'as-add': { lvl: 1, n: 1, c: 0, sup: { n: -4, c: 'a' } }, 'as-sub': { lvl: 1, n: 1, c: 1 } } });
   chk('backup.sanitize: supported-retry counts are kept, clamped (c <= n), and junk is dropped', J(sup.skills['md-tables'].sup) === '{"n":3,"c":3}' && !('sup' in sup.skills['pv-round']) && J(sup.skills['as-add'].sup) === '{"n":0,"c":0}' && !('sup' in sup.skills['as-sub']) && J(B.sanitizeProfile(sup)) === J(sup), J(sup.skills));
+  const rv = B.sanitizeProfile({ skills: { 'md-tables': { lvl: 1, n: 5, c: 3, rev: { box: 2, due: '2026-12-10', last: '2026-11-26' } }, 'pv-round': { lvl: 1, n: 2, c: 1, rev: { box: 99, due: '2026-12-10' } }, 'as-add': { lvl: 1, n: 1, c: 0, rev: { box: 1, due: 'tomorrow' } }, 'as-sub': { lvl: 1, n: 1, c: 1, rev: 'x' }, 'as-missing': { lvl: 1, n: 1, c: 1, rev: { box: -3, due: '2026-12-10', last: 'soon' } } } });
+  chk('backup.sanitize: review schedules are kept, with the stage clamped; a bad or missing due date drops the schedule', J(rv.skills['md-tables'].rev) === '{"box":2,"due":"2026-12-10","last":"2026-11-26"}' && rv.skills['pv-round'].rev.box === 20 && !('rev' in rv.skills['as-add']) && !('rev' in rv.skills['as-sub']) && J(rv.skills['as-missing'].rev) === '{"box":0,"due":"2026-12-10","last":""}' && J(B.sanitizeProfile(rv)) === J(rv), J(rv.skills));
   chk('backup.sanitize: unknown skills and junk records dropped', Object.keys(h.skills).sort().join() === 'md-tables,pv-round', Object.keys(h.skills).join());
   chk('backup.sanitize: prototype pollution attempts have no effect', ({}).lvl === undefined && ({}).polluted === undefined && Object.getPrototypeOf(h.skills) === Object.prototype && !Object.keys(h.skills).includes('__proto__') && !Object.keys(h.skills).includes('constructor') && !Object.keys(h.badges).includes('__proto__'));
   chk('backup.sanitize: badges only known ids with numeric stamps', Object.keys(h.badges).sort().join() === 'on-fire,perfect' && h.badges['on-fire'] === 5 && h.badges.perfect === 0, J(h.badges));
@@ -374,6 +481,8 @@ if (M.rewards) (function rewards() {
   chk('badges: a partly finished check-up earns nothing', !R.evaluate(st, { kind: 'diag', score: 2, total: 4 }).some((b) => b.id === 'checkup'));
   st = fresh(); st.sessions.push({});
   chk('badges: bounce back needs a similar question got right after a mistake', !R.evaluate(st, { kind: 'session', score: 5, total: 10 }).some((b) => b.id === 'bounce') && !R.evaluate(st, { kind: 'session', score: 5, total: 10, recovered: 0 }).some((b) => b.id === 'bounce') && R.evaluate(st, { kind: 'session', score: 5, total: 10, recovered: 1 }).some((b) => b.id === 'bounce'));
+  st = fresh(); st.sessions.push({});
+  chk('badges: long memory needs a review passed after two weeks or more', !R.evaluate(st, { kind: 'session', score: 5, total: 10 }).some((b) => b.id === 'long-memory') && !R.evaluate(st, { kind: 'session', score: 5, total: 10, longReview: false }).some((b) => b.id === 'long-memory') && R.evaluate(st, { kind: 'session', score: 5, total: 10, longReview: true }).some((b) => b.id === 'long-memory'));
   chk('skillStars: 0 untried, 3 needs level 3 + 80% recent', R.skillStars(undefined) === 0 && R.skillStars({ lvl: 3, n: 9, recent: [1, 1, 1, 1, 1, 0] }) === 3 && R.skillStars({ lvl: 3, n: 9, recent: [1, 0, 0, 1, 1, 0] }) === 2 && R.skillStars({ lvl: 1, n: 2, recent: [1, 1] }) === 1);
 })();
 

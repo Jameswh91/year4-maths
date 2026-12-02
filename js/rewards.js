@@ -57,6 +57,7 @@
     { id: 'mtc-20', icon: '⏱️', name: 'Quick thinker', desc: 'Score 20 or more in a timed times tables check', test: (s, c) => c.kind === 'mtc' && c.mode === 'timed' && !c.focus && c.score >= 20 },
     { id: 'mtc-25', icon: '🏆', name: 'Tables champion', desc: 'Get 25 out of 25 in a timed times tables check', test: (s, c) => c.kind === 'mtc' && c.mode === 'timed' && !c.focus && c.score === 25 },
     { id: 'bounce', icon: '💪', name: 'Bounce back', desc: 'Get a similar question right after a mistake', test: (s, c) => (c.recovered || 0) >= 1 },
+    { id: 'long-memory', icon: '🧠', name: 'Long memory', desc: 'Pass a review of a skill after two weeks or more', test: (s, c) => !!c.longReview },
     { id: 'checkup', icon: '🔍', name: 'Gap finder', desc: 'Finish a check-up in one topic', test: (s) => checkedTopics(s) >= 1 },
     { id: 'detective', icon: '🕵️', name: 'Detective', desc: 'Finish a check-up in every topic', test: (s) => checkedTopics(s) >= M.topics.length },
     { id: 'stars-25', icon: '⭐', name: 'Star collector', desc: 'Collect 25 stars', test: (s) => s.stars >= 25 },

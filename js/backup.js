@@ -33,6 +33,7 @@
       const r = raw.skills[id], n = int(r.n, 0, 100000, 0);
       p.skills[id] = { lvl: int(r.lvl, 1, 3, 1), n, c: Math.min(n, int(r.c, 0, 100000, 0)), streak: int(r.streak, 0, 50, 0), recent: bits(r.recent, 10) };
       if (isObj(r.sup)) { const sn = int(r.sup.n, 0, 100000, 0); p.skills[id].sup = { n: sn, c: Math.min(sn, int(r.sup.c, 0, 100000, 0)) }; }
+      if (isObj(r.rev) && M.review && M.review.isDay(r.rev.due)) p.skills[id].rev = { box: int(r.rev.box, 0, 20, 0), due: r.rev.due, last: M.review.isDay(r.rev.last) ? r.rev.last : '' };
     });
     if (Array.isArray(raw.sessions)) raw.sessions.slice(-60).forEach((s) => {
       if (!isObj(s)) return;
