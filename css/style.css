@@ -231,7 +231,7 @@ table.stats tr.tp td { background: var(--line-2); font-weight: 700; }
 .pill.r { background: var(--bad-soft); color: var(--bad); }
 .pill.n { background: var(--line-2); color: var(--muted); }
 .tablewrap { overflow-x: auto; }
-.lvlsel { font-size: .92rem; padding: .28em .5em; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); }
+.lvlsel { max-width: 100%; font-size: .92rem; padding: .28em .5em; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); }
 
 /* ---------- Times tables check ---------- */
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-bottom: 14px; }
@@ -540,13 +540,14 @@ details.fold > summary:focus-visible { outline: 3px solid color-mix(in srgb, var
 #memoryCheck .mark.y .ico { width: 16px; height: 16px; }
 
 /* Progress journey */
-.jchart { display: grid; grid-template-columns: 38px 1fr; gap: 6px; margin: 14px 0 4px; }
+.jchart { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 6px; margin: 14px 0 4px; }
 .jy { display: flex; flex-direction: column; justify-content: space-between; height: 150px; font-size: .75rem; color: var(--muted); text-align: right; line-height: 1; }
 .jplot { height: 150px; display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid var(--line); background: linear-gradient(to bottom, var(--line-2) 1px, transparent 1px) 0 0 / 100% 75px; }
 .jcol { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
 .jbar { display: block; width: min(100%, 22px); background: var(--brand); border-radius: 4px 4px 0 0; }
 .jbar.early { opacity: .4; }
 .jx { display: flex; gap: 6px; margin-top: 4px; font-size: .75rem; color: var(--muted); }
-.jx span { flex: 1; text-align: center; white-space: nowrap; overflow: visible; }
+.jx span { flex: 1; min-width: 0; text-align: center; line-height: 1.2; } /* wraps at the space ('21' over 'Sept') on a narrow screen */
+@media (max-width: 480px) { .jx { font-size: .68rem; } }
 .jtable summary { cursor: pointer; font-weight: 700; color: var(--brand-d); margin: 6px 0; }
 .pill.early { min-width: 0; font-size: .75rem; margin-left: 4px; }

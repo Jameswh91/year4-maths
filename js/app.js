@@ -594,6 +594,7 @@
     setTimeout(() => (twinBtn || next).focus(), 30);
     // update progress bar + streak display
     const bar = $app.querySelector('.progress > i'); if (bar) bar.style.width = Math.round((S.i / S.total) * 100) + '%';
+    const pb = $app.querySelector('.progress'); if (pb) pb.setAttribute('aria-valuenow', S.i); // keep the screen-reader value in step with the bar
     const st = $app.querySelector('.streak'); if (st) st.innerHTML = streakHTML(S.streak);
   }
 
@@ -1273,6 +1274,7 @@
     save();
     if (input) input.disabled = true;
     const bar = $app.querySelector('.progress > i'); if (bar) bar.style.width = Math.round(((MT.i + 1) / MT.qs.length) * 100) + '%';
+    const pb = $app.querySelector('.progress'); if (pb) pb.setAttribute('aria-valuenow', MT.i + 1);
     if (timed) {
       // no feedback in the timed check: blank pause, then the next question
       const card = $app.querySelector('.qcard'); if (card) card.innerHTML = '<div class="mtc-pause" aria-hidden="true">•</div>';
