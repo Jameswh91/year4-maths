@@ -30,8 +30,9 @@
   };
 
   /* ----- Fraction shaded: bar or pie. n of d parts shaded ----- */
-  V.fraction = function (n, d, style) {
-    const start = U.rnd(0, d - 1);
+  /* from (optional): which part the shading starts at; left to random so quiz pictures vary. Lessons pass 0. */
+  V.fraction = function (n, d, style, from) {
+    const start = from === undefined ? U.rnd(0, d - 1) : from;
     const on = (i) => (i - start + d) % d < n;
     if (style === 'pie') {
       let s = '';
@@ -92,6 +93,22 @@
       h = y1 + BH + 32; label = `Bar model: ${n(m.total)} shared into ${m.groups} equal groups. The size of each group is the unknown.`;
     } else return '';
     return svg('barmodel', W, h, label, inner);
+  };
+
+  /* ----- Area model for written multiplication: a number split into parts, each part times the same digit -----
+     partition([200, 90, 7], 4) shows the parts across the top and each product in its box. */
+  V.partition = function (parts, d) {
+    const W = 320, X0 = 36, X1 = 314, SPAN = X1 - X0, BH = 44, Y = 26, n = U.n;
+    const raw = parts.map((p) => Math.max(p / U.sum(parts), 0.22)), k = U.sum(raw), ws = raw.map((r) => (r / k) * SPAN);
+    let x = X0, inner = '';
+    parts.forEach((p, i) => {
+      inner += `<text x="${f(x + ws[i] / 2)}" y="16" text-anchor="middle" class="bm-t bm-cap">${n(p)}</text>`
+        + `<rect x="${f(x)}" y="${Y}" width="${f(ws[i])}" height="${BH}" rx="6" class="bm-seg"/>`
+        + `<text x="${f(x + ws[i] / 2)}" y="${Y + BH / 2 + 5}" text-anchor="middle" class="bm-t">${n(p * d)}</text>`;
+      x += ws[i];
+    });
+    inner += `<text x="${X0 - 6}" y="${Y + BH / 2 + 5}" text-anchor="end" class="bm-t bm-cap">× ${d}</text>`;
+    return svg('barmodel partition', W, Y + BH + 8, `Area model: ${parts.map(n).join(', ')} each multiplied by ${d}`, inner);
   };
 
   /* ----- Rectangle with side labels ----- */
