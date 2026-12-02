@@ -2,7 +2,7 @@
 
 A small local website of practice questions covering the England Year 4 National Curriculum maths topics. No install, no server, no accounts.
 
-Built by directing an AI coding agent (Claude Code) with me as product owner, QA and delivery lead. [How this was built](#how-this-was-built) says what that meant in practice, including what the tests caught and what is still unproven.
+Built in about a day by directing an AI coding agent (Claude Code), with me as product owner, QA and delivery lead. [How this was built](#how-this-was-built) says what that meant in practice, including what the tests caught and what is still unproven.
 
 ## Run it
 
@@ -164,7 +164,7 @@ The look is a small token-based stylesheet (`css/style.css`, colours and sizes a
 
 ## How this was built
 
-My background is front-end QA, product management and engineering delivery. I built this by **directing Claude Code**: I set the goal, made the product decisions, decided the order of work and what counted as done, and held the quality bar. Claude wrote the code, and every commit credits it as co-author. This section is about that process, not just the product.
+My background is front-end QA, product management and engineering delivery. I built this by **directing Claude Code**: I set the goal, made the product decisions, decided the order of work and what counted as done, and held the quality bar. Claude wrote the code, and every commit credits it as co-author. The whole thing, from first commit to the tests and CI described below, took about a day. This section is about that process, not just the product.
 
 ### The product, in three jobs
 Every feature had to serve one of these, in this order (the roadmap's table scores progress against them):
