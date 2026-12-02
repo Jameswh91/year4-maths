@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const dir = path.join(__dirname, '..', 'js');
 const load = (f) => vm.runInThisContext(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f });
-['core.js', 'visuals.js', 'support.js', 'skills-number.js', 'skills-other.js', 'mtc.js', 'diagnostic.js'].concat(fs.existsSync(path.join(dir, 'scheme.js')) ? ['scheme.js'] : [], fs.existsSync(path.join(dir, 'rewards.js')) ? ['rewards.js'] : [], ['flags.js', 'review.js', 'backup.js']).forEach(load);
+['core.js', 'visuals.js', 'support.js', 'skills-number.js', 'skills-other.js', 'mtc.js', 'diagnostic.js'].concat(fs.existsSync(path.join(dir, 'scheme.js')) ? ['scheme.js'] : [], fs.existsSync(path.join(dir, 'rewards.js')) ? ['rewards.js'] : [], ['avatar.js', 'flags.js', 'review.js', 'backup.js']).forEach(load);
 const M = globalThis.Maths;
 let failures = 0;
 const chk = (name, cond, extra) => { if (!cond) { failures++; console.log('FAIL', name, extra || ''); } };
@@ -484,6 +484,78 @@ if (M.rewards) (function rewards() {
   st = fresh(); st.sessions.push({});
   chk('badges: long memory needs a review passed after two weeks or more', !R.evaluate(st, { kind: 'session', score: 5, total: 10 }).some((b) => b.id === 'long-memory') && !R.evaluate(st, { kind: 'session', score: 5, total: 10, longReview: false }).some((b) => b.id === 'long-memory') && R.evaluate(st, { kind: 'session', score: 5, total: 10, longReview: true }).some((b) => b.id === 'long-memory'));
   chk('skillStars: 0 untried, 3 needs level 3 + 80% recent', R.skillStars(undefined) === 0 && R.skillStars({ lvl: 3, n: 9, recent: [1, 1, 1, 1, 1, 0] }) === 3 && R.skillStars({ lvl: 3, n: 9, recent: [1, 0, 0, 1, 1, 0] }) === 2 && R.skillStars({ lvl: 1, n: 2, recent: [1, 1] }) === 1);
+})();
+
+/* ---------- Avatar and coins ---------- */
+(function avatar() {
+  const A = M.avatar, B = M.backup, J = JSON.stringify;
+  const learner = (o) => A.fix(Object.assign({ stars: 0, avatar: undefined }, o || {}));
+  // the shop itself
+  chk('avatar: every item has a known slot, a unique id, a whole price and drawable art', A.ITEMS.every((it) => A.slot(it.slot) && Number.isInteger(it.price) && it.price >= 0 && typeof it.art === 'function') && new Set(A.ITEMS.map((i) => i.id)).size === A.ITEMS.length);
+  chk('avatar: every slot has a free item to start with and something to buy', A.SLOTS.every((s) => A.itemsFor(s.id).some((i) => i.price > 0)) && ['top', 'bottoms', 'shoes', 'bg'].every((s) => A.itemsFor(s).some((i) => i.price === 0)));
+  chk('avatar: a new learner wears only free things', Object.values(A.blank().worn).every((id) => id === null || A.item(id).price === 0));
+  chk('avatar: the shop has room to grow (cheapest is within one round, dearest needs many)', Math.min.apply(null, A.ITEMS.filter((i) => i.price).map((i) => i.price)) <= 30 && Math.max.apply(null, A.ITEMS.map((i) => i.price)) >= 100);
+  // drawing: every item and look draws, with no junk text
+  A.ITEMS.forEach((it) => { const av = A.blank(); av.worn[it.slot] = it.id; const svg = A.render(av, { crop: it.slot }); chk('avatar: ' + it.id + ' draws', /^<svg[\s\S]*<\/svg>$/.test(svg) && !/undefined|NaN|\[object/.test(svg), svg.slice(0, 80)); });
+  const looks = A.blank(); A.SKIN.forEach((s, i) => A.HAIR.forEach((h, j) => { looks.look = { skin: i, hair: j, style: 0, face: 0, body: 1 }; chk('avatar: look ' + i + '/' + j + ' draws', !/undefined|NaN/.test(A.render(looks))); }));
+  // every hairstyle, face and body shape draws, with and without a hat, and the drawings differ from each other
+  const seen = { style: new Set(), face: new Set(), body: new Set() };
+  [['style', A.STYLES], ['face', A.FACES], ['body', A.BODIES]].forEach(([k, list]) => list.forEach((n, i) => [null, 'hat-crown'].forEach((hat) => {
+    const av = A.blank(); av.look[k] = i; av.worn.hat = hat; const svg = A.render(av);
+    chk('avatar: ' + k + ' ' + n + (hat ? ' with a hat' : '') + ' draws', /^<svg[\s\S]*<\/svg>$/.test(svg) && !/undefined|NaN|\[object/.test(svg), n);
+    if (!hat) seen[k].add(svg);
+  })));
+  chk('avatar: every hairstyle, face and body shape looks different', seen.style.size === A.STYLES.length && seen.face.size === A.FACES.length && seen.body.size === A.BODIES.length, [seen.style.size, seen.face.size, seen.body.size].join());
+  chk('avatar: nothing in the look options is labelled by gender', !/\b(boy|girl|male|female|man|woman|masculine|feminine)\b/i.test([].concat(A.STYLES, A.FACES, A.BODIES, A.SKIN.map((s) => s[1]), A.HAIR.map((s) => s[1])).join(' ')));
+  const bun = A.blank(); bun.look.style = 4; const bunHat = A.blank(); bunHat.look.style = 4; bunHat.worn.hat = 'hat-cap';
+  chk('avatar: tall hair (a bun) gives way to flat hair under a hat', A.render(bun).indexOf('cy="22" r="13"') !== -1 && A.render(bunHat).indexOf('cy="22" r="13"') === -1);
+  chk('avatar: a decorative drawing is hidden from screen readers, a lone one is named', /aria-hidden="true"/.test(A.render(A.blank(), { hidden: true })) && /role="img" aria-label="Your character"/.test(A.render(A.blank())));
+  const dressed = A.blank(); dressed.worn.hat = 'hat-crown';
+  chk('avatar: the label says what she is wearing', /wearing Golden crown/.test(A.render(dressed)));
+  // trousers, shorts and skirts
+  const wearing = (id, skinIdx) => { const av = A.blank(); av.look.skin = skinIdx; av.worn.bottoms = id; return A.render(av); };
+  const legSkin = (svg, skinIdx) => (svg.match(new RegExp('<rect x="\\d+" y="176" width="20" height="86" rx="7" fill="' + A.SKIN[skinIdx][0] + '"/>', 'g')) || []).length;
+  chk('bottoms: there are trousers, shorts and skirts to buy, and jeans are free', A.itemsFor('bottoms').length >= 6 && A.item('bt-jeans').price === 0 && A.itemsFor('bottoms').some((i) => /skirt/i.test(i.name)) && A.itemsFor('bottoms').some((i) => /shorts/i.test(i.name)) && A.itemsFor('bottoms').some((i) => /trousers|joggers/i.test(i.name)));
+  chk('bottoms: trousers cover the legs, shorts and skirts show them in her skin colour', legSkin(wearing('bt-black', 3), 3) === 0 && legSkin(wearing('bt-joggers', 3), 3) === 0 && legSkin(wearing('bt-shorts', 3), 3) === 2 && legSkin(wearing('bt-denim', 3), 3) === 2 && legSkin(wearing('bt-sparkle', 5), 5) === 2);
+  chk('bottoms: every one draws on every body shape', A.itemsFor('bottoms').every((it) => A.BODIES.every((n, b) => { const av = A.blank(); av.look.body = b; av.worn.bottoms = it.id; return !/undefined|NaN/.test(A.render(av)); })));
+  chk('bottoms: they can be bought, worn and swapped, but not taken off', (() => { const p = A.fix({ stars: 0, coins: 100, earned: 100 }); return A.buy(p, 'bt-denim').ok && p.avatar.worn.bottoms === 'bt-denim' && p.coins === 60 && A.wear(p, 'bt-jeans') && p.avatar.worn.bottoms === 'bt-jeans' && !A.takeOff(p, 'bottoms') && p.avatar.worn.bottoms === 'bt-jeans'; })());
+  chk('bottoms: a save from before them is wearing jeans, and the label names what is worn', A.sanitize({ worn: { top: 'top-blue' } }).worn.bottoms === 'bt-jeans' && /wearing Tartan skirt/.test(A.render(Object.assign(A.blank(), { worn: Object.assign(A.blank().worn, { bottoms: 'bt-tartan' }) }))));
+  // coins
+  const c = (o) => A.coinsFor(o).total;
+  chk('coins: 10, 15 and 20 for 1, 2 and 3 stars', c({ stars: 1 }) === 10 && c({ stars: 2 }) === 15 && c({ stars: 3 }) === 20);
+  chk('coins: bonuses for a badge each, bouncing back, and the first round of a streak day', c({ stars: 2, badges: 2 }) === 35 && c({ stars: 2, recovered: 1 }) === 20 && c({ stars: 2, firstToday: true, streak: 3 }) === 20 && c({ stars: 2, firstToday: true, streak: 1 }) === 15 && c({ stars: 2, firstToday: false, streak: 5 }) === 15);
+  chk('coins: the parts add up to the total and say why', (() => { const r = A.coinsFor({ stars: 3, badges: 1, recovered: 1, firstToday: true, streak: 2 }); return r.parts.reduce((a, p) => a + p.coins, 0) === r.total && r.parts.every((p) => p.label && p.coins > 0); })());
+  chk('coins: an odd star count is kept in range', c({ stars: 0 }) === 10 && c({ stars: 9 }) === 20 && c({}) === 10);
+  // earlier stars carry over once
+  const old = learner({ stars: 14 });
+  chk('coins: a save from before the shop starts with coins for its stars, and earned matches', old.coins === 112 && old.earned === 112 && old.avatar.worn.top === 'top-blue');
+  const again = A.fix(JSON.parse(J(Object.assign({}, old, { coins: 5, earned: 112 }))));
+  chk('coins: starting coins are given once (a save that already has coins keeps them)', again.coins === 5 && again.earned === 112);
+  chk('coins: a new learner with no stars starts with none', learner({ stars: 0 }).coins === 0);
+  // buying
+  let p = learner({ stars: 0, coins: 40, earned: 40 });
+  chk('shop: cannot buy without enough coins, and nothing changes', (() => { const r = A.buy(p, 'hat-crown'); return !r.ok && r.reason === 'short' && r.need === 80 && p.coins === 40 && !p.avatar.owned.length; })());
+  chk('shop: buying takes the coins, adds it to what she owns and wears it', (() => { const r = A.buy(p, 'hat-cap'); return r.ok && p.coins === 10 && p.avatar.owned.join() === 'hat-cap' && p.avatar.worn.hat === 'hat-cap' && p.earned === 40; })());
+  chk('shop: cannot buy the same thing twice or a free thing, or something that does not exist', !A.buy(p, 'hat-cap').ok && p.coins === 10 && A.buy(p, 'top-blue').reason === 'owned' && A.buy(p, 'nope').reason === 'unknown' && A.buy(p, '__proto__').reason === 'unknown');
+  chk('shop: spent adds up what she bought', A.spent(p.avatar) === 30);
+  chk('shop: swapping within a slot, and taking a hat off', (() => { A.award(p, 100); A.buy(p, 'hat-bow'); const bow = p.avatar.worn.hat === 'hat-bow'; A.wear(p, 'hat-cap'); const cap = p.avatar.worn.hat === 'hat-cap'; return bow && cap && A.takeOff(p, 'hat') && p.avatar.worn.hat === null; })());
+  chk('shop: tops, shoes and backgrounds cannot be taken off, only swapped', !A.takeOff(p, 'top') && !A.takeOff(p, 'shoes') && !A.takeOff(p, 'bg') && p.avatar.worn.top === 'top-blue');
+  chk('shop: cannot wear what she does not own', !A.wear(p, 'hat-crown') && p.avatar.worn.hat === null);
+  // untrusted data
+  const evil = A.sanitize({ look: { skin: 99, hair: -4, style: 99, face: -1, body: 'x' }, owned: ['hat-crown', 'hat-crown', 'top-blue', 'nope', 7, null, '__proto__'], worn: { hat: 'hat-cap', top: 'hat-crown', bottoms: 'top-red', shoes: 'sh-gold', bg: 'bg-night', glasses: 'gl-sun', extra: 'x' } });
+  chk('avatar.sanitize: look clamped, unknown and duplicate items dropped, free items not "owned"', evil.look.skin === 5 && evil.look.hair === 0 && evil.look.style === 9 && evil.look.face === 0 && evil.look.body === 1 && evil.owned.join() === 'hat-crown', J(evil));
+  chk('avatar.sanitize: a look saved before hairstyles existed keeps its colours and gets the default style', (() => { const o = A.sanitize({ look: { skin: 3, hair: 4 } }).look; return o.skin === 3 && o.hair === 4 && o.style === 0 && o.face === 0 && o.body === 1; })());
+  chk('avatar.sanitize: only owned items in the right slot are worn', evil.worn.hat === null && evil.worn.top === 'top-blue' && evil.worn.bottoms === 'bt-jeans' && evil.worn.shoes === 'sh-train' && evil.worn.bg === 'bg-sky' && evil.worn.glasses === null && !('extra' in evil.worn), J(evil.worn));
+  chk('avatar.sanitize: junk gives a fresh character', J(A.sanitize('x')) === J(A.blank()) && J(A.sanitize(null)) === J(A.blank()) && J(A.sanitize([1])) === J(A.blank()));
+  // backup keeps it all
+  const prof = B.sanitizeProfile({ name: 'Raya', stars: 20, coins: 55, earned: 300, avatar: { look: { skin: 3, hair: 4 }, owned: ['hat-crown', 'top-hero'], worn: { hat: 'hat-crown', top: 'top-hero' } } });
+  chk('backup: coins, earned and the character survive', prof.coins === 55 && prof.earned === 300 && prof.avatar.look.skin === 3 && prof.avatar.worn.hat === 'hat-crown' && prof.avatar.owned.length === 2, J(prof.avatar));
+  chk('backup: a round trip through the file changes nothing', (() => { const r = B.parse(B.stringify(B.make([prof], [], new Date(2026, 11, 2)))); return r.ok && J(r.learners[0]) === J(prof) && J(B.sanitizeProfile(prof)) === J(prof); })());
+  const oldFile = B.sanitizeProfile({ name: 'Mia', stars: 10 });
+  chk('backup: a file from before the shop gets starting coins for its stars', oldFile.coins === 80 && oldFile.earned === 80 && oldFile.avatar.worn.top === 'top-blue');
+  const big = B.sanitizeProfile({ name: 'X', coins: 9e99, earned: -5, avatar: { worn: { hat: 'hat-crown' } } });
+  chk('backup: silly coin numbers are clamped and earned is never below what is saved', big.coins === 10000000 && big.earned >= big.coins && big.avatar.worn.hat === null, J([big.coins, big.earned]));
+  chk('backup: earned never lags the coins in the bank', B.sanitizeProfile({ stars: 0, coins: 50, earned: 10 }).earned === 50);
 })();
 
 console.log(failures ? `\n${failures} FAILURES` : '\nlogic tests passed ✔');

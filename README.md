@@ -47,6 +47,8 @@ The home screen highlights the topics normally taught this term, with a **This t
 
 Every finished round earns 1-3 stars (3 for 90%+). There is a day streak with a calendar, and 19 badges (first round, perfect round, level 3, times tables check scores, and so on) on the **My trophies** page. The parent view shows which days she practised.
 
+**Coins and My character.** Finishing a round also earns coins: 5 for finishing plus 5 per star, with small bonuses for each new badge, bouncing back after a mistake, and the first round on a day when she is on a streak. Coins are for finishing, never per answer, so rushing or guessing earns nothing extra, and they never affect her questions or level. She spends them in **My character** on a character she builds and dresses herself (35 items across hats, glasses, tops, trousers and skirts, shoes and backgrounds, from 20 to 120 coins; her look is free: 10 hairstyles, 8 hair colours, 6 skin tones, 4 faces and 3 body shapes, none labelled by gender). She can try anything on first and nothing is spent until she presses Buy. Each learner has their own coins and character, they are kept in backups, and the Parent view shows coins earned, spent and saved, and what was bought. Learners saved before this existed start with 8 coins for each star they already had.
+
 ## How it behaves
 
 - **Practice modes:** a topic (10 questions), a single skill, mixed, or **Weak spots** (skills with recent accuracy under 75%).
@@ -75,7 +77,7 @@ node tests/lessons.test.js      # mini-lessons: step builders checked against pl
 
 `generators.test.js` also checks, for every word problem with the operation step, that the operation and bar model it names really produce the stored answer and that the picture does not print it. It generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text. `run-all.sh` repeats the date-based tests in time zones that have clock changes.
 
-**Browser tests** (`tests/browser/`, 76 of them, about a minute) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
+**Browser tests** (`tests/browser/`, 91 of them, about a minute) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
 
 - Every one of the 50 skills draws a question at level 1 and level 3 with no junk text (`undefined`, `NaN`), and the right answer is accepted.
 - A round start to finish: wrong answer, worked steps, similar question (recorded apart from her level), results, stopping part-way, levels moving up.
@@ -222,7 +224,7 @@ Every feature had to serve one of these, in this order (the roadmap's table scor
 ### Quality gates
 - **Generated-question tests.** Every skill at every level, 400 questions each, checked for well-formedness, that the stored answer passes the checker, and (for core arithmetic) that it matches an independent calculation from the question text. Word problems also check that the operation and bar model they declare really produce the stored answer, and that the picture never prints it.
 - **Logic tests in six time zones**, because date arithmetic (streaks, the review schedule, weekly history) only goes wrong where clocks change.
-- **76 browser tests** driving the real site in Chromium: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
+- **91 browser tests** driving the real site in Chromium: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
 - **CI on every pull request** runs both suites. See [Tests](#tests).
 - **Break it on purpose.** After writing tests I had the app deliberately broken (four ways for the first browser suite, five for the word-problem feature) to check the tests noticed.
 
@@ -259,6 +261,7 @@ See [ROADMAP.md](ROADMAP.md). Next are a printable one-page report for parents' 
 - `js/history.js`: the progress log and the journey figures (pure logic)
 - `js/scheme.js`: skills per term (White Rose Year 4)
 - `js/rewards.js`: stars, day streak and badges
+- `js/avatar.js`: coins, the shop and the character (drawn as SVG, no image files)
 - `js/analytics.js`: anonymous visit counting, public site only (see [Privacy](#privacy))
 - `css/style.css`, `css/font.css`: theme and bundled font
 - `js/app.js`: screens, sessions, levels, saved progress
