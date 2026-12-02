@@ -81,6 +81,10 @@ const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
     chk(`${id}: pictures are well formed`, pictureBad === 0, pictureBad);
     chk(`${id}: the try-it question is valid`, tryBad === 0, tryBad);
   });
+  // no worked example may open with a step that says nothing (such as a bare "Add in columns:")
+  let bare = 0;
+  for (let i = 0; i < ITER; i++) L.ids.forEach((id) => L.cards(id).filter((c) => c.type === 'example').forEach((c) => { { const f = plain(c.steps[0]); if (/:$/.test(f) && f.split(' ').length <= 3) bare++; } }));
+  chk('every worked example opens with a step worth showing', bare === 0, bare);
   chk('a skill without a lesson has none', !L.has('as-estimate') && L.cards('as-estimate') === null);
   chk('forSkills keeps order and drops skills with no lesson', JSON.stringify(L.forSkills(['as-estimate', 'as-sub', 'pv-roman', 'as-add'])) === JSON.stringify(['as-sub', 'as-add']));
 })();

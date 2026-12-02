@@ -170,7 +170,11 @@
         `Choose the operation: <b>${q.op}</b>. ${q.opWhy}`, q.explain];
     } else {
       steps = String(q.explain).split('<br>');
-      if (id === 'as-add') { const w = M.support.worked(q); if (w) picture = w.html; }
+      if (id === 'as-add' && m.kind === 'add') {
+        // the written explanation opens with a bare "Add in columns:"; say something a child can act on instead
+        steps[0] = `Write ${n(m.a)} on top and ${n(m.b)} underneath with the digits lined up: ones under ones, tens under tens. Start with the <b>ones</b>.`;
+        const w = M.support.worked(q); if (w) picture = w.html;
+      }
     }
     if (def.pre) steps = def.pre.concat(steps);
     return { q, steps, picture, answer: M.answerHTML(q) };
