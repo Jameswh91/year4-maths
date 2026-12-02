@@ -2,6 +2,8 @@
 
 A small local website of practice questions covering the England Year 4 National Curriculum maths topics. No install, no server, no accounts.
 
+Built by directing an AI coding agent (Claude Code) with me as product owner, QA and delivery lead. [How this was built](#how-this-was-built) says what that meant in practice, including what the tests caught and what is still unproven.
+
 ## Run it
 
 - **Easiest:** double-click `index.html` (works from the file system).
@@ -159,6 +161,63 @@ A left sidebar holds the options: Home; Practise (Find my gaps, This term, Mixed
 ## Design and font
 
 The look is a small token-based stylesheet (`css/style.css`, colours and sizes as CSS variables at the top). The font is [Figtree](https://github.com/erikdkennedy/figtree) (SIL Open Font License, see `fonts/Figtree-OFL.txt`), bundled and inlined in `css/font.css` so it works offline and from `file://`, with no requests to Google. To swap fonts, replace `css/font.css` and the `--font` variable.
+
+## How this was built
+
+My background is front-end QA, product management and engineering delivery. I built this by **directing Claude Code**: I set the goal, made the product decisions, decided the order of work and what counted as done, and held the quality bar. Claude wrote the code, and every commit credits it as co-author. This section is about that process, not just the product.
+
+### The product, in three jobs
+Every feature had to serve one of these, in this order (the roadmap's table scores progress against them):
+
+1. **Find the child's weak spots.** Adaptive check-ups, and a "weak spots" list from recent accuracy.
+2. **Build those skills.** Adaptive levels, worked steps and a similar question after a mistake, spaced review, and a two-step word problem with a bar model.
+3. **Show the parent honestly.** A progress journey: where she started, what moved, what is stuck and what to do next.
+
+### How I ran it
+- **Small, reviewable pull requests.** One purpose each, merged to `main` (12 at the time of writing). The history reads as a sequence of decisions.
+- **Alignment before building.** Before each piece I answered questions about audience, priority and scope, then agreed the order. For example, I put CI and browser tests before more features, and put the printable report after the "why" data it needs.
+- **Evidence over enthusiasm.** The roadmap sits next to the code. It records what feedback came from where (a child, a parent, a former teacher and a general review), and it notes where I chose to wait: accounts and sync are on hold until losing data on one device actually hurts.
+- **A use-it-first pause.** The plan includes a stretch of real use before the next feature, so the next decision rests on what a child actually does rather than on a guess.
+
+### Decisions that were mine, and why
+| Decision | Why |
+|---|---|
+| First-try answers are kept apart from answers after help | So help can't inflate a level, a streak or a "mastered" label. |
+| Small samples are tagged "early indication" | A parent shouldn't read a trend into five questions. |
+| Word problems are two steps: choose the operation, then calculate | The cheapest way to tell "wrong operation" from "wrong sum" without extra screens. |
+| A question counts right only if both steps are right | Levels and stars keep their meaning. |
+| A sum after a wrong operation is not held against her calculation | She had been shown the operation by then, so it would blur the diagnosis. |
+| Problems needing two operations keep the old format | There is no single right operation to ask for. |
+| Check-ups and the times tables check never show the step | They measure; they don't teach. |
+| No accounts, no tracking, progress stays on the device | It's a child's data. Backup and restore covers moving between devices. |
+| The "why" is only built for word problems so far | One honest, tested example before generalising. |
+
+### Quality gates
+- **Generated-question tests.** Every skill at every level, 400 questions each, checked for well-formedness, that the stored answer passes the checker, and (for core arithmetic) that it matches an independent calculation from the question text. Word problems also check that the operation and bar model they declare really produce the stored answer, and that the picture never prints it.
+- **Logic tests in six time zones**, because date arithmetic (streaks, the review schedule, weekly history) only goes wrong where clocks change.
+- **56 browser tests** driving the real site in Chromium: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
+- **CI on every pull request** runs both suites. See [Tests](#tests).
+- **Break it on purpose.** After writing tests I had the app deliberately broken (four ways for the first browser suite, five for the word-problem feature) to check the tests noticed.
+
+### What the quality gates found
+- The Parent view scrolled sideways on phones (a select sized to its longest option).
+- The Progress journey chart scrolled sideways on a 320px phone once it had data.
+- The progress bar never told screen readers how far through a round the child was.
+- Add/subtract word problems could have an answer of 0 (about 1 in 400, when two random numbers matched).
+- **One of my own tests was silently not testing anything.** A scripted edit failed without an error, so the "bar model never shows the answer" check didn't exist. Breaking the app on purpose exposed it. That is why the break-it step is there.
+
+### What the AI did, and what it didn't
+Claude wrote and refactored the code, the tests and the documentation, and it ran the checks. It did not decide what to build, in what order, what "done" meant, or what was safe to ship. It also made mistakes I had to catch: scripts that silently did nothing, and a helper that stripped the field a test needed. Treating it like a fast developer who needs clear acceptance criteria and a test suite worked better than treating it as an oracle.
+
+### What is still unproven
+- **Real devices.** Tested on Chrome and emulated phone sizes. A real tablet, Safari, and finger or stylus input on the workings pad are not yet checked.
+- **Real use.** A few sessions so far. The levels, the question difficulty and the parent view haven't had sustained use.
+- **Content review.** The questions have not been reviewed by a teacher, and skills are not yet mapped to the national curriculum statements.
+- **Accessibility.** Names, keyboard use and reduced motion are tested. A colour contrast audit and a screen reader pass are not.
+- **Structure.** `js/app.js` holds most of the screens (about 1,400 lines) and is only covered through the browser. The tests also reach into the app by wrapping the generators. If that structure changes, the test helper needs updating.
+
+### Where it could go
+See [ROADMAP.md](ROADMAP.md). Next are a printable one-page report for parents' evening, worked-step pictures for more skills, and a "why" for skills beyond word problems.
 
 ## Files
 
