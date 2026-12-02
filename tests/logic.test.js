@@ -492,7 +492,7 @@ if (M.rewards) (function rewards() {
   const learner = (o) => A.fix(Object.assign({ stars: 0, avatar: undefined }, o || {}));
   // the shop itself
   chk('avatar: every item has a known slot, a unique id, a whole price and drawable art', A.ITEMS.every((it) => A.slot(it.slot) && Number.isInteger(it.price) && it.price >= 0 && typeof it.art === 'function') && new Set(A.ITEMS.map((i) => i.id)).size === A.ITEMS.length);
-  chk('avatar: every slot has a free item to start with and something to buy', A.SLOTS.every((s) => A.itemsFor(s.id).some((i) => i.price > 0)) && ['top', 'shoes', 'bg'].every((s) => A.itemsFor(s).some((i) => i.price === 0)));
+  chk('avatar: every slot has a free item to start with and something to buy', A.SLOTS.every((s) => A.itemsFor(s.id).some((i) => i.price > 0)) && ['top', 'bottoms', 'shoes', 'bg'].every((s) => A.itemsFor(s).some((i) => i.price === 0)));
   chk('avatar: a new learner wears only free things', Object.values(A.blank().worn).every((id) => id === null || A.item(id).price === 0));
   chk('avatar: the shop has room to grow (cheapest is within one round, dearest needs many)', Math.min.apply(null, A.ITEMS.filter((i) => i.price).map((i) => i.price)) <= 30 && Math.max.apply(null, A.ITEMS.map((i) => i.price)) >= 100);
   // drawing: every item and look draws, with no junk text
@@ -512,6 +512,14 @@ if (M.rewards) (function rewards() {
   chk('avatar: a decorative drawing is hidden from screen readers, a lone one is named', /aria-hidden="true"/.test(A.render(A.blank(), { hidden: true })) && /role="img" aria-label="Your character"/.test(A.render(A.blank())));
   const dressed = A.blank(); dressed.worn.hat = 'hat-crown';
   chk('avatar: the label says what she is wearing', /wearing Golden crown/.test(A.render(dressed)));
+  // trousers, shorts and skirts
+  const wearing = (id, skinIdx) => { const av = A.blank(); av.look.skin = skinIdx; av.worn.bottoms = id; return A.render(av); };
+  const legSkin = (svg, skinIdx) => (svg.match(new RegExp('<rect x="\\d+" y="176" width="20" height="86" rx="7" fill="' + A.SKIN[skinIdx][0] + '"/>', 'g')) || []).length;
+  chk('bottoms: there are trousers, shorts and skirts to buy, and jeans are free', A.itemsFor('bottoms').length >= 6 && A.item('bt-jeans').price === 0 && A.itemsFor('bottoms').some((i) => /skirt/i.test(i.name)) && A.itemsFor('bottoms').some((i) => /shorts/i.test(i.name)) && A.itemsFor('bottoms').some((i) => /trousers|joggers/i.test(i.name)));
+  chk('bottoms: trousers cover the legs, shorts and skirts show them in her skin colour', legSkin(wearing('bt-black', 3), 3) === 0 && legSkin(wearing('bt-joggers', 3), 3) === 0 && legSkin(wearing('bt-shorts', 3), 3) === 2 && legSkin(wearing('bt-denim', 3), 3) === 2 && legSkin(wearing('bt-sparkle', 5), 5) === 2);
+  chk('bottoms: every one draws on every body shape', A.itemsFor('bottoms').every((it) => A.BODIES.every((n, b) => { const av = A.blank(); av.look.body = b; av.worn.bottoms = it.id; return !/undefined|NaN/.test(A.render(av)); })));
+  chk('bottoms: they can be bought, worn and swapped, but not taken off', (() => { const p = A.fix({ stars: 0, coins: 100, earned: 100 }); return A.buy(p, 'bt-denim').ok && p.avatar.worn.bottoms === 'bt-denim' && p.coins === 60 && A.wear(p, 'bt-jeans') && p.avatar.worn.bottoms === 'bt-jeans' && !A.takeOff(p, 'bottoms') && p.avatar.worn.bottoms === 'bt-jeans'; })());
+  chk('bottoms: a save from before them is wearing jeans, and the label names what is worn', A.sanitize({ worn: { top: 'top-blue' } }).worn.bottoms === 'bt-jeans' && /wearing Tartan skirt/.test(A.render(Object.assign(A.blank(), { worn: Object.assign(A.blank().worn, { bottoms: 'bt-tartan' }) }))));
   // coins
   const c = (o) => A.coinsFor(o).total;
   chk('coins: 10, 15 and 20 for 1, 2 and 3 stars', c({ stars: 1 }) === 10 && c({ stars: 2 }) === 15 && c({ stars: 3 }) === 20);
@@ -534,10 +542,10 @@ if (M.rewards) (function rewards() {
   chk('shop: tops, shoes and backgrounds cannot be taken off, only swapped', !A.takeOff(p, 'top') && !A.takeOff(p, 'shoes') && !A.takeOff(p, 'bg') && p.avatar.worn.top === 'top-blue');
   chk('shop: cannot wear what she does not own', !A.wear(p, 'hat-crown') && p.avatar.worn.hat === null);
   // untrusted data
-  const evil = A.sanitize({ look: { skin: 99, hair: -4, style: 99, face: -1, body: 'x' }, owned: ['hat-crown', 'hat-crown', 'top-blue', 'nope', 7, null, '__proto__'], worn: { hat: 'hat-cap', top: 'hat-crown', shoes: 'sh-gold', bg: 'bg-night', glasses: 'gl-sun', extra: 'x' } });
+  const evil = A.sanitize({ look: { skin: 99, hair: -4, style: 99, face: -1, body: 'x' }, owned: ['hat-crown', 'hat-crown', 'top-blue', 'nope', 7, null, '__proto__'], worn: { hat: 'hat-cap', top: 'hat-crown', bottoms: 'top-red', shoes: 'sh-gold', bg: 'bg-night', glasses: 'gl-sun', extra: 'x' } });
   chk('avatar.sanitize: look clamped, unknown and duplicate items dropped, free items not "owned"', evil.look.skin === 5 && evil.look.hair === 0 && evil.look.style === 9 && evil.look.face === 0 && evil.look.body === 1 && evil.owned.join() === 'hat-crown', J(evil));
   chk('avatar.sanitize: a look saved before hairstyles existed keeps its colours and gets the default style', (() => { const o = A.sanitize({ look: { skin: 3, hair: 4 } }).look; return o.skin === 3 && o.hair === 4 && o.style === 0 && o.face === 0 && o.body === 1; })());
-  chk('avatar.sanitize: only owned items in the right slot are worn', evil.worn.hat === null && evil.worn.top === 'top-blue' && evil.worn.shoes === 'sh-train' && evil.worn.bg === 'bg-sky' && evil.worn.glasses === null && !('extra' in evil.worn), J(evil.worn));
+  chk('avatar.sanitize: only owned items in the right slot are worn', evil.worn.hat === null && evil.worn.top === 'top-blue' && evil.worn.bottoms === 'bt-jeans' && evil.worn.shoes === 'sh-train' && evil.worn.bg === 'bg-sky' && evil.worn.glasses === null && !('extra' in evil.worn), J(evil.worn));
   chk('avatar.sanitize: junk gives a fresh character', J(A.sanitize('x')) === J(A.blank()) && J(A.sanitize(null)) === J(A.blank()) && J(A.sanitize([1])) === J(A.blank()));
   // backup keeps it all
   const prof = B.sanitizeProfile({ name: 'Raya', stars: 20, coins: 55, earned: 300, avatar: { look: { skin: 3, hair: 4 }, owned: ['hat-crown', 'top-hero'], worn: { hat: 'hat-crown', top: 'top-hero' } } });

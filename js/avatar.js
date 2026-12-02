@@ -19,11 +19,12 @@
     { id: 'hat', label: 'Hats', icon: '🎩', optional: true },
     { id: 'glasses', label: 'Glasses', icon: '👓', optional: true },
     { id: 'top', label: 'Tops', icon: '👕' },
+    { id: 'bottoms', label: 'Trousers and skirts', icon: '👖' },
     { id: 'shoes', label: 'Shoes', icon: '👟' },
     { id: 'bg', label: 'Backgrounds', icon: '🌄' },
   ];
   /* What part of the picture shows in a thumbnail: [x, y, width, height] of the 200 x 290 drawing */
-  A.CROP = { hat: [40, 0, 120, 107], glasses: [52, 28, 96, 86], top: [30, 92, 140, 125], shoes: [40, 183, 120, 107], bg: [0, 40, 200, 178], me: [30, 5, 140, 140], head: [50, 14, 100, 100], full: [0, 0, 200, 290] };
+  A.CROP = { hat: [40, 0, 120, 107], glasses: [52, 28, 96, 86], top: [30, 92, 140, 125], bottoms: [40, 140, 120, 107], shoes: [40, 183, 120, 107], bg: [0, 40, 200, 178], me: [30, 5, 140, 140], head: [50, 14, 100, 100], full: [0, 0, 200, 290] };
 
   const star = (cx, cy, R, r, n) => {
     const pts = [];
@@ -60,6 +61,14 @@
     { id: 'top-denim', slot: 'top', name: 'Denim jacket', price: 70, art: () => tee('#f8f9fa', { jacket: '#4a78b8', sleeve: '#4a78b8' }) },
     { id: 'top-hero', slot: 'top', name: 'Superhero outfit', price: 100, art: () => tee('#1971c2', { cape: '#e03131', badge: true }) },
     { id: 'top-gold', slot: 'top', name: 'Sparkly gold top', price: 120, art: () => tee('#f5b800', { sparkle: true }) },
+    // trousers, shorts and skirts: kind is long, shorts or skirt; the legs show as skin for the last two
+    { id: 'bt-jeans', slot: 'bottoms', name: 'Jeans', price: 0, art: () => ({ kind: 'long', fill: '#2f4a8a' }) },
+    { id: 'bt-joggers', slot: 'bottoms', name: 'Grey joggers', price: 20, art: () => ({ kind: 'long', fill: '#868e96', cuff: '#6c757d' }) },
+    { id: 'bt-shorts', slot: 'bottoms', name: 'Khaki shorts', price: 30, art: () => ({ kind: 'shorts', fill: '#c8a96a' }) },
+    { id: 'bt-black', slot: 'bottoms', name: 'Black trousers', price: 40, art: () => ({ kind: 'long', fill: '#25272b' }) },
+    { id: 'bt-denim', slot: 'bottoms', name: 'Denim skirt', price: 40, art: () => ({ kind: 'skirt', fill: '#4a78b8', stitch: '#ffffff88' }) },
+    { id: 'bt-tartan', slot: 'bottoms', name: 'Tartan skirt', price: 50, art: () => ({ kind: 'skirt', fill: '#c92a2a', plaid: '#ffffff55' }) },
+    { id: 'bt-sparkle', slot: 'bottoms', name: 'Sparkly skirt', price: 90, art: () => ({ kind: 'skirt', fill: '#7048e8', sparkle: true }) },
     // shoes
     { id: 'sh-train', slot: 'shoes', name: 'Trainers', price: 0, art: () => ({ fill: '#f1f3f8', accent: '#4263eb', sole: '#cfd6e6' }) },
     { id: 'sh-boots', slot: 'shoes', name: 'Red boots', price: 30, art: () => ({ fill: '#e03131', accent: '#fff', sole: '#7a1a1a' }) },
@@ -80,7 +89,7 @@
   A.slot = (id) => A.SLOTS.filter((s) => s.id === id)[0];
 
   /* ---------- state: what she owns and wears ---------- */
-  A.blank = () => ({ look: { skin: 1, hair: 1, style: 0, face: 0, body: 1 }, owned: [], worn: { hat: null, glasses: null, top: 'top-blue', shoes: 'sh-train', bg: 'bg-sky' } });
+  A.blank = () => ({ look: { skin: 1, hair: 1, style: 0, face: 0, body: 1 }, owned: [], worn: { hat: null, glasses: null, top: 'top-blue', bottoms: 'bt-jeans', shoes: 'sh-train', bg: 'bg-sky' } });
   const int = (v, lo, hi, d) => { v = Number(v); if (!Number.isFinite(v)) return d; return Math.min(hi, Math.max(lo, Math.round(v))); };
   const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   A.owns = (av, id) => { const it = A.item(id); return !!it && (it.price === 0 || av.owned.indexOf(id) !== -1); };
@@ -216,8 +225,21 @@
     if (hat && hs.tall) hs = styles[0]; // a hat sits on flat hair
     const t = drawTop(top, sx, ex, skin);
     let s = bg.art() + t.back + (hs.back || '');
-    // legs (jeans) and shoes
-    s += `<rect x="${79 - d}" y="176" width="20" height="86" rx="7" fill="#2f4a8a"/><rect x="${101 + d}" y="176" width="20" height="86" rx="7" fill="#2f4a8a"/><path d="M${89 - d} 190V260M${111 + d} 190V260" stroke="#00000022" stroke-width="2"/>`;
+    // legs and what she wears on them, then shoes
+    const bot = (worn('bottoms') || A.item('bt-jeans')).art(), lx = 79 - d, rx = 101 + d;
+    const longLegs = bot.kind === 'long';
+    s += `<rect x="${lx}" y="176" width="20" height="86" rx="7" fill="${longLegs ? bot.fill : skin}"/><rect x="${rx}" y="176" width="20" height="86" rx="7" fill="${longLegs ? bot.fill : skin}"/>`;
+    if (longLegs) s += `<path d="M${89 - d} 190V260M${111 + d} 190V260" stroke="#00000022" stroke-width="2"/>` + (bot.cuff ? `<rect x="${lx - 1}" y="248" width="22" height="9" rx="4" fill="${bot.cuff}"/><rect x="${rx - 1}" y="248" width="22" height="9" rx="4" fill="${bot.cuff}"/>` : '');
+    else s += `<path d="M${lx + 10} 232V260M${rx + 10} 232V260" stroke="#00000014" stroke-width="2"/>`;
+    if (bot.kind === 'shorts') s += `<rect x="${lx - 1}" y="176" width="22" height="48" rx="6" fill="${bot.fill}"/><rect x="${rx - 1}" y="176" width="22" height="48" rx="6" fill="${bot.fill}"/><path d="M100 178V200" stroke="#00000022" stroke-width="2"/>`;
+    if (bot.kind === 'skirt') {
+      const pleats = [-3, -2, -1, 0, 1, 2, 3].map((k) => `M${100 + k * 5} 180L${100 + k * 11.5} 226`).join('');
+      s += `<path d="M${sx + 3} 176L${sx - 5} 228Q100 236 ${ex + 5} 228L${ex - 3} 176Z" fill="${bot.fill}"/>`;
+      if (bot.stitch) s += `<path d="M${sx - 3} 222Q100 229 ${ex + 3} 222" stroke="${bot.stitch}" stroke-width="2" fill="none" stroke-dasharray="4 3"/>`;
+      s += `<path d="${pleats}" stroke="${bot.plaid ? bot.plaid : '#00000020'}" stroke-width="2" fill="none"/>`;
+      if (bot.plaid) s += `<path d="M${sx} 192H${ex}M${sx - 2} 208H${ex + 2}" stroke="${bot.plaid}" stroke-width="2"/>`;
+      if (bot.sparkle) s += `<g fill="#fff">${[[84, 194, 4], [112, 202, 5], [96, 216, 3.5], [124, 190, 3.5], [76, 214, 3]].map((q) => `<polygon points="${star(q[0], q[1], q[2], q[2] / 2.4, 4)}"/>`).join('')}</g>`;
+    }
     const shoe = `<path d="M${78 - d} 254H${99 - d}V268Q${99 - d} 275 ${92 - d} 275H${72 - d}Q${65 - d} 275 ${65 - d} 269Q${65 - d} 262 ${78 - d} 254Z" fill="${shoes.fill}"/><path d="M${65 - d} 268H${99 - d}V272Q${99 - d} 276 ${93 - d} 276H${71 - d}Q${65 - d} 276 ${65 - d} 272Z" fill="${shoes.sole}"/><path d="M${80 - d} 260L${92 - d} 260" stroke="${shoes.accent}" stroke-width="3" stroke-linecap="round"/>${(shoes.stripes || []).map((c, i) => `<path d="M${68 - d} ${263 + i * 3}H${84 - d}" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`).join('')}`;
     s += shoe + `<g transform="translate(200 0) scale(-1 1)">${shoe}</g>`;
     s += t.arms + `<circle cx="${sx - 4.5}" cy="182" r="6.5" fill="${skin}"/><circle cx="${ex + 4.5}" cy="182" r="6.5" fill="${skin}"/>`;
@@ -229,7 +251,7 @@
     if (gl) s += gl.art();
     if (hat) s += hat.art();
     const c = A.CROP[opts.crop] || A.CROP.full;
-    const names = ['top', 'shoes', 'hat', 'glasses', 'bg'].map((k) => worn(k)).filter((it) => it && it.price > 0).map((it) => it.name);
+    const names = ['top', 'bottoms', 'shoes', 'hat', 'glasses', 'bg'].map((k) => worn(k)).filter((it) => it && it.price > 0).map((it) => it.name);
     const label = opts.label != null ? opts.label : 'Your character' + (names.length ? ', wearing ' + names.join(', ') : '');
     const a11y = opts.hidden ? 'aria-hidden="true"' : `role="img" aria-label="${label.replace(/"/g, '')}"`;
     return `<svg class="${opts.cls || 'avsvg'}" viewBox="${c.join(' ')}" ${a11y} xmlns="http://www.w3.org/2000/svg">${s}</svg>`;

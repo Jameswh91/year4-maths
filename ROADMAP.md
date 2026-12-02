@@ -71,7 +71,7 @@ A single page for parents' evening built from the progress journey: where she st
 
 ## Done
 
-- Coins and My character: coins for finishing a round (not per answer), a character she dresses with 29 items, and her own hairstyle, face, body shape and colours, try-before-you-buy, per learner, kept in backups, with a coins summary for the parent. Suggested after a child tried the site and said TT Rockstars has an avatar you dress with coins
+- Coins and My character: coins for finishing a round (not per answer), a character she dresses with 35 items (including trousers, shorts and skirts), and her own hairstyle, face, body shape and colours, try-before-you-buy, per learner, kept in backups, with a coins summary for the parent. Suggested after a child tried the site and said TT Rockstars has an avatar you dress with coins
 - Times tables check, "this term" highlighting, stars, streaks and badges
 - Modern look, a collapsible sidebar (with the topics folded away so it never scrolls)
 - "Find my gaps" check-ups and learner profiles

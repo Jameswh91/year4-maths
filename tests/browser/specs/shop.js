@@ -105,6 +105,29 @@ module.exports = (test) => {
     assert.ok(!H.BAD_TEXT.test(await H.text(page, '#app')), 'no junk text on My character');
   });
 
+  test('shop: trousers, shorts and skirts have their own tab; buy a skirt, wear it, swap back to jeans, and it cannot be taken off', async ({ open, url }) => {
+    const page = await open({ storage: seed({ stars: 0, coins: 100, earned: 100 }) });
+    await H.load(page, url);
+    await H.goNav(page, 'My character');
+    await page.click('[data-tab="bottoms"]');
+    assert.ok((await page.locator('[data-item^="bt-"]').count()) >= 6);
+    assert.match(await H.text(page, '[data-item="bt-jeans"]'), /Wearing/);
+    await page.click('[data-item="bt-denim"]');
+    assert.strictEqual((await me(page)).avatar.worn.bottoms, 'bt-jeans', 'trying on changes nothing');
+    await page.click('#shopBuy');
+    let p = await me(page);
+    assert.strictEqual(p.avatar.worn.bottoms, 'bt-denim');
+    assert.strictEqual(p.coins, 60);
+    assert.match(await page.locator('.shopview svg').getAttribute('aria-label'), /wearing .*Denim skirt/);
+    await page.click('[data-item="bt-jeans"]');
+    assert.strictEqual(await page.locator('#shopOff').count(), 0, 'bottoms cannot be taken off');
+    await page.click('#shopWear');
+    p = await me(page);
+    assert.strictEqual(p.avatar.worn.bottoms, 'bt-jeans');
+    assert.strictEqual(p.coins, 60, 'wearing something she owns is free');
+    assert.ok(!H.BAD_TEXT.test(await H.text(page, '#app')));
+  });
+
   test('shop: she can choose her own skin and hair for free', async ({ open, url }) => {
     const page = await open();
     await H.load(page, url);
