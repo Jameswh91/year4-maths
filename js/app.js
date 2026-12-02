@@ -63,10 +63,10 @@
 
   /* Skills needing practice: tried at least twice and recent accuracy under 75% */
   function weakPool() {
-    return ALL.filter((id) => {
-      const r = store.skills[id];
-      return r && r.n >= 2 && recentAcc(r) < 0.75;
-    }).sort((a, b) => recentAcc(store.skills[a]) - recentAcc(store.skills[b]));
+    const help = new Set(HX.needsHelp(store.hist, today())); // guided practice needed the answer: weak even before any first tries
+    const acc = (id) => { const r = store.skills[id]; return r && r.n >= 2 ? recentAcc(r) : null; };
+    return ALL.filter((id) => (acc(id) !== null && acc(id) < 0.75) || help.has(id))
+      .sort((a, b) => (acc(a) === null ? -1 : acc(a)) - (acc(b) === null ? -1 : acc(b)));
   }
 
   /* ---------- this term (scheme) ---------- */
@@ -757,9 +757,9 @@
       ${noticeHTML()}
       ${journeyTeaser()}
       <div class="panel"><h2 class="ptitle">Needs most practice</h2>
-        ${weak.length ? `<p>${weak.slice(0, 6).map((id) => `<span class="chip">${esc(SK[id].skill.name)} · ${Math.round(recentAcc(store.skills[id]) * 100)}%</span>`).join('')}</p>
+        ${weak.length ? `<p>${weak.slice(0, 6).map((id) => `<span class="chip">${esc(SK[id].skill.name)} · ${store.skills[id] && store.skills[id].n >= 2 ? Math.round(recentAcc(store.skills[id]) * 100) + '%' : 'needed help in a lesson'}</span>`).join('')}</p>
           <button class="btn alt" id="weak">${ico('target', 18)}Practise weak spots</button>`
-          : '<p>Nothing flagged yet. A skill shows here once it has been tried 2+ times with recent accuracy under 75%.</p>'}
+          : '<p>Nothing flagged yet. A skill shows here once it has been tried 2+ times with recent accuracy under 75%, or when she needed the answer shown in the guided questions after a lesson.</p>'}
       </div>
       ${diagParentPanel()}
       ${reviewPanel()}
@@ -865,6 +865,16 @@
       <p class="hint">First tries only. Practice on the day of the lesson counts as "since". Answers inside a lesson are not counted. This shows what followed a lesson, not that the lesson caused it, and a few questions is only an early indication.</p></div>`;
   }
 
+  /* Guided practice after a lesson: right with no hint, right with hints, needed the answer. Never first tries. */
+  function guidedPanel(st) {
+    if (!st.guided.length) return '';
+    const rows = st.guided.map((g) => `<tr><td>${esc(SK[g.id].skill.name)}</td><td>${g.clean}</td><td>${g.hinted}</td><td>${g.shown}${g.early ? ' ' + earlyTag : ''}</td></tr>`).join('');
+    return `<div class="panel" id="guidedPanel"><h2 class="ptitle">Guided practice: how much help?</h2>
+      <p>After a lesson she tries a few questions with hints on request. Over time the first column should grow and the last should shrink.</p>
+      <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Right, no hint</th><th>Right, with hints</th><th>Needed the answer</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="hint">These do not count as first tries and do not change her level. A skill where she needed the answer more often than she got it right unaided shows up in Weak spots for a week.</p></div>`;
+  }
+
   /* Word problems with the operation step: is it choosing the operation, or the calculation? */
   function opsPanel(st) {
     if (!st.ops.length) return '';
@@ -931,6 +941,7 @@
       <div class="panel"><h2 class="ptitle">What is stuck</h2>${stuckList}</div>
       ${opsPanel(st)}
       ${lessonsPanel(st)}
+      ${guidedPanel(st)}
       <div class="panel"><h2 class="ptitle">By topic: where she started, and now</h2>
         <div class="tablewrap"><table class="stats"><thead><tr><th>Topic</th><th>Skills moved up</th><th>Average level, start → now</th></tr></thead><tbody>${topicRows}</tbody></table></div>
         <p class="hint">"Start" is her first check-up result for the skill. Without one it is her level when tracking began, or when she first practised it. Levels set by hand in the Parent view do not count as moving up. Figures count first-try answers only. Check-up questions and similar questions after a mistake are kept separate.</p></div>
@@ -1301,14 +1312,23 @@
     LS = { ids: ids.slice(0, LS_MAX), i: 0, practice: practiceIds, label, cards: null, c: 0, shown: 0 };
     lessonOpen();
   }
-  function lessonOpen() { LS.cards = LSN.cards(LS.ids[LS.i]); LS.c = 0; LS.shown = 0; lessonDraw(); }
+  function lessonOpen() { LS.cards = LSN.cards(LS.ids[LS.i]); LS.c = 0; LS.shown = 0; LS.recorded = false; lessonDraw(); }
   const lessonToPractice = () => { const l = LS; LS = null; start(l.label, l.practice); };
-  /* Finishing a lesson is recorded (so the parent can see what followed it), but nothing in a lesson counts as a first try */
-  function lessonFinished() {
+  /* Finishing the "your turn" is what records a lesson (so the parent can see what followed it); nothing in a lesson
+     counts as a first try. The guided questions that follow are recorded apart (HX.guided). */
+  function lessonRecord() {
+    if (LS.recorded) return; // coming back to the "your turn" with Back must not record it twice
+    LS.recorded = true;
     const id = LS.ids[LS.i];
     HX.lesson(store.hist, today(), id, store.skills[id] ? store.skills[id].lvl : 1); // reading, not rec(id): a lesson must not create practice data
     save();
-    if (LS.i + 1 < LS.ids.length) { LS.i++; lessonOpen(); } else lessonToPractice();
+  }
+  /* On to the next lesson, or into practice when that was the last one */
+  function lessonNext() { if (LS.i + 1 < LS.ids.length) { LS.i++; lessonOpen(); } else lessonToPractice(); }
+  /* The "your turn" is done: on to the guided questions if this lesson has them, else the next lesson */
+  function lessonFinished() {
+    lessonRecord();
+    if (LS.cards[LS.c + 1] && LS.cards[LS.c + 1].type === 'guided') { LS.c++; LS.shown = 0; lessonDraw(); } else lessonNext();
   }
 
   function lessonDraw() {
@@ -1324,7 +1344,7 @@
         <div class="qmeta">Lesson: ${esc(sk.skill.name)}</div>
         <div id="lBody"></div>
         <div class="actions" id="lActions"></div>
-        <div class="lfoot">${LS.c ? '<button class="link" id="lBack" type="button">Back</button>' : ''}<button class="link" id="lSkip" type="button">Skip, go to practice</button></div>
+        <div class="lfoot">${LS.c && LS.cards[LS.c].type !== 'guided' ? '<button class="link" id="lBack" type="button">Back</button>' : ''}<button class="link" id="lSkip" type="button">Skip, go to practice</button></div>
       </div>`);
     on('#quit', 'click', () => { if (confirm('Stop the lesson? You can practise instead.')) { LS = null; diagHub(); } });
     on('#lBack', 'click', () => { LS.c--; LS.shown = 0; lessonDraw(); });
@@ -1351,6 +1371,8 @@
       on('#lNext', 'click', () => { LS.c++; LS.shown = 0; lessonDraw(); });
       on('#lStep', 'click', () => { LS.shown++; lessonFill(); });
       focusIn(done ? '#lNext' : '#lStep');
+    } else if (card.type === 'guided') {
+      guidedFill(card, body, act);
     } else if (card.opOnly) {
       const q = card.q;
       body.innerHTML = `<div class="lkind">Your turn</div><div class="prompt">${q.prompt}</div>
@@ -1378,14 +1400,78 @@
 
   /* What follows a "your turn": say how it went, show the worked answer, then move on. Nothing here counts as a first try. */
   function lessonAfterTry(ok, extra) {
-    const card = LS.cards[LS.c], q = card.q, nextLabel = LS.i + 1 < LS.ids.length ? 'Next lesson' : 'Start practising';
+    const card = LS.cards[LS.c], q = card.q, hasGuided = !!(LS.cards[LS.c + 1] && LS.cards[LS.c + 1].type === 'guided');
+    const nextLabel = hasGuided ? 'Guided practice' : LS.i + 1 < LS.ids.length ? 'Next lesson' : 'Start practising';
     $app.querySelector('#lFb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}"><span class="fbicon">${ico(ok ? 'check' : 'close', 18)}</span><div>
       <strong class="t">${ok ? U.pick(PRAISE) : 'Not quite, and that is fine.'}</strong>${extra || ''}
       ${ok ? '' : `<div>The answer is <b>${M.answerHTML(q)}</b>.</div>`}<div class="why">${q.explain || ''}</div>
-      ${ok ? '' : '<div class="why">Look back at the steps above. You will get to practise it next.</div>'}</div></div>`;
+      ${ok ? '' : `<div class="why">Look back at the steps above. ${hasGuided ? 'Next you will try some with hints to help.' : 'You will get to practise it next.'}</div>`}</div></div>`;
     const hint = $app.querySelector('#lHint'); if (hint) hint.classList.add('hide');
     $app.querySelector('#lActions').innerHTML = `<button class="btn big" id="lDone">${nextLabel}${ico('arrow', 18)}</button>`;
     on('#lDone', 'click', lessonFinished);
+    const d = $app.querySelector('#lDone'); if (d) d.focus({ preventScroll: true });
+  }
+  /* ---- guided practice: a few questions after the lesson, with a hint ladder (the worked steps for THIS question, one at
+     a time). One attempt each. Recorded as right with no hint / right with hints / needed the answer, apart from first tries. ---- */
+  function guidedFill(card, body, act) {
+    const q = card.q, all = LS.cards.filter((c) => c.type === 'guided'), k = all.indexOf(card) + 1, wide = ['text', 'fraction', 'time', 'coords'].includes(q.kind);
+    LS.g = { hints: 0, over: false };
+    const entry = card.opOnly
+      ? `<div class="opstep"><div class="oplabel"><span class="stepno">?</span>Which operation will solve it?</div>
+          <div class="opbtns">${['+', '−', '×', '÷'].map((o) => `<button type="button" class="opbtn" data-lop="${o}" aria-label="${OPVERB[o]}">${o}</button>`).join('')}</div></div>`
+      : `<form id="lAns" autocomplete="off"><div class="inrow">${q.prefix ? `<span class="affix">${q.prefix}</span>` : ''}
+          <input id="lA" class="${wide ? 'wide' : ''}" type="text" inputmode="${inputMode(q)}" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer">${q.suffix ? `<span class="affix">${q.suffix}</span>` : ''}</div>
+          <div class="actions"><button class="btn big" id="lCheck" type="submit">Check</button></div></form>`;
+    body.innerHTML = `<div class="lkind">Guided practice ${k} of ${all.length}</div>
+      ${k === 1 ? '<p class="lsub">Have a go. If you get stuck, ask for a hint. You get one hint at a time.</p>' : ''}
+      <div class="prompt">${q.prompt}</div>${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
+      ${entry}
+      <ol class="lsteps" id="gSteps" aria-live="polite"></ol><div id="lFb" role="status"></div>`;
+    act.innerHTML = '<button class="btn ghost big" id="gHint" type="button"></button><button class="btn ghost big" id="gShow" type="button">Show me the answer</button>';
+    guidedHintLabel(card);
+    on('#gHint', 'click', () => {
+      LS.g.hints++;
+      const list = $app.querySelector('#gSteps'), li = document.createElement('li');
+      list.querySelectorAll('.new').forEach((x) => x.classList.remove('new'));
+      li.className = 'lstep new'; li.innerHTML = card.ladder[LS.g.hints - 1]; list.appendChild(li);
+      guidedHintLabel(card);
+    });
+    on('#gShow', 'click', () => guidedResolve(false, 'shown'));
+    on('#lAns', 'submit', (e) => {
+      e.preventDefault();
+      const input = $app.querySelector('#lA'), val = input.value.trim();
+      if (!val) { input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus(); return; }
+      guidedResolve(M.check(q, val), 'answer');
+    });
+    onAll('.opbtn', 'click', (el) => guidedResolve(el.dataset.lop === q.op, 'answer', el.dataset.lop));
+    const first = $app.querySelector('#lA, .opbtn'); if (first) first.focus({ preventScroll: true });
+  }
+  function guidedHintLabel(card) {
+    const b = $app.querySelector('#gHint'), left = card.ladder.length - LS.g.hints;
+    if (!left) { b.classList.add('hide'); return; }
+    b.textContent = LS.g.hints ? `Another hint (${left} left)` : 'Show me a hint';
+  }
+  function guidedResolve(ok, how, picked) {
+    if (LS.g.over) return;
+    LS.g.over = true;
+    const card = LS.cards[LS.c], q = card.q, id = LS.ids[LS.i];
+    const outcome = !ok ? 'shown' : LS.g.hints ? 'hinted' : 'clean';
+    HX.guided(store.hist, today(), id, outcome, store.skills[id] ? store.skills[id].lvl : 1);
+    save();
+    $app.querySelectorAll('#lA, .opbtn, #lCheck, #gHint, #gShow').forEach((el) => { el.disabled = true; });
+    $app.querySelectorAll('#gHint, #gShow, #lCheck').forEach((el) => el.classList.add('hide'));
+    if (card.opOnly) $app.querySelectorAll('.opbtn').forEach((b) => {
+      if (b.dataset.lop === picked) { b.classList.add(ok ? 'ok' : 'bad'); b.setAttribute('aria-pressed', 'true'); } else if (b.dataset.lop === q.op && !ok) b.classList.add('right');
+    });
+    const title = how === 'shown' ? 'Here is the answer.' : ok ? (outcome === 'hinted' ? 'Well done. You got there with a hint.' : U.pick(PRAISE)) : 'Not quite, and that is fine.';
+    const op = card.opOnly ? `<div>${ok ? `Yes, ${OPNAME[q.op]}.` : `This one needs ${OPNAME[q.op]} (${q.op})${picked ? `, not ${OPNAME[picked]}` : ''}.`} ${esc(q.opWhy)}</div>${ok ? '' : `<div class="visual">${M.visuals.barModel(q.model)}</div>`}` : '';
+    $app.querySelector('#lFb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}"><span class="fbicon">${ico(ok ? 'check' : 'close', 18)}</span><div>
+      <strong class="t">${title}</strong>${op}
+      ${ok ? '' : `<div>The answer is <b>${M.answerHTML(q)}</b>.</div><div class="why">${q.explain || ''}</div>`}</div></div>`;
+    const lastQ = !(LS.cards[LS.c + 1]);
+    const label = !lastQ ? 'Next question' : LS.i + 1 < LS.ids.length ? 'Next lesson' : 'Start practising';
+    $app.querySelector('#lActions').innerHTML = `<button class="btn big" id="lDone">${label}${ico('arrow', 18)}</button>`;
+    on('#lDone', 'click', () => { if (!lastQ) { LS.c++; LS.shown = 0; lessonDraw(); } else lessonNext(); });
     const d = $app.querySelector('#lDone'); if (d) d.focus({ preventScroll: true });
   }
   function lessonCheck() {

@@ -599,6 +599,7 @@ details.fold > summary:focus-visible { outline: 3px solid color-mix(in srgb, var
 .lfig figcaption { text-align: center; color: var(--ink-2); font-weight: 700; margin-top: 2px; }
 .lop { font-size: 1.8rem; font-weight: 800; color: var(--muted); }
 .lkind { font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-d); margin-bottom: 4px; }
+.lsub { margin: 0 0 8px; color: var(--ink-2); font-size: 1rem; }
 .lsteps { margin: 10px 0 6px; padding: 0; list-style: none; counter-reset: ls; }
 .lstep { counter-increment: ls; position: relative; padding: 10px 12px 10px 46px; margin: 0 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); font-size: 1.05rem; line-height: 1.5; }
 .lstep::before { content: counter(ls); position: absolute; left: 12px; top: 10px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand-d); font-weight: 800; font-size: .85rem; }

@@ -253,5 +253,43 @@ const story = (h, skills = {}, diag = {}) => H.story(h, skills, diag, M.topics, 
   chk('sanitize: lessons survive a backup round trip', back.days[day(-3)][A].ls === 2 && back.days[day(-1)][Bk].ls === 1);
 })();
 
+/* ---------- guided practice after a lesson ---------- */
+(function guided() {
+  const h = H.create(TODAY, {}, {});
+  H.guided(h, TODAY, A, 'clean', 1); H.guided(h, TODAY, A, 'hinted', 1); H.guided(h, TODAY, A, 'shown', 1); H.guided(h, TODAY, A, 'shown', 1);
+  H.guided(h, TODAY, A, 'nonsense', 1); H.guided(h, TODAY, A, '__proto__', 1);
+  const e = h.days[TODAY][A];
+  chk('guided: each outcome is counted apart', e.gc === 1 && e.gh === 1 && e.gs === 2, JSON.stringify(e));
+  chk('guided: an unknown outcome is ignored', Object.keys(e).sort().join() === 'c,gc,gh,gs,l,l0,n,sc,sn', Object.keys(e).join());
+  chk('guided: never a first try, so never n, c or the level', e.n === 0 && e.c === 0 && e.l === 1 && e.sn === 0);
+  const st = story(h);
+  chk('story: guided totals per skill', st.guided.length === 1 && st.guided[0].id === A && st.guided[0].clean === 1 && st.guided[0].hinted === 1 && st.guided[0].shown === 2 && st.guided[0].early === true);
+  chk('story: guided practice alone is not "all first-try practice"', st.all.n === 0 && st.stuck.length === 0 && st.moved.length === 0);
+  chk('story: no guided practice, none listed', story(H.create(TODAY, {}, {})).guided.length === 0);
+  // needs help: needed the answer more often than right with no hint, in the last 7 days
+  chk('needsHelp: 2 shown vs 1 clean flags the skill', H.needsHelp(h, TODAY).join() === A);
+  H.guided(h, TODAY, A, 'clean', 1); H.guided(h, TODAY, A, 'clean', 1);
+  chk('needsHelp: stops flagging once she gets more right with no hint', H.needsHelp(h, TODAY).length === 0);
+  const old = H.create(TODAY, {}, {});
+  H.guided(old, day(-7), A, 'shown', 1); H.guided(old, day(-6), Bk, 'shown', 1); H.guided(old, TODAY, C, 'hinted', 1);
+  chk('needsHelp: only the last 7 days count, and hints alone do not flag', H.needsHelp(old, TODAY).join() === Bk, H.needsHelp(old, TODAY).join());
+  chk('needsHelp: empty history is fine', H.needsHelp(H.create(TODAY, {}, {}), TODAY).length === 0);
+  // a lesson recorded with guided practice does not confuse the lessons list
+  H.lesson(h, TODAY, A, 1);
+  chk('story: guided practice and a lesson live together', story(h).lessons.length === 1 && story(h).guided.length === 1);
+  // sanitize
+  const raw = { v: 1, start: TODAY, seed: {}, base: {}, days: {
+    [day(-1)]: { [A]: { n: 0, c: 0, sn: 0, sc: 0, l0: 1, l: 1, gc: 2, gh: 1, gs: 3 } },
+    [day(-2)]: { [A]: { n: 0, c: 0, sn: 0, sc: 0, l0: 1, l: 1, gc: -4, gh: 'x', gs: 99999999 } },
+    [day(-3)]: { [A]: { n: 3, c: 1, sn: 0, sc: 0, l0: 1, l: 1 } },
+  } };
+  const clean = H.sanitize(raw, ids);
+  chk('sanitize: sensible guided counts are kept', clean.days[day(-1)][A].gc === 2 && clean.days[day(-1)][A].gh === 1 && clean.days[day(-1)][A].gs === 3);
+  chk('sanitize: junk is dropped and a huge count clamped', !('gc' in clean.days[day(-2)][A]) && !('gh' in clean.days[day(-2)][A]) && clean.days[day(-2)][A].gs === 1000);
+  chk('sanitize: old history with no guided practice loads unchanged', !('gc' in clean.days[day(-3)][A]) && clean.days[day(-3)][A].n === 3);
+  const back = H.sanitize(JSON.parse(JSON.stringify(h)), ids);
+  chk('sanitize: guided counts survive a backup round trip', back.days[TODAY][A].gc === 3 && back.days[TODAY][A].gs === 2);
+})();
+
 console.log(failures ? failures + ' FAILED' : 'history tests passed');
 process.exit(failures ? 1 : 0);

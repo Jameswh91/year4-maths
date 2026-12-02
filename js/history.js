@@ -10,6 +10,8 @@
               l0,l  her level at the start and the end of the day
               st    check-up status set that day
               ls    mini-lessons finished that day (a lesson is not a first try, so it never changes n or c)
+              gc,gh,gs  guided practice after a lesson (never a first try, so never n or c): right with no hint,
+                    right after using hints, and wrong or needed the answer shown
               on,ow,cw  word problems with the operation step (first tries only): asked, wrong operation chosen, and
                     wrong calculation after the right operation. (Right-operation count is on - ow, so it is not stored.
                     A calculation after a wrong operation is not counted: she had been told the operation by then.)
@@ -25,6 +27,7 @@
   H.VERSION = 1;
   H.MAX_DAYS = 400;      // days of history kept (a school year and a bit)
   H.EARLY_SKILL = 10;    // first tries needed on a skill before its figures stop being an "early indication"
+  H.EARLY_GUIDED = 6;    // guided answers on a skill before its figures stop being an "early indication"
   H.EARLY_ALL = 20;      // the same for the overall figures
   H.WEEKS = 12;          // weeks shown on the chart
   H.STUCK_MIN = 6;       // first tries in the last 21 days before a skill can be called stuck...
@@ -32,6 +35,7 @@
   H.STUCK_ACC = 0.6;     // ...with accuracy under this
   H.WHY_MIN = 3;         // operation-step questions needed before we say whether it is the operation or the calculation
   H.WHY_RATE = 0.4;      // a part "goes wrong" when at least this share of its attempts did
+  H.HELP_DAYS = 7;       // a skill is flagged as "needed help" from guided practice for this many days
 
   const STATUSES = ['strong', 'secure', 'building', 'gap'];
   const RANK = { gap: 0, building: 1, secure: 2, strong: 3 };
@@ -85,6 +89,27 @@
     const e = ent(h, day, id, lvl || 1);
     e.ls = (e.ls || 0) + 1;
   };
+  /* A guided question after a lesson: outcome is 'clean' (right, no hint), 'hinted' (right, used hints) or 'shown'
+     (wrong, or she asked for the answer). Never a first try, so it never moves n, c or her level. */
+  const GKEY = { clean: 'gc', hinted: 'gh', shown: 'gs' };
+  H.guided = function (h, day, id, outcome, lvl) {
+    if (!own(GKEY, outcome)) return;
+    const e = ent(h, day, id, lvl || 1), k = GKEY[outcome];
+    e[k] = (e[k] || 0) + 1;
+  };
+  /* Skills whose guided practice in the last HELP_DAYS days needed the answer more often than it went right with no
+     hint. Used to nudge them into Weak spots, since they may have no first-try data yet. */
+  H.needsHelp = function (h, today) {
+    const from = R().addDays(today, -(H.HELP_DAYS - 1)), t = {};
+    Object.keys(h.days).forEach((d) => {
+      if (d < from || d > today) return;
+      Object.keys(h.days[d]).forEach((id) => {
+        const e = h.days[d][id], x = t[id] || (t[id] = { c: 0, s: 0 });
+        x.c += e.gc || 0; x.s += e.gs || 0;
+      });
+    });
+    return Object.keys(t).filter((id) => t[id].s > t[id].c).sort();
+  };
   /* A similar question after a mistake */
   H.support = function (h, day, id, ok, lvl) {
     const e = ent(h, day, id, lvl);
@@ -126,6 +151,7 @@
         if (STATUSES.indexOf(e.st) !== -1) o.st = e.st;
         const ls = int(e.ls, 0, 1000, 0);
         if (ls) o.ls = ls;
+        ['gc', 'gh', 'gs'].forEach((k) => { const v = int(e[k], 0, 1000, 0); if (v) o[k] = v; });
         const on = Math.min(n, int(e.on, 0, 10000, 0));
         if (on) { const ow = Math.min(on, int(e.ow, 0, 10000, 0)); o.on = on; o.ow = ow; o.cw = Math.min(on - ow, int(e.cw, 0, 10000, 0)); }
         out[id] = o;
@@ -141,8 +167,8 @@
     return R().addDays(key, -((dow + 6) % 7)); // weeks start on Monday
   };
   const acc = (n, c) => (n ? c / n : null);
-  const blankSum = () => ({ n: 0, c: 0, sn: 0, sc: 0, on: 0, ow: 0, cw: 0, days: 0 });
-  function add(t, e) { t.n += e.n; t.c += e.c; t.sn += e.sn; t.sc += e.sc; t.on += e.on || 0; t.ow += e.ow || 0; t.cw += e.cw || 0; if (e.n) t.days++; }
+  const blankSum = () => ({ n: 0, c: 0, sn: 0, sc: 0, on: 0, ow: 0, cw: 0, gc: 0, gh: 0, gs: 0, days: 0 });
+  function add(t, e) { t.gc += e.gc || 0; t.gh += e.gh || 0; t.gs += e.gs || 0; t.n += e.n; t.c += e.c; t.sn += e.sn; t.sc += e.sc; t.on += e.on || 0; t.ow += e.ow || 0; t.cw += e.cw || 0; if (e.n) t.days++; }
 
   /* Why a word-problem skill is going wrong, from its operation-step totals (on, ow, cw), or null when there is not
      enough to say or no clear pattern.  kind: 'operation' (chooses the wrong operation, sums are fine),
@@ -239,8 +265,12 @@
       return { id, day, before, after, early: after.n < H.EARLY_SKILL, statusFrom: h.base[id] ? h.base[id].status : null };
     });
 
+    /* guided practice after a lesson: how it went, per skill (right with no hint / with hints / needed the answer) */
+    const guided = Object.keys(per).filter((id) => per[id].all.gc + per[id].all.gh + per[id].all.gs > 0).sort()
+      .map((id) => ({ id, clean: per[id].all.gc, hinted: per[id].all.gh, shown: per[id].all.gs, early: per[id].all.gc + per[id].all.gh + per[id].all.gs < H.EARLY_GUIDED }));
+
     const seedSkills = Object.keys(h.seed), seedN = seedSkills.reduce((a, id) => a + h.seed[id].n, 0);
-    return { since: h.start, activeDays, all, recent, prior, weeks, info, moved, stuck, byTopic, next, ops, lessons,
+    return { since: h.start, activeDays, all, recent, prior, weeks, info, moved, stuck, byTopic, next, ops, lessons, guided,
       seed: { skills: seedSkills.length, n: seedN }, earlyAll: all.n < H.EARLY_ALL, earlyRecent: recent.n < H.EARLY_ALL || prior.n < H.EARLY_ALL };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
