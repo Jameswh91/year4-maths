@@ -49,7 +49,7 @@
   const rec = (id) => store.skills[id] || (store.skills[id] = { lvl: 1, n: 0, c: 0, streak: 0, recent: [] });
   const recentAcc = (r) => (r.recent.length ? r.recent.reduce((a, b) => a + b, 0) / r.recent.length : null);
 
-  const RW = M.rewards, D = M.diag, F = M.flags, B = M.backup, Rv = M.review, HX = M.history;
+  const LSN = M.lessons, RW = M.rewards, D = M.diag, F = M.flags, B = M.backup, Rv = M.review, HX = M.history;
   const today = () => Rv.dayKey(new Date());
   /* 'tomorrow', 'in 5 days', 'on 12 Dec' */
   const whenText = (due) => { const d = Rv.daysBetween(today(), due); return d <= 0 ? 'today' : d === 1 ? 'tomorrow' : d <= 14 ? 'in ' + d + ' days' : 'on ' + new Date(due.replace(/-/g, '/')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
@@ -82,7 +82,7 @@
 
   /* ---------- rendering helpers ---------- */
   const esc = U.esc;
-  function set(html) { $app.innerHTML = html; $app.classList.toggle('playing', screen.name === 'play'); syncShell(); window.scrollTo(0, 0); }
+  function set(html) { $app.innerHTML = html; $app.classList.toggle('playing', screen.name === 'play' || screen.name === 'lesson'); syncShell(); window.scrollTo(0, 0); }
   function on(sel, ev, fn) { const el = $app.querySelector(sel); if (el) el.addEventListener(ev, fn); }
   function onAll(sel, ev, fn) { $app.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, () => fn(el))); }
   const pips = (lvl, color) => `<span class="pips" style="--c:${color}" aria-label="Level ${lvl} of 3">${[1, 2, 3].map((i) => `<i class="pip${i <= lvl ? ' on' : ''}"></i>`).join('')}</span>`;
@@ -156,7 +156,7 @@
       case 'home': return 'home';
       case 'topic': return 'topic:' + screen.id;
       case 'mtc': case 'mtc-results': return 'mtc';
-      case 'diag': case 'diag-results': return 'diag';
+      case 'diag': case 'diag-results': case 'lesson': return 'diag';
       case 'trophies': return 'trophies';
       case 'parent': return 'parent';
       default: return null;
@@ -214,7 +214,7 @@
   }
   /* Called after every screen render: hides the sidebar during a round, closes the phone drawer, and refreshes the menu */
   function syncShell() {
-    shellEl.classList.toggle('focus', screen.name === 'play');
+    shellEl.classList.toggle('focus', screen.name === 'play' || screen.name === 'lesson');
     closeDrawer();
     renderNav();
   }
@@ -850,6 +850,21 @@
     ? '<p class="hint">A way to help: before calculating, ask "are the amounts being joined, taken away, shared into equal groups, or repeated?" Drawing the story as a bar helps.</p>'
     : w && w.kind === 'calculation' ? '<p class="hint">The operation is usually right, so the practice that helps is the calculation itself: try the column or times table skill behind it.</p>' : '');
 
+  /* Skills she has had a mini-lesson on: first-try accuracy before the lesson and since. What followed, not proof of cause. */
+  function lessonsPanel(st) {
+    if (!st.lessons.length) return '';
+    const rows = st.lessons.map((l) => {
+      const b = l.before, a = l.after;
+      const before = b.n ? `${b.c} of ${b.n} (${pct(b.c / b.n)})` : l.statusFrom ? `no practice yet · check-up: ${D.STATUS[l.statusFrom].label}` : '–';
+      const since = a.n ? `${a.c} of ${a.n} (${pct(a.c / a.n)})${l.early ? ' ' + earlyTag : ''}` : 'not practised since';
+      return `<tr><td>${esc(SK[l.id].skill.name)}</td><td>${dayText(l.day)}</td><td>${before}</td><td>${since}</td></tr>`;
+    }).join('');
+    return `<div class="panel" id="lessonsPanel"><h2 class="ptitle">Lessons: what happened next?</h2>
+      <p>After a check-up she can take a short lesson on a weak skill before practising it. This shows how her first-try answers on each skill compare before the lesson and since.</p>
+      <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Lesson</th><th>Right first time before</th><th>Right first time since</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="hint">First tries only. Practice on the day of the lesson counts as "since". Answers inside a lesson are not counted. This shows what followed a lesson, not that the lesson caused it, and a few questions is only an early indication.</p></div>`;
+  }
+
   /* Word problems with the operation step: is it choosing the operation, or the calculation? */
   function opsPanel(st) {
     if (!st.ops.length) return '';
@@ -915,6 +930,7 @@
       <div class="panel"><h2 class="ptitle">What has moved</h2>${movedList}</div>
       <div class="panel"><h2 class="ptitle">What is stuck</h2>${stuckList}</div>
       ${opsPanel(st)}
+      ${lessonsPanel(st)}
       <div class="panel"><h2 class="ptitle">By topic: where she started, and now</h2>
         <div class="tablewrap"><table class="stats"><thead><tr><th>Topic</th><th>Skills moved up</th><th>Average level, start → now</th></tr></thead><tbody>${topicRows}</tbody></table></div>
         <p class="hint">"Start" is her first check-up result for the skill. Without one it is her level when tracking began, or when she first practised it. Levels set by hand in the Parent view do not count as moving up. Figures count first-try answers only. Check-up questions and similar questions after a mistake are kept separate.</p></div>
@@ -1137,7 +1153,7 @@
         <div class="diagtop"><span><b>${done} of ${M.topics.length}</b> topics checked</span><div class="meter" style="--c:#7950f2;max-width:260px"><i style="width:${Math.round((done / M.topics.length) * 100)}%"></i></div></div>
         ${focus.length ? `<h2 class="ptitle" style="margin-top:16px">Practise these next</h2>
           <p>${focus.slice(0, 8).map((id) => `<span class="chip">${esc(SK[id].skill.name)}</span>`).join('')}${focus.length > 8 ? `<span class="chip">+${focus.length - 8} more</span>` : ''}</p>
-          <button class="btn" id="diagPractice">${ico('play', 18)}Practise these</button>` : ''}
+          ${LSN.forSkills(focus).length ? `<button class="btn" id="diagLearn">${ico('play', 18)}Learn first</button> ` : ''}<button class="btn${LSN.forSkills(focus).length ? ' ghost' : ''}" id="diagPractice">${ico('play', 18)}Practise these</button>` : ''}
       </section>
       <section class="panel"><h2 class="ptitle">Check-ups</h2>
         ${termFirst().map((t) => {
@@ -1153,6 +1169,7 @@
       </section>`);
     on('#back', 'click', home);
     on('#diagPractice', 'click', () => start('Practise next', focus.slice(0, 12)));
+    on('#diagLearn', 'click', () => lessonStart(LSN.forSkills(focus), focus.slice(0, 12), 'Practise next'));
     onAll('[data-diag]', 'click', (el) => diagStart(el.dataset.diag, el.dataset.mode === 'redo'));
   }
 
@@ -1247,6 +1264,8 @@
     const topicFocus = t.skills.filter((k) => ds[k.id] && (ds[k.id].status === 'gap' || ds[k.id].status === 'building')).map((k) => k.id);
     const next = termFirst().find((x) => x.id !== t.id && !D.topicSummary(x, ds).complete);
     const sum = D.topicSummary(t, ds);
+    // weakest first, then only the skills that have a lesson
+    const lessonIds = LSN.forSkills(topicFocus.slice().sort((a, b) => D.STATUS[ds[a].status].rank - D.STATUS[ds[b].status].rank));
     screen = { name: 'diag-results' };
     DG = null;
     set(`
@@ -1261,13 +1280,129 @@
         const d = ds[k.id];
         return `<li><span class="mark ${!d ? 'n' : d.status === 'strong' || d.status === 'secure' ? 'y' : 'a'}">${!d ? '–' : d.status === 'strong' || d.status === 'secure' ? ico('check', 16) : '~'}</span><div>${esc(k.name)} ${d ? diagPill(d.status) : '<span class="pill n">Not checked</span>'}</div></li>`;
       }).join('')}</ul></section>
+      ${lessonIds.length ? '<p class="hint center">Short lessons with worked examples first, then practice. You can skip a lesson at any time.</p>' : ''}
       <div class="cta-row">
-        ${topicFocus.length ? `<button class="btn big" id="dgPractice">${ico('play', 18)}Practise these ${topicFocus.length}</button>` : ''}
+        ${lessonIds.length ? `<button class="btn big" id="dgLearn">${ico('play', 18)}Learn first${lessonIds.length > 1 ? ' (' + Math.min(lessonIds.length, LS_MAX) + ' short lessons)' : ''}</button>` : ''}
+        ${topicFocus.length ? `<button class="btn big${lessonIds.length ? ' ghost' : ''}" id="dgPractice">${ico('play', 18)}Practise these ${topicFocus.length}</button>` : ''}
         ${next ? `<button class="btn big ${topicFocus.length ? 'ghost' : ''}" id="dgNext">Next check-up: ${esc(next.title)}${ico('arrow', 18)}</button>` : ''}
         <button class="btn big ghost" id="dgHub">All check-ups</button></div>`);
     on('#dgPractice', 'click', () => start('Practise: ' + t.title, topicFocus));
+    on('#dgLearn', 'click', () => lessonStart(lessonIds, topicFocus, 'Practise: ' + t.title));
     on('#dgNext', 'click', () => diagStart(next.id, false));
     on('#dgHub', 'click', diagHub);
+  }
+
+  /* ---------- MINI-LESSONS: a short lesson before practising a weak skill ---------- */
+  const LS_MAX = 3; // lessons in one go, so it never turns into a wall of teaching
+  let LS = null;
+  /* ids: skills to teach, in order. practiceIds / label: what to practise once the lessons are done (or skipped). */
+  function lessonStart(ids, practiceIds, label) {
+    stopMtc(); DG = null; S = null;
+    LS = { ids: ids.slice(0, LS_MAX), i: 0, practice: practiceIds, label, cards: null, c: 0, shown: 0 };
+    lessonOpen();
+  }
+  function lessonOpen() { LS.cards = LSN.cards(LS.ids[LS.i]); LS.c = 0; LS.shown = 0; lessonDraw(); }
+  const lessonToPractice = () => { const l = LS; LS = null; start(l.label, l.practice); };
+  /* Finishing a lesson is recorded (so the parent can see what followed it), but nothing in a lesson counts as a first try */
+  function lessonFinished() {
+    const id = LS.ids[LS.i];
+    HX.lesson(store.hist, today(), id, store.skills[id] ? store.skills[id].lvl : 1); // reading, not rec(id): a lesson must not create practice data
+    save();
+    if (LS.i + 1 < LS.ids.length) { LS.i++; lessonOpen(); } else lessonToPractice();
+  }
+
+  function lessonDraw() {
+    screen = { name: 'lesson' };
+    const id = LS.ids[LS.i], sk = SK[id], total = LS.cards.length;
+    set(`
+      <div class="playbar">
+        <button class="iconbtn" id="quit" aria-label="Stop the lesson">${ico('close', 20)}</button>
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${LS.c + 1}"><i style="width:${Math.round(((LS.c + 1) / total) * 100)}%"></i></div>
+        <div class="counter">Lesson <b>${LS.i + 1}</b>/${LS.ids.length}</div>
+      </div>
+      <div class="qcard lesson">
+        <div class="qmeta">Lesson: ${esc(sk.skill.name)}</div>
+        <div id="lBody"></div>
+        <div class="actions" id="lActions"></div>
+        <div class="lfoot">${LS.c ? '<button class="link" id="lBack" type="button">Back</button>' : ''}<button class="link" id="lSkip" type="button">Skip, go to practice</button></div>
+      </div>`);
+    on('#quit', 'click', () => { if (confirm('Stop the lesson? You can practise instead.')) { LS = null; diagHub(); } });
+    on('#lBack', 'click', () => { LS.c--; LS.shown = 0; lessonDraw(); });
+    on('#lSkip', 'click', lessonToPractice);
+    lessonFill();
+  }
+
+  /* Fill the current card. Also used to reveal the next step of an example without redrawing (so the page does not jump). */
+  function lessonFill() {
+    const card = LS.cards[LS.c], body = $app.querySelector('#lBody'), act = $app.querySelector('#lActions');
+    const go = (label) => `${label}${ico('arrow', 18)}`;
+    if (card.type === 'idea') {
+      body.innerHTML = `<h2 class="ltitle">${esc(card.title)}</h2><div class="lbody">${card.html}</div>${card.visual ? `<div class="visual lvisual">${card.visual}</div>` : ''}`;
+      act.innerHTML = `<button class="btn big" id="lNext">${go('Show me an example')}</button>`;
+      on('#lNext', 'click', () => { LS.c++; LS.shown = 0; lessonDraw(); });
+      focusIn('#lNext');
+    } else if (card.type === 'example') {
+      const nEx = LS.cards.filter((c) => c.type === 'example').indexOf(card) + 1, steps = card.steps, shown = LS.shown, done = shown >= steps.length;
+      body.innerHTML = `<div class="lkind">Example ${nEx}</div><div class="prompt">${card.q.prompt}</div>${card.q.visual ? `<div class="visual">${card.q.visual}</div>` : ''}
+        <ol class="lsteps">${steps.slice(0, shown).map((x, i) => `<li class="lstep${i === shown - 1 ? ' new' : ''}">${x}</li>`).join('')}</ol>
+        ${done && card.picture ? `<div class="lpic"><b>In pictures</b>${card.picture}</div>` : ''}`;
+      act.innerHTML = done ? `<button class="btn big" id="lNext">${go(nEx === 1 ? 'Next example' : 'Your turn')}</button>`
+        : `<button class="btn big" id="lStep">${go(shown ? 'Next step' : 'Show the first step')}</button>`;
+      on('#lNext', 'click', () => { LS.c++; LS.shown = 0; lessonDraw(); });
+      on('#lStep', 'click', () => { LS.shown++; lessonFill(); });
+      focusIn(done ? '#lNext' : '#lStep');
+    } else if (card.opOnly) {
+      const q = card.q;
+      body.innerHTML = `<div class="lkind">Your turn</div><div class="prompt">${q.prompt}</div>
+        <div class="opstep"><div class="oplabel"><span class="stepno">?</span>Which operation will solve it?</div>
+          <div class="opbtns">${['+', '−', '×', '÷'].map((o) => `<button type="button" class="opbtn" data-lop="${o}" aria-label="${OPVERB[o]}">${o}</button>`).join('')}</div></div>
+        <div class="lhint hide" id="lHintBox">${card.hint}</div><div id="lFb" role="status"></div>`;
+      act.innerHTML = '<button class="btn ghost big" id="lHint" type="button">Need a hint?</button>';
+      on('#lHint', 'click', () => { $app.querySelector('#lHintBox').classList.remove('hide'); });
+      onAll('.opbtn', 'click', (el) => lessonOp(el.dataset.lop));
+      focusIn('.opbtn');
+    } else {
+      const q = card.q, wide = ['text', 'fraction', 'time', 'coords'].includes(q.kind);
+      body.innerHTML = `<div class="lkind">Your turn</div><div class="prompt">${q.prompt}</div>${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
+        <form id="lAns" autocomplete="off"><div class="inrow">${q.prefix ? `<span class="affix">${q.prefix}</span>` : ''}
+          <input id="lA" class="${wide ? 'wide' : ''}" type="text" inputmode="${inputMode(q)}" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer">${q.suffix ? `<span class="affix">${q.suffix}</span>` : ''}</div>
+          <div class="actions"><button class="btn big" id="lCheck" type="submit">Check</button><button class="btn ghost big" id="lHint" type="button">Need a hint?</button></div></form>
+        <div class="lhint hide" id="lHintBox">${card.hint}</div><div id="lFb" role="status"></div>`;
+      act.innerHTML = '';
+      on('#lHint', 'click', () => { $app.querySelector('#lHintBox').classList.remove('hide'); });
+      on('#lAns', 'submit', (e) => { e.preventDefault(); lessonCheck(); });
+      focusIn('#lA');
+    }
+    function focusIn(sel) { const el = $app.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
+  }
+
+  /* What follows a "your turn": say how it went, show the worked answer, then move on. Nothing here counts as a first try. */
+  function lessonAfterTry(ok, extra) {
+    const card = LS.cards[LS.c], q = card.q, nextLabel = LS.i + 1 < LS.ids.length ? 'Next lesson' : 'Start practising';
+    $app.querySelector('#lFb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}"><span class="fbicon">${ico(ok ? 'check' : 'close', 18)}</span><div>
+      <strong class="t">${ok ? U.pick(PRAISE) : 'Not quite, and that is fine.'}</strong>${extra || ''}
+      ${ok ? '' : `<div>The answer is <b>${M.answerHTML(q)}</b>.</div>`}<div class="why">${q.explain || ''}</div>
+      ${ok ? '' : '<div class="why">Look back at the steps above. You will get to practise it next.</div>'}</div></div>`;
+    const hint = $app.querySelector('#lHint'); if (hint) hint.classList.add('hide');
+    $app.querySelector('#lActions').innerHTML = `<button class="btn big" id="lDone">${nextLabel}${ico('arrow', 18)}</button>`;
+    on('#lDone', 'click', lessonFinished);
+    const d = $app.querySelector('#lDone'); if (d) d.focus({ preventScroll: true });
+  }
+  function lessonCheck() {
+    const input = $app.querySelector('#lA'), val = input.value.trim();
+    if (!val) { input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus(); return; }
+    const ok = M.check(LS.cards[LS.c].q, val);
+    input.disabled = true; const chk = $app.querySelector('#lCheck'); if (chk) chk.classList.add('hide');
+    lessonAfterTry(ok);
+  }
+  function lessonOp(sym) {
+    const q = LS.cards[LS.c].q, ok = sym === q.op;
+    $app.querySelectorAll('.opbtn').forEach((b) => {
+      b.disabled = true;
+      if (b.dataset.lop === sym) { b.classList.add(ok ? 'ok' : 'bad'); b.setAttribute('aria-pressed', 'true'); }
+      else if (b.dataset.lop === q.op && !ok) b.classList.add('right');
+    });
+    lessonAfterTry(ok, `<div>${ok ? `Yes, ${OPNAME[q.op]}.` : `This one needs ${OPNAME[q.op]} (${q.op}), not ${OPNAME[sym]}.`} ${esc(q.opWhy)}</div>${ok ? '' : `<div class="visual">${M.visuals.barModel(q.model)}</div>`}`);
   }
 
   function diagParentPanel() {

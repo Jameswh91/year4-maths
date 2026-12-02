@@ -323,6 +323,7 @@
     const d = L === 1 ? rnd(2, 6) : L === 2 ? rnd(2, 5) : rnd(3, 9);
     const parts = split(a);
     return Q(`${n(a)} × ${d} = ?`, a * d, {
+      meta: { kind: 'mul', a, d },
       explain: `Split ${n(a)} into ${parts.join(' + ')}:<br>${parts.map((p) => `${p} × ${d} = ${n(p * d)}`).join('<br>')}<br>Add them: ${parts.map((p) => n(p * d)).join(' + ')} = <b>${n(a * d)}</b>`,
     });
   }
@@ -334,10 +335,12 @@
     if (L >= 2 && U.chance(L === 3 ? 0.4 : 0.25)) {
       const r = rnd(1, dv - 1), t = dv * qn + r, thing = pick(['sweets', 'stickers', 'grapes', 'pencils']);
       return Q(`${n(t)} ${thing} are shared equally between <b>${dv}</b> children. How many are left over?`, r, {
+        meta: { kind: 'div', n: t, d: dv },
         explain: `${dv} × ${qn} = ${n(dv * qn)}. ${n(t)} − ${n(dv * qn)} = <b>${r}</b> left over (the remainder).`,
       });
     }
     return Q(`${n(dv * qn)} ÷ ${dv} = ?`, qn, {
+      meta: { kind: 'div', n: dv * qn, d: dv },
       explain: `Think of chunks of ${dv}: ${dv} × ${qn} = ${n(dv * qn)}, so ${n(dv * qn)} ÷ ${dv} = <b>${qn}</b>. Check by multiplying back.`,
     });
   }

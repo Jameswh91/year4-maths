@@ -69,16 +69,18 @@ npm test                        # both
 ```
 node tests/generators.test.js   # question generators
 node tests/logic.test.js        # times tables check, term mapping, rewards, review scheduler
-node tests/history.test.js      # progress log, baseline, journey figures, operation-vs-calculation, backup cleaning
+node tests/history.test.js      # progress log, baseline, journey figures, operation-vs-calculation, lessons, backup cleaning
+node tests/lessons.test.js      # mini-lessons: step builders checked against plain arithmetic, every lesson well formed
 ```
 
 `generators.test.js` also checks, for every word problem with the operation step, that the operation and bar model it names really produce the stored answer and that the picture does not print it. It generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text. `run-all.sh` repeats the date-based tests in time zones that have clock changes.
 
-**Browser tests** (`tests/browser/`, 63 of them, about a minute) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
+**Browser tests** (`tests/browser/`, 76 of them, about a minute) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
 
 - Every one of the 50 skills draws a question at level 1 and level 3 with no junk text (`undefined`, `NaN`), and the right answer is accepted.
 - A round start to finish: wrong answer, worked steps, similar question (recorded apart from her level), results, stopping part-way, levels moving up.
 - Check-ups, the times tables check (including the 6-second timeout), the workings pad, reporting a question.
+- Mini-lessons: offered after a check-up for weak skills, step-by-step cards, always skippable, nothing counted as practice, every pilot lesson played through on a laptop and a 320px phone, and the parent's before/since view.
 - Word problems: the answer box stays locked until an operation is chosen, a wrong choice shows the bar model (and never the answer) and still counts as a miss, the operation and calculation are recorded apart, similar questions are not counted, every kind of bar model fits a 320px phone, and the parent sees the reason.
 - Parent view: levels, backup download, restore (preview, add, replace, rejecting bad files), several learners, migrating an old save, and surviving a damaged one.
 - Privacy: the visit-counting script loads only on the public `vercel.app` site, never from a file, `localhost` or a home-network address, never when Do Not Track is on, never carries a learner's name, and the site works if it is blocked.
@@ -118,6 +120,21 @@ Most addition/subtraction and multiplication/division word problems are asked in
 - **Not every problem has the step.** A problem that needs two different operations (for example "buy 4 packets of 6 cards, give 5 away") is asked as before. Check-ups and the times tables check never show the step: they measure, they do not teach.
 - **For the parent:** on the Progress journey, a stuck word-problem skill says why ("Chose the wrong operation 4 of 6 times; when it was right, the calculation was right 2 of 2" or "Chose the right operation 5 of 6 times, but the calculation was wrong 4 of those 5"), with a tip that matches the cause, and a **Word problems** panel shows both figures for each skill. A reason is only given from at least 3 questions and tagged *early indication* under 10. The logic is `History.why` in `js/history.js`.
 - To give a word-problem template the step, wrap its question with `wp(Q(...), op, model, why)` in `js/skills-number.js`; `tests/generators.test.js` checks the operation and the model really produce the stored answer.
+
+## Mini-lessons (teaching before practice)
+
+After a check-up, a weak skill that has a lesson is offered a short one before the exercises: **Learn first**. Practising stays one click away, and every card has **Skip**. A lesson is a few cards:
+
+1. **The idea**, in a few plain sentences, usually with a picture (fraction bars, an area model, bar models).
+2. **Two worked examples**, each revealed **one step at a time** (tap "Next step"). Column subtraction walks through every exchange, including across zeros; division shows the chunks; place value and column addition show the counters chart.
+3. **Your turn**: one question with a hint on request. A wrong answer gets a kind message and the worked answer, and the lesson carries on to practice.
+
+- **Where it is offered:** the check-up results screen, and the check-up hub's "Practise these next" panel. Up to 3 lessons at a time, weakest skill first. It is not on the home screen or topic pages. An on-demand "show me how" button is an easy next step once the teaching has been reviewed.
+- **Pilot set (8 skills):** column addition, column subtraction, 10/100/1000 more or less, multiplying 2- and 3-digit numbers, dividing with chunks, equivalent fractions, adding and subtracting fractions, and choosing the operation in word problems. The teaching text is hand-written in `js/lessons.js` and is meant to be read and corrected by a teacher.
+- **Examples are generated,** from the same question generators as practice, so each lesson shows fresh, correct examples. The step-by-step builders for subtraction and division are checked against plain arithmetic on 30,000 random cases each.
+- **A lesson never counts as practice.** Answers inside a lesson are not first tries and cannot change her level, stars or streak. Finishing a lesson is logged per skill per day (skipping or stopping is not).
+- **For the parent:** the Progress journey has **Lessons: what happened next?**, showing first-try accuracy on each skill before the lesson and since, with early-indication tags and a plain note that it shows what followed a lesson, not that the lesson caused it.
+- To add a lesson, add an entry to `DEFS` in `js/lessons.js` (title, idea, hint, optional picture). If its explanation is not already step by step, add a step builder like `subSteps`.
 
 ## Find my gaps (check-ups)
 
@@ -184,6 +201,7 @@ Every feature had to serve one of these, in this order (the roadmap's table scor
 - **Small, reviewable pull requests.** One purpose each, merged to `main` (12 at the time of writing). The history reads as a sequence of decisions.
 - **Alignment before building.** Before each piece I answered questions about audience, priority and scope, then agreed the order. For example, I put CI and browser tests before more features, and put the printable report after the "why" data it needs.
 - **Evidence over enthusiasm.** The roadmap sits next to the code. It records what feedback came from where (a child, a parent, a former teacher and a general review), and it notes where I chose to wait: accounts and sync are on hold until losing data on one device actually hurts.
+- **Feedback changes the plan.** A friend who is a former teacher asked a simple question: "does it actually include any teaching?" It did not. Practice came with explanations only after a wrong answer. Mini-lessons became the next thing built, designed around her suggestion (a short lesson with examples after the check-up, before the exercises).
 - **A use-it-first pause.** The plan includes a stretch of real use before the next feature, so the next decision rests on what a child actually does rather than on a guess.
 
 ### Decisions that were mine, and why
@@ -198,11 +216,13 @@ Every feature had to serve one of these, in this order (the roadmap's table scor
 | Check-ups and the times tables check never show the step | They measure; they don't teach. |
 | No accounts, no tracking, progress stays on the device | It's a child's data. Backup and restore covers moving between devices. |
 | The "why" is only built for word problems so far | One honest, tested example before generalising. |
+| A lesson never counts as practice, and skipping is always allowed | Watching a lesson must not change a level, a streak or a star, and teaching should never block practice. |
+| Lessons start as a pilot of 8 skills, offered only after a check-up | Teaching content needs a teacher's eye; get the format right on a few before writing 50. |
 
 ### Quality gates
 - **Generated-question tests.** Every skill at every level, 400 questions each, checked for well-formedness, that the stored answer passes the checker, and (for core arithmetic) that it matches an independent calculation from the question text. Word problems also check that the operation and bar model they declare really produce the stored answer, and that the picture never prints it.
 - **Logic tests in six time zones**, because date arithmetic (streaks, the review schedule, weekly history) only goes wrong where clocks change.
-- **63 browser tests** driving the real site in Chromium: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
+- **76 browser tests** driving the real site in Chromium: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
 - **CI on every pull request** runs both suites. See [Tests](#tests).
 - **Break it on purpose.** After writing tests I had the app deliberately broken (four ways for the first browser suite, five for the word-problem feature) to check the tests noticed.
 
@@ -219,7 +239,7 @@ Claude wrote and refactored the code, the tests and the documentation, and it ra
 ### What is still unproven
 - **Real devices.** Tested on Chrome and emulated phone sizes. A real tablet, Safari, and finger or stylus input on the workings pad are not yet checked.
 - **Real use.** A few sessions so far. The levels, the question difficulty and the parent view haven't had sustained use.
-- **Content review.** The questions have not been reviewed by a teacher, and skills are not yet mapped to the national curriculum statements.
+- **Content review.** The questions and the 8 pilot lessons (hand-written teaching text, and worked-example steps that are computed and tested) have not been reviewed by a teacher, and skills are not yet mapped to the national curriculum statements. Whether the lessons actually help is also unproven: the parent view shows what followed a lesson, not that the lesson caused it.
 - **Accessibility.** Names, keyboard use and reduced motion are tested. A colour contrast audit and a screen reader pass are not.
 - **Structure.** `js/app.js` holds most of the screens (about 1,400 lines) and is only covered through the browser. The tests also reach into the app by wrapping the generators. If that structure changes, the test helper needs updating.
 
@@ -233,6 +253,7 @@ See [ROADMAP.md](ROADMAP.md). Next are a printable one-page report for parents' 
 - `js/skills-number.js`, `js/skills-other.js`: the question generators, one function per skill
 - `js/mtc.js`: times tables check questions, timings and tricky-fact tracking
 - `js/review.js`: the spaced review scheduler and the plan for Today's practice
+- `js/lessons.js`: the mini-lessons (teaching text, worked-example steps, step builders)
 - `js/support.js`: twin questions and worked place-value steps for the "learning from a mistake" flow
 - `js/diagnostic.js`: the check-up engine (which question next, and what each result means)
 - `js/history.js`: the progress log and the journey figures (pure logic)

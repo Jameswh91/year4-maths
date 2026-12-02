@@ -9,6 +9,7 @@
               sn,sc similar questions after a mistake ("after help") and how many were right
               l0,l  her level at the start and the end of the day
               st    check-up status set that day
+              ls    mini-lessons finished that day (a lesson is not a first try, so it never changes n or c)
               on,ow,cw  word problems with the operation step (first tries only): asked, wrong operation chosen, and
                     wrong calculation after the right operation. (Right-operation count is on - ow, so it is not stored.
                     A calculation after a wrong operation is not counted: she had been told the operation by then.)
@@ -79,6 +80,11 @@
     if (!opOk) e.ow = (e.ow || 0) + 1;
     else if (!calcOk) e.cw = (e.cw || 0) + 1;
   };
+  /* A finished mini-lesson on a skill. lvl = her level on it now (only used if this creates the day's entry). */
+  H.lesson = function (h, day, id, lvl) {
+    const e = ent(h, day, id, lvl || 1);
+    e.ls = (e.ls || 0) + 1;
+  };
   /* A similar question after a mistake */
   H.support = function (h, day, id, ok, lvl) {
     const e = ent(h, day, id, lvl);
@@ -118,6 +124,8 @@
         const e = src[id], n = int(e.n, 0, 10000, 0), sn = int(e.sn, 0, 10000, 0);
         const o = { n, c: Math.min(n, int(e.c, 0, 10000, 0)), sn, sc: Math.min(sn, int(e.sc, 0, 10000, 0)), l0: int(e.l0, 1, 3, 1), l: int(e.l, 1, 3, 1) };
         if (STATUSES.indexOf(e.st) !== -1) o.st = e.st;
+        const ls = int(e.ls, 0, 1000, 0);
+        if (ls) o.ls = ls;
         const on = Math.min(n, int(e.on, 0, 10000, 0));
         if (on) { const ow = Math.min(on, int(e.ow, 0, 10000, 0)); o.on = on; o.ow = ow; o.cw = Math.min(on - ow, int(e.cw, 0, 10000, 0)); }
         out[id] = o;
@@ -165,6 +173,7 @@
         const e = h.days[d][id];
         const p = per[id] || (per[id] = { all: blankSum(), w21: blankSum(), first: null, last: null });
         add(p.all, e); if (inR(d, w21)) add(p.w21, e);
+        if (e.ls && !p.lesson) p.lesson = d; // the first day a lesson was finished on this skill
         if (!p.first) p.first = { day: d, l0: e.l0 };
         p.last = { day: d, l: e.l };
         add(all, e); if (inR(d, w14)) add(recent, e); if (inR(d, p14)) add(prior, e);
@@ -222,8 +231,16 @@
     const ops = Object.keys(per).filter((id) => per[id].all.on > 0).sort()
       .map((id) => ({ id, on: per[id].all.on, ow: per[id].all.ow, cw: per[id].all.cw, why: H.why(per[id].all), recent: H.why(per[id].w21) }));
 
+    /* lessons: for each skill she has had a lesson on, first-try accuracy before the lesson day and since (that day
+       included, because practice usually follows the lesson). Not proof the lesson caused a change; just what happened. */
+    const lessons = Object.keys(per).filter((id) => per[id].lesson).sort().map((id) => {
+      const day = per[id].lesson, before = { n: 0, c: 0 }, after = { n: 0, c: 0 };
+      days.forEach((d) => { const e = h.days[d][id]; if (!e) return; const t = d < day ? before : after; t.n += e.n; t.c += e.c; });
+      return { id, day, before, after, early: after.n < H.EARLY_SKILL, statusFrom: h.base[id] ? h.base[id].status : null };
+    });
+
     const seedSkills = Object.keys(h.seed), seedN = seedSkills.reduce((a, id) => a + h.seed[id].n, 0);
-    return { since: h.start, activeDays, all, recent, prior, weeks, info, moved, stuck, byTopic, next, ops,
+    return { since: h.start, activeDays, all, recent, prior, weeks, info, moved, stuck, byTopic, next, ops, lessons,
       seed: { skills: seedSkills.length, n: seedN }, earlyAll: all.n < H.EARLY_ALL, earlyRecent: recent.n < H.EARLY_ALL || prior.n < H.EARLY_ALL };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

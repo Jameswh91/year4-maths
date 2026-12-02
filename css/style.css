@@ -584,3 +584,29 @@ details.fold > summary:focus-visible { outline: 3px solid color-mix(in srgb, var
 .opmsg .hint { margin: 4px 0 0; }
 .opnote { margin: 2px 0 4px; color: var(--ink-2); }
 .whyline { display: inline-block; margin-top: 4px; color: var(--ink-2); font-size: .92rem; }
+
+/* Mini-lessons */
+.hint.center { text-align: center; margin: 6px 0 0; }
+.qcard.lesson .qmeta { color: var(--brand-d); }
+.ltitle { margin: 4px 0 8px; font-size: 1.5rem; }
+.lbody p { font-size: 1.12rem; line-height: 1.5; margin: 0 0 10px; }
+.lbody .lrem { color: var(--ink-2); background: var(--brand-soft); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 1rem; }
+.lcues { margin: 0 0 10px; padding-left: 1.2em; font-size: 1.1rem; line-height: 1.5; }
+.lvisual { margin: 10px 0 4px; }
+.lfigs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.lfigs.col { flex-direction: column; align-items: stretch; }
+.lfig { margin: 0; }
+.lfig figcaption { text-align: center; color: var(--ink-2); font-weight: 700; margin-top: 2px; }
+.lop { font-size: 1.8rem; font-weight: 800; color: var(--muted); }
+.lkind { font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-d); margin-bottom: 4px; }
+.lsteps { margin: 10px 0 6px; padding: 0; list-style: none; counter-reset: ls; }
+.lstep { counter-increment: ls; position: relative; padding: 10px 12px 10px 46px; margin: 0 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); font-size: 1.05rem; line-height: 1.5; }
+.lstep::before { content: counter(ls); position: absolute; left: 12px; top: 10px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand-d); font-weight: 800; font-size: .85rem; }
+.lstep.new { border-color: var(--brand); background: var(--brand-soft); animation: lstepIn .25s ease-out; }
+@keyframes lstepIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lstep.new { animation: none; } }
+.lstep .visual { margin: 8px 0 0; }
+.lpic { margin: 8px 0; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--radius-sm); }
+.lpic > b { display: block; margin-bottom: 6px; color: var(--ink-2); }
+.lhint { margin: 10px 0; padding: 10px 14px; border-radius: var(--radius-sm); background: #fff8e6; border-left: 4px solid var(--warn); }
+.lfoot { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; }

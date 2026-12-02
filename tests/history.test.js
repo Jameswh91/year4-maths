@@ -212,5 +212,46 @@ const story = (h, skills = {}, diag = {}) => H.story(h, skills, diag, M.topics, 
   chk('backup: operation counts survive a backup and restore', file.ok && file.learners[0].skills[A].op.w === 5);
 })();
 
+/* ---------- mini-lessons ---------- */
+(function lessonLog() {
+  const h = H.create(TODAY, {}, {});
+  answers(h, day(-5), A, 5, 1);                 // before the lesson: 1 of 5 right
+  H.lesson(h, day(-3), A, 1);                    // the lesson
+  answers(h, day(-3), A, 4, 3);                  // practice the same day counts as "since"
+  answers(h, day(-1), A, 6, 5);
+  H.lesson(h, day(-1), Bk, 2);                   // a lesson on a skill never practised before
+  const e = h.days[day(-3)][A];
+  chk('lesson: recorded as seen, and it is not a first try', e.ls === 1 && e.n === 4 && e.c === 3, JSON.stringify(e));
+  chk('lesson: a lesson alone makes an entry with no questions', h.days[day(-1)][Bk].ls === 1 && h.days[day(-1)][Bk].n === 0 && h.days[day(-1)][Bk].l0 === 2);
+  H.lesson(h, day(-3), A, 1);
+  chk('lesson: seen twice in a day adds up', h.days[day(-3)][A].ls === 2);
+  const st = story(h);
+  const la = st.lessons.find((x) => x.id === A), lb = st.lessons.find((x) => x.id === Bk);
+  chk('story: before and since the first lesson day', la && la.day === day(-3) && la.before.n === 5 && la.before.c === 1 && la.after.n === 10 && la.after.c === 8, JSON.stringify(la));
+  chk('story: ten questions since the lesson is enough to stop being an early indication', la.early === false);
+  chk('story: a lesson with no practice since has an empty "since"', lb && lb.after.n === 0 && lb.before.n === 0 && lb.early === true);
+  chk('story: lessons are listed by skill', st.lessons.length === 2);
+  chk('story: no lessons means none listed', story(H.create(TODAY, {}, {})).lessons.length === 0);
+  chk('story: a lesson does not count as practice (accuracy and question totals unchanged)', st.all.n === 15 && st.all.c === 9, JSON.stringify([st.all.n, st.all.c]));
+  const base = H.create(TODAY, {}, { [A]: { status: 'gap', lvl: 1, ts: Date.now() } });
+  H.lesson(base, TODAY, A, 1);
+  chk('story: the check-up status before a lesson is carried along', story(base).lessons[0].statusFrom === 'gap');
+
+  const raw = { v: 1, start: TODAY, seed: {}, base: {}, days: {
+    [day(-1)]: { [A]: { n: 3, c: 1, sn: 0, sc: 0, l0: 1, l: 1, ls: 2 } },
+    [day(-2)]: { [A]: { n: 3, c: 1, sn: 0, sc: 0, l0: 1, l: 1, ls: 'lots' } },
+    [day(-3)]: { [A]: { n: 3, c: 1, sn: 0, sc: 0, l0: 1, l: 1, ls: -5 } },
+    [day(-4)]: { [A]: { n: 3, c: 1, sn: 0, sc: 0, l0: 1, l: 1, ls: 99999999 } },
+    [day(-5)]: { [A]: { n: 3, c: 1, sn: 0, sc: 0, l0: 1, l: 1 } },
+  } };
+  const clean = H.sanitize(raw, ids);
+  chk('sanitize: a sensible lesson count is kept', clean.days[day(-1)][A].ls === 2);
+  chk('sanitize: junk and negative lesson counts are dropped', !('ls' in clean.days[day(-2)][A]) && !('ls' in clean.days[day(-3)][A]));
+  chk('sanitize: a huge lesson count is clamped', clean.days[day(-4)][A].ls === 1000);
+  chk('sanitize: old history with no lessons loads unchanged', !('ls' in clean.days[day(-5)][A]) && clean.days[day(-5)][A].n === 3);
+  const back = H.sanitize(JSON.parse(JSON.stringify(h)), ids);
+  chk('sanitize: lessons survive a backup round trip', back.days[day(-3)][A].ls === 2 && back.days[day(-1)][Bk].ls === 1);
+})();
+
 console.log(failures ? failures + ' FAILED' : 'history tests passed');
 process.exit(failures ? 1 : 0);

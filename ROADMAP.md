@@ -15,7 +15,7 @@ Every feature should serve one of these. Where we are:
 | | Have | Gap |
 |---|---|---|
 | **1. Identify** | Adaptive "Find my gaps" check-ups; Weak spots from recent accuracy; first-try answers kept apart from answers after help; skills that slip are caught by review; **for word problems, the operation and the calculation are recorded apart, so a stuck skill says why**; small samples are tagged as early indications | The *why* only exists for word problems (two skills, 10 templates). Other skills still say *which* but not *why*. Few questions per skill in a check-up |
-| **2. Build** | Adaptive levels 1 to 3; worked steps and a similar question after a mistake; Today's practice with spaced review; workings pad | Only three levels. No structured path for a weak skill (teach, then guided, then independent, then mixed, then review). Worked steps for few skills |
+| **2. Build** | Adaptive levels 1 to 3; **short lessons (idea, two worked examples, your turn) before practising a weak skill**; worked steps and a similar question after a mistake; Today's practice with spaced review; workings pad | Lessons exist for 8 skills only, are offered only after a check-up, and have not been reviewed by a teacher. Only three levels. No guided step between a lesson and independent practice |
 | **3. Document** | Progress log (per skill per day) and a **Progress journey** page: weekly chart, what moved, what is stuck, what to do next, start vs now by topic. The first check-up is kept as the baseline. Parent view tables for the detail | Nothing printable yet. History only starts from the day this shipped (older practice is one approximate starting point). The story is about skills, not yet about *why* a skill is stuck |
 
 **The foundation for pillar 3 is the progress log** (a compact record per skill per day: first tries and right, after-help, level, check-up status), now built. On top of it: the progress story (built), and next a one-page report for parents' evening.
@@ -26,6 +26,10 @@ Every feature should serve one of these. Where we are:
 A single page for parents' evening built from the progress journey: where she started, what moved, what is stuck, the next step. Print-friendly and saved as a PDF from the browser. The data is already there.
 
 ## Learning
+
+- **Lessons: teacher review, then the rest.** A teacher reads the 8 pilot lessons (wording, method, examples) and the format is adjusted before more are written. Then lessons for the other skills, in the order children struggle most.
+- **Lessons on demand.** A "Show me how" button on topic pages and during practice, once the content has been reviewed.
+- **A guided step after the lesson.** A few practice questions with hints available, before fully independent ones.
 
 - **More worked-step pictures.** The place value chart covers place value more/less and column add/subtract. Next: fractions as bars, times tables as arrays, bar models for word problems.
 - **Operation step: next.** More word-problem templates (fractions, money, measures, time), two-step problems asked as two operation steps, pairing `6 × 4 = 24` with "24 stickers shared between 6 children", and the bar model as a hint on request or on the workings pad.
@@ -74,6 +78,7 @@ A single page for parents' evening built from the progress journey: where she st
 - Backup and restore, and a Report button for bad questions
 - Worked steps and a similar question after a mistake
 - Spaced review: "Today's practice" brings skills back after a day, a week, two weeks and two months
+- Mini-lessons: a short lesson (idea, two worked examples revealed a step at a time, your turn) offered after a check-up for weak skills, 8 pilot skills, never counted as practice, with a before/since view for the parent. Suggested by a teacher friend
 - Choose the operation: word problems in two steps (operation, then calculation), a bar model for a wrong choice, the two parts recorded apart, and a "why" on stuck word-problem skills in the Progress journey
 - Progress log and progress journey: history per skill per day, the first check-up kept as the baseline, and a parent page showing the trend, what moved, what is stuck and what to do next
 - Browser tests in the repo (42, all 50 skills, phone to laptop widths) and automatic checks on every pull request. The first run found three real bugs, now fixed: the Parent view and the Progress journey scrolled sideways on phones, and the progress bar did not tell screen readers how far through she was
