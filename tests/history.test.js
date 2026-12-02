@@ -1,0 +1,160 @@
+/* Run with:  node tests/history.test.js
+   Tests the progress history: logging, seeding, the first-check-up baseline, the story, and cleaning untrusted data. */
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const dir = path.join(__dirname, '..', 'js');
+['core.js', 'visuals.js', 'support.js', 'skills-number.js', 'skills-other.js', 'mtc.js', 'diagnostic.js', 'scheme.js', 'rewards.js', 'flags.js', 'review.js', 'history.js', 'backup.js']
+  .forEach((f) => vm.runInThisContext(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f }));
+const M = globalThis.Maths, H = M.history, R = M.review, B = M.backup;
+let failures = 0;
+const chk = (name, cond, extra) => { if (!cond) { failures++; console.log('FAIL', name, extra || ''); } };
+const ids = new Set(); M.topics.forEach((t) => t.skills.forEach((s) => ids.add(s.id)));
+const [A, Bk, C] = [...ids]; // three real skill ids
+const TODAY = '2026-03-18'; // a Wednesday
+const day = (n) => R.addDays(TODAY, n);
+/* log k first-try answers, the first `right` of them right */
+const answers = (h, d, id, k, right, before = 1, after = 1) => { for (let i = 0; i < k; i++) H.answer(h, d, id, i < right, before, after); };
+const story = (h, skills = {}, diag = {}) => H.story(h, skills, diag, M.topics, TODAY);
+
+/* ---------- create and seed ---------- */
+(function seeding() {
+  const h = H.create(TODAY, { [A]: { n: 20, c: 15, lvl: 2 }, [Bk]: { n: 0, c: 0, lvl: 1 } }, { [A]: { status: 'secure', lvl: 2, ts: new Date(2026, 1, 3, 15).getTime() } });
+  chk('create: seeds only skills that were practised', Object.keys(h.seed).join() === A && h.seed[A].n === 20 && h.seed[A].c === 15 && h.seed[A].lvl === 2);
+  chk('create: existing check-up becomes an approximate baseline on its own day', h.base[A].status === 'secure' && h.base[A].day === '2026-02-03' && h.base[A].approx === true, JSON.stringify(h.base));
+  chk('create: starts today with no days', h.start === TODAY && Object.keys(h.days).length === 0);
+  const e = H.create(TODAY, {}, {});
+  chk('create: a new learner has an empty seed', Object.keys(e.seed).length === 0 && Object.keys(e.base).length === 0);
+  const bad = H.create(TODAY, { [A]: { n: 5, c: 99 } }, { [A]: { status: 'nonsense' } });
+  chk('create: clamps c to n, ignores unknown status', bad.seed[A].c === 5 && !bad.base[A]);
+})();
+
+/* ---------- writing ---------- */
+(function writing() {
+  const h = H.create(TODAY, {}, {});
+  answers(h, TODAY, A, 4, 3, 1, 2);
+  H.support(h, TODAY, A, true, 2); H.support(h, TODAY, A, false, 2);
+  const e = h.days[TODAY][A];
+  chk('answer: counts first tries and right', e.n === 4 && e.c === 3);
+  chk('answer: level at start and end of day', e.l0 === 1 && e.l === 2);
+  chk('support: kept apart from first tries', e.sn === 2 && e.sc === 1 && e.n === 4);
+  H.checkup(h, TODAY, Bk, 'gap', 2, 1);
+  chk('checkup: first result is the baseline', h.base[Bk].status === 'gap' && h.base[Bk].lvl === 1 && h.base[Bk].day === TODAY && !h.base[Bk].approx);
+  chk('checkup: status recorded but no first tries', h.days[TODAY][Bk].st === 'gap' && h.days[TODAY][Bk].n === 0);
+  H.checkup(h, day(10), Bk, 'secure', 1, 2);
+  chk('checkup: a retake never replaces the baseline', h.base[Bk].status === 'gap' && h.base[Bk].day === TODAY);
+  H.level(h, day(11), C, 3);
+  chk('level: set by hand is logged without answers', h.days[day(11)][C].l === 3 && h.days[day(11)][C].n === 0);
+  // pruning keeps the newest days
+  const p = H.create('2030-01-01', {}, {});
+  for (let i = 0; i < H.MAX_DAYS + 30; i++) H.answer(p, R.addDays('2027-01-01', i), A, true, 1, 1);
+  const keys = Object.keys(p.days).sort();
+  chk('prune: capped at MAX_DAYS, oldest dropped', keys.length === H.MAX_DAYS && keys[0] === R.addDays('2027-01-01', 30) && keys[keys.length - 1] === R.addDays('2027-01-01', H.MAX_DAYS + 29), keys.length);
+})();
+
+/* ---------- the story ---------- */
+(function storyTests() {
+  const h = H.create(TODAY, {}, {});
+  chk('story: empty history is quiet', story(h).all.n === 0 && story(h).moved.length === 0 && story(h).stuck.length === 0 && story(h).next === null);
+
+  // overall windows: last 14 days vs the 14 before
+  answers(h, day(-2), A, 10, 8);   // recent: 8/10
+  answers(h, day(-20), A, 10, 5);  // prior: 5/10
+  answers(h, day(-40), A, 10, 10); // older, outside both windows
+  let st = story(h);
+  chk('story: recent window', st.recent.n === 10 && st.recent.c === 8 && st.recent.acc === 0.8, JSON.stringify(st.recent));
+  chk('story: prior window', st.prior.n === 10 && st.prior.c === 5, JSON.stringify(st.prior));
+  chk('story: totals and active days', st.all.n === 30 && st.activeDays === 3);
+  chk('story: window edges (13 days back is in, 14 is prior)', (() => {
+    const g = H.create(TODAY, {}, {}); answers(g, day(-13), A, 1, 1); answers(g, day(-14), A, 1, 0);
+    const s = story(g); return s.recent.n === 1 && s.prior.n === 1 && s.recent.c === 1 && s.prior.c === 0;
+  })());
+
+  // weeks: Monday start, 12 of them, ending with this week
+  chk('story: 12 weeks ending this week, starting on Mondays', st.weeks.length === 12 && st.weeks[11].start === '2026-03-16' && st.weeks.every((w) => new Date(w.start.replace(/-/g, '/')).getDay() === 1));
+  chk('story: weekly buckets add up', (() => {
+    const g = H.create(TODAY, {}, {});
+    answers(g, '2026-03-16', A, 2, 2); answers(g, '2026-03-22', A, 2, 1); // Mon and Sun of this week
+    answers(g, '2026-03-15', A, 3, 3);                                    // the Sunday before
+    const s = story(g); return s.weeks[11].n === 4 && s.weeks[11].c === 3 && s.weeks[10].n === 3 && s.weeks[10].c === 3 && s.weeks[9].acc === null;
+  })());
+
+  // moved up: level rose from the start (baseline from a check-up), with practice behind it
+  const m = H.create(TODAY, {}, {});
+  H.checkup(m, day(-30), A, 'building', 1, 1);
+  answers(m, day(-5), A, 8, 7, 1, 2);
+  const mv = story(m, { [A]: { lvl: 2 } }, { [A]: { status: 'building' } });
+  chk('moved: level above the check-up start', mv.moved.length === 1 && mv.moved[0].id === A && mv.moved[0].start === 1 && mv.moved[0].now === 2);
+  // a level set by hand is not progress
+  const hand = H.create(TODAY, {}, {}); H.checkup(hand, day(-30), A, 'gap', 1, 1); H.level(hand, day(-2), A, 3);
+  chk('moved: a level set by hand is not counted', story(hand, { [A]: { lvl: 3 } }, { [A]: { status: 'gap' } }).moved.length === 0);
+  // a better retake counts
+  const rt = H.create(TODAY, {}, {}); H.checkup(rt, day(-30), A, 'gap', 1, 1); H.checkup(rt, day(-2), A, 'secure', 1, 2);
+  chk('moved: a better later check-up counts', story(rt, { [A]: { lvl: 2 } }, { [A]: { status: 'secure' } }).moved.length === 1);
+  // seed level is the start when there is no check-up
+  const sd = H.create(TODAY, { [A]: { n: 12, c: 6, lvl: 1 } }, {}); answers(sd, day(-3), A, 6, 6, 1, 2);
+  const sdm = story(sd, { [A]: { lvl: 2 } }, {});
+  chk('moved: starts from the seeded level when there is no check-up', sdm.moved.length === 1 && sdm.moved[0].start === 1 && sdm.moved[0].now === 2);
+  chk('story: seed shown separately and not in the totals', sdm.seed.n === 12 && sdm.seed.skills === 1 && sdm.all.n === 6);
+
+  // stuck: needs enough questions, over enough days, under the accuracy line, inside 21 days
+  const sk = (k, right, d = [-1]) => { const g = H.create(TODAY, {}, {}); d.forEach((x) => answers(g, day(x), A, k / d.length, right / d.length)); return story(g, { [A]: { lvl: 1 } }); };
+  chk('stuck: 8 questions, 3 right over 2 days', sk(8, 3, [-1, -3]).stuck.length === 1);
+  chk('stuck: not on a single day', sk(8, 3, [-1]).stuck.length === 0);
+  chk('stuck: not with too few questions', sk(4, 0, [-1, -3]).stuck.length === 0);
+  chk('stuck: not when she is getting them right', sk(8, 6, [-1, -3]).stuck.length === 0);
+  chk('stuck: old struggles drop away after 3 weeks', (() => { const g = H.create(TODAY, {}, {}); answers(g, day(-21), A, 4, 0); answers(g, day(-22), A, 4, 0); return story(g).stuck.length === 0; })());
+  const early = sk(8, 3, [-1, -3]).stuck[0];
+  chk('stuck: small samples are flagged as early', early.early === true && early.w21.n === 8);
+
+  // next: the stuck skill wins; else an untouched check-up gap; else nothing
+  const nx = H.create(TODAY, {}, {}); answers(nx, day(-1), A, 4, 1); answers(nx, day(-3), A, 4, 1);
+  H.support(nx, day(-1), A, true, 1); H.support(nx, day(-1), A, false, 1);
+  const n1 = story(nx, { [A]: { lvl: 1 } }, { [Bk]: { status: 'gap', lvl: 1 } }).next;
+  chk('next: a stuck skill comes first, with after-help figures', n1 && n1.kind === 'stuck' && n1.id === A && n1.sn === 2 && n1.sc === 1, JSON.stringify(n1 && n1.kind));
+  const n2 = story(H.create(TODAY, {}, {}), {}, { [Bk]: { status: 'gap', lvl: 1 }, [C]: { status: 'building', lvl: 1 } }).next;
+  chk('next: otherwise the weakest untouched check-up skill', n2 && n2.kind === 'untouched' && n2.id === Bk && n2.status === 'gap');
+  const touched = H.create(TODAY, {}, {}); answers(touched, day(-2), Bk, 4, 4);
+  chk('next: a gap she has since practised is not nagged about', story(touched, {}, { [Bk]: { status: 'gap', lvl: 1 } }).next === null);
+  chk('next: nothing when there is nothing to say', story(H.create(TODAY, {}, {}), {}, { [A]: { status: 'strong', lvl: 3 } }).next === null);
+
+  // topics
+  const tp = story(m, { [A]: { lvl: 2 } }, { [A]: { status: 'building' } }).byTopic;
+  const owner = M.topics.find((t) => t.skills.some((s) => s.id === A)).id;
+  const row = tp.find((t) => t.id === owner);
+  chk('byTopic: average level start and now, moved count', row.known === 1 && row.from === 1 && row.to === 2 && row.up === 1, JSON.stringify(row));
+  chk('byTopic: topics without data show no average', tp.filter((t) => t.id !== owner).every((t) => t.known === 0 && t.from === null));
+  chk('early: overall flag follows the sample size', story(m).earlyAll === true);
+})();
+
+/* ---------- untrusted data ---------- */
+(function untrusted() {
+  const h = H.create(TODAY, {}, {}); answers(h, day(-1), A, 5, 4, 1, 2); H.support(h, day(-1), A, true, 2); H.checkup(h, day(-2), Bk, 'gap', 1, 1);
+  const copy = H.sanitize(JSON.parse(JSON.stringify(h)), ids);
+  chk('sanitize: a good history round-trips', require('util').isDeepStrictEqual(copy, h), JSON.stringify(copy).slice(0, 200));
+  chk('sanitize: missing or wrong-shaped data gives null', [undefined, null, 5, 'x', [], {}, { days: {}, base: {}, seed: {}, start: 'nope' }, { days: [], base: {}, seed: {}, start: TODAY }].every((v) => H.sanitize(v, ids) === null));
+  const evil = JSON.parse(`{"v":1,"start":"${TODAY}","seed":{"${A}":{"n":"9","c":1000,"lvl":9},"nope":{"n":3,"c":3,"lvl":1}},"base":{"${A}":{"status":"strong","lvl":7,"day":"2026-01-02","approx":"yes"},"${Bk}":{"status":"__proto__","lvl":1,"day":"2026-01-02"}},
+    "days":{"${day(-1)}":{"${A}":{"n":5,"c":99,"sn":-4,"sc":2,"l0":0,"l":99,"st":"hax"},"constructor":{"n":1},"__proto__":{"n":1},"zzz":{"n":9}},"2026-13-45x":{"${A}":{"n":1}},"__proto__":{"${A}":{"n":1}}}}`);
+  const clean = H.sanitize(evil, ids), e = clean.days[day(-1)][A];
+  chk('sanitize: clamps numbers, c never above n', e.n === 5 && e.c === 5 && e.sn === 0 && e.sc === 0 && e.l0 === 1 && e.l === 3 && e.st === undefined, JSON.stringify(e));
+  chk('sanitize: unknown skills and days dropped', Object.keys(clean.days[day(-1)]).join() === A && Object.keys(clean.days).join() === day(-1) && !('nope' in clean.seed));
+  chk('sanitize: seed and base clamped, bad status dropped, approx must be exactly true', clean.seed[A].n === 9 && clean.seed[A].c === 9 && clean.seed[A].lvl === 3 && clean.base[A].lvl === 3 && !('approx' in clean.base[A]) && !clean.base[Bk]);
+  chk('sanitize: no prototype pollution', ({}).n === undefined && !Object.prototype.hasOwnProperty.call(clean.days, '__proto__'));
+  const many = { v: 1, start: TODAY, seed: {}, base: {}, days: {} };
+  for (let i = 0; i < H.MAX_DAYS + 50; i++) many.days[R.addDays('2027-01-01', i)] = { [A]: { n: 1, c: 1, sn: 0, sc: 0, l0: 1, l: 1 } };
+  chk('sanitize: keeps only the newest MAX_DAYS', Object.keys(H.sanitize(many, ids).days).length === H.MAX_DAYS);
+})();
+
+/* ---------- backups carry the history ---------- */
+(function backups() {
+  const profile = B.sanitizeProfile({ name: 'Ada', skills: { [A]: { lvl: 2, n: 10, c: 7, streak: 0, recent: [1, 0, 1] } }, diag: { skills: { [A]: { status: 'secure', lvl: 2, ts: Date.now() } } } });
+  chk('backup: an old backup without history gets one seeded from its totals', profile.hist && profile.hist.seed[A] && profile.hist.seed[A].n === 10 && profile.hist.base[A].approx === true);
+  answers(profile.hist, day(-1), A, 3, 2);
+  const file = B.stringify(B.make([profile], []));
+  const back = B.parse(file);
+  chk('backup: history survives a backup and restore', back.ok && back.learners[0].hist.days[day(-1)][A].n === 3 && back.learners[0].hist.seed[A].n === 10);
+  const tampered = JSON.parse(file); tampered.learners[0].hist = { days: 'oops' };
+  const rep = B.parse(JSON.stringify(tampered));
+  chk('backup: a damaged history is replaced, the rest of the backup still restores', rep.ok && rep.learners[0].skills[A].n === 10 && rep.learners[0].hist.seed[A].n === 10 && Object.keys(rep.learners[0].hist.days).length === 0);
+})();
+
+console.log(failures ? failures + ' FAILED' : 'history tests passed');
+process.exit(failures ? 1 : 0);

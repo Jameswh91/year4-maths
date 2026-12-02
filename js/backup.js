@@ -65,6 +65,8 @@
       if (STATUSES.indexOf(d.status) === -1) return;
       p.diag.skills[id] = { status: d.status, lvl: int(d.lvl, 1, 3, 1), ts: int(d.ts, 0, 4102444800000, 0) };
     });
+    // the progress history; backups made before it existed get a fresh one seeded from the totals above
+    p.hist = (M.history && M.history.sanitize(raw.hist, ids)) || (M.history ? M.history.create(M.review.dayKey(new Date()), p.skills, p.diag.skills) : undefined);
     return p;
   };
 
