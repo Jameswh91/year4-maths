@@ -918,6 +918,7 @@
     on('#pvDiag', 'click', diagHub);
     on('#pvToday', 'click', goToday);
     on('#pvJourney', 'click', journey);
+    on('#pvReport', 'click', report);
     onAll('.lvlsel', 'change', (el) => { if (!el.dataset.lvl) return; /* the term picker shares this class */ const r = rec(el.dataset.lvl); r.lvl = Number(el.value); r.streak = 0; HX.level(store.hist, today(), el.dataset.lvl, r.lvl); save(); });
     on('#weak', 'click', () => start('Weak spots', weakPool()));
     on('#saveName', 'click', () => { store.name = $app.querySelector('#nm').value.trim(); save(); parentView(); });
@@ -941,19 +942,19 @@
       ? 'History starts filling in as she practises: where she started, what has moved, what is stuck and what to do next.'
       : `Practised on <b>${st.activeDays}</b> day${st.activeDays === 1 ? '' : 's'} since ${dayText(st.since)} · <b>${st.moved.length}</b> skill${st.moved.length === 1 ? '' : 's'} moved up · <b>${st.stuck.length}</b> stuck.`;
     return `<div class="panel" id="journeyPanel"><h2 class="ptitle">Progress journey</h2><p>${line}</p>
-      <button class="btn" id="pvJourney">${ico('trend', 18)}Open the journey</button></div>`;
+      <div class="cta-row" style="margin:8px 0 0"><button class="btn" id="pvJourney">${ico('trend', 18)}Open the journey</button>${st.all.n ? `<button class="btn ghost" id="pvReport">${ico('download', 18)}Printable report</button>` : ''}</div></div>`;
   }
 
   /* weekly first-try accuracy as bars: one series, so no legend; the table below gives the exact figures */
-  function weeksChart(weeks) {
+  function weeksChart(weeks, compact) {
     const label = (w) => w.n ? `Week of ${dayText(w.start)}: ${pct(w.acc)} right first time (${w.c} of ${w.n})` : `Week of ${dayText(w.start)}: no questions`;
     const cols = weeks.map((w) => `<div class="jcol" role="listitem" title="${esc(label(w))}" aria-label="${esc(label(w))}">${w.n ? `<i class="jbar${w.n < 5 ? ' early' : ''}" style="height:${Math.max(2, Math.round(w.acc * 100))}%"></i>` : ''}</div>`).join('');
     const xs = weeks.map((w, i) => `<span>${(weeks.length - 1 - i) % 2 === 0 ? dayText(w.start) : ''}</span>`).join('');
     return `<div class="jchart"><div class="jy" aria-hidden="true"><span>100%</span><span>50%</span><span>0</span></div>
       <div><div class="jplot" role="list" aria-label="Right first time, week by week">${cols}</div><div class="jx" aria-hidden="true">${xs}</div></div></div>
       <p class="hint">Right first time, week by week (weeks start on Monday). Paler bars are weeks with fewer than 5 questions: a rough guide only.</p>
-      <details class="jtable"><summary>Show as a table</summary><div class="tablewrap"><table class="stats"><thead><tr><th>Week of</th><th>Questions</th><th>Right first time</th></tr></thead><tbody>${weeks.slice().reverse().map((w) =>
-        `<tr><td>${dayText(w.start)}</td><td>${w.n || '–'}</td><td>${w.n ? pct(w.acc) + ' (' + w.c + ')' : '–'}</td></tr>`).join('')}</tbody></table></div></details>`;
+      ${compact ? '' : `<details class="jtable"><summary>Show as a table</summary><div class="tablewrap"><table class="stats"><thead><tr><th>Week of</th><th>Questions</th><th>Right first time</th></tr></thead><tbody>${weeks.slice().reverse().map((w) =>
+        `<tr><td>${dayText(w.start)}</td><td>${w.n || '–'}</td><td>${w.n ? pct(w.acc) + ' (' + w.c + ')' : '–'}</td></tr>`).join('')}</tbody></table></div></details>`}`;
   }
 
   /* One plain sentence on why a word-problem skill is going wrong, from H.why (null when there is not enough to say) */
@@ -1056,7 +1057,8 @@
     set(`
       <button class="back" id="back">${ico('back', 18)}<span>Parent view</span></button>
       ${pageHead(ico('trend', 26), 'Progress journey', esc(store.name || 'This learner') + ': where she started, what has moved and what to do next', '#12a35e')}
-      <div class="panel" id="journeyHead"><h2 class="ptitle">How it is going</h2>${head}${st.all.n ? weeksChart(st.weeks) : ''}${seedNote}</div>
+      <div class="panel" id="journeyHead"><h2 class="ptitle">How it is going</h2>${head}${st.all.n ? weeksChart(st.weeks) : ''}${seedNote}
+        ${st.all.n ? `<div class="cta-row" style="margin:8px 0 0"><button class="btn ghost" id="jReport">${ico('download', 18)}Printable report for parents' evening</button></div>` : ''}</div>
       <div class="panel"><h2 class="ptitle">What to do next</h2>${nextBox}</div>
       <div class="panel"><h2 class="ptitle">What has moved</h2>${movedList}</div>
       <div class="panel"><h2 class="ptitle">What is stuck</h2>${stuckList}</div>
@@ -1070,6 +1072,66 @@
     on('#back', 'click', parentView);
     on('#jPractise', 'click', () => start(SK[nx.id].skill.name, [nx.id]));
     on('#pvToday2', 'click', goToday);
+    on('#jReport', 'click', report);
+  }
+
+
+  /* ---------- PRINTABLE REPORT (one page for parents' evening) ---------- */
+  const longDay = (key) => new Date(key.replace(/-/g, '/')).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  /* While the report is open the PDF/print file is named after the learner and the date */
+  let printTitle = null;
+  window.addEventListener('beforeprint', () => { if (screen.name === 'report') { printTitle = document.title; document.title = (store.name || 'Learner') + ' - Year 4 maths progress report - ' + today(); } });
+  window.addEventListener('afterprint', () => { if (printTitle !== null) { document.title = printTitle; printTitle = null; } });
+
+  function report() {
+    stopMtc();
+    screen = { name: 'report' };
+    const st = story(), who = store.name ? esc(store.name) : 'This learner', lvlTxt = (x) => x == null ? '–' : x.toFixed(1);
+    const lvl = (x) => (x == null ? '' : 'Level ' + x);
+    let summary;
+    if (!st.all.n) {
+      summary = `<p>No practice has been recorded since tracking began on <b>${longDay(st.since)}</b>, so there is nothing to report yet.</p>`;
+    } else {
+      const d = st.recent.n && st.prior.n ? Math.round((st.recent.acc - st.prior.acc) * 100) : null;
+      const cmp = d == null ? '' : ` ${Math.abs(d) < 3 ? 'About the same as' : d > 0 ? 'Up from' : 'Down from'} <b>${pct(st.prior.acc)}</b> in the 2 weeks before.`;
+      summary = `<p>Since <b>${longDay(st.since)}</b>, ${who} has practised on <b>${plural(st.activeDays, 'day')}</b> and answered <b>${plural(st.all.n, 'question')}</b> first time, <b>${pct(st.all.acc)}</b> right.${st.earlyAll ? ' ' + earlyTag : ''}</p>
+        <p>${st.recent.n ? `In the last 2 weeks: <b>${pct(st.recent.acc)}</b> right first time (${plural(st.recent.n, 'question')}).${cmp}${st.earlyRecent ? ' ' + earlyTag : ''}` : 'Nothing practised in the last 2 weeks.'}</p>`;
+    }
+    const topicRows = st.byTopic.filter((t) => t.known).map((t) => `<tr><td>${t.icon} ${esc(t.title)}</td><td>${lvlTxt(t.from)} <span aria-hidden="true">→</span><span class="vh"> to </span> ${lvlTxt(t.to)}</td><td>${t.up}</td></tr>`).join('');
+    const MAXM = 5, MAXS = 4;
+    const moved = st.moved.length ? `<ul class="review">${st.moved.slice(0, MAXM).map((x) => {
+      const bits = [];
+      if (x.start != null && x.now != null && x.now > x.start && x.n > 0) bits.push(`${lvl(x.start)} → ${lvl(x.now)}`);
+      if (x.statusFrom && x.statusTo && x.statusFrom !== x.statusTo && D.STATUS[x.statusTo].rank > D.STATUS[x.statusFrom].rank) bits.push(`check-up: ${D.STATUS[x.statusFrom].label} → ${D.STATUS[x.statusTo].label}`);
+      return `<li><span class="mark y">${ico('check', 16)}</span><div>${esc(SK[x.id].skill.name)} <small>· ${bits.join(' · ')}</small>${x.early ? ' ' + earlyTag : ''}</div></li>`;
+    }).join('')}</ul>${st.moved.length > MAXM ? `<p class="hint">And ${st.moved.length - MAXM} more.</p>` : ''}` : '<p>Nothing has moved up yet.</p>';
+    const stuck = st.stuck.length ? `<ul class="review">${st.stuck.slice(0, MAXS).map((x) =>
+      `<li><span class="mark a">~</span><div>${esc(SK[x.id].skill.name)} <small>· ${x.w21.c} of ${x.w21.n} right first time in the last 3 weeks (${pct(x.w21.c / x.w21.n)})</small>${x.w21.n < HX.EARLY_SKILL ? ' ' + earlyTag : ''}${whyHTML(HX.why(x.w21))}</div></li>`).join('')}</ul>${st.stuck.length > MAXS ? `<p class="hint">And ${st.stuck.length - MAXS} more.</p>` : ''}`
+      : '<p>Nothing is stuck right now.</p>';
+    const nx = st.next;
+    const next = nx && nx.kind === 'stuck'
+      ? `<p><b>${esc(SK[nx.id].skill.name)}</b>: ${nx.w21.c} of ${nx.w21.n} right first time over the last 3 weeks.${nx.w21.n < HX.EARLY_SKILL ? ' ' + earlyTag : ''}</p>${whyTip(HX.why(nx.w21))}`
+      : nx ? `<p><b>${esc(SK[nx.id].skill.name)}</b> was marked <b>${D.STATUS[nx.status].label}</b> in the check-up and has had little practice in the last 3 weeks.</p>`
+      : '<p>Nothing stands out. Keep going with a little regular practice.</p>';
+
+    set(`
+      <div class="noprint reportbar">
+        ${backBtn('Progress journey')}
+        <button class="btn" id="rPrint">${ico('download', 18)}Print or save as PDF</button>
+      </div>
+      <p class="hint noprint">This is how the page will look on paper (A4). In the print window choose "Save as PDF" to keep a copy.</p>
+      <article class="report" id="report" aria-label="Progress report">
+        <header class="rhead"><div><h1>Year 4 maths: progress report</h1><p class="rwho"><b>${who}</b></p></div><p class="rdate">${longDay(today())}</p></header>
+        <section>${summary}${st.all.n ? weeksChart(st.weeks, true) : ''}</section>
+        ${topicRows ? `<section><h2>Where it started, and now</h2>
+          <table class="stats"><thead><tr><th>Topic</th><th>Average level, start → now</th><th>Skills moved up</th></tr></thead><tbody>${topicRows}</tbody></table>
+          <p class="hint">Levels run from 1 to 3; a higher level means harder questions. "Start" is the first check-up result for a skill, or the level when practice began.</p></section>` : ''}
+        <div class="rcols"><section><h2>What has moved</h2>${moved}</section><section><h2>What is stuck</h2>${stuck}</section></div>
+        <section><h2>Suggested next step</h2>${next}</section>
+        <footer class="rfoot">First-try answers only. "Early indication" means fewer questions than we would want for a firm conclusion. Recorded from ${longDay(st.since)} on one device; this is practice, not an assessment.</footer>
+      </article>`);
+    on('#back', 'click', journey);
+    on('#rPrint', 'click', () => window.print());
   }
 
 
