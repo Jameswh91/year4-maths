@@ -60,7 +60,6 @@ A single page for parents' evening built from the progress journey: where she st
 
 ## Quality
 
-- Put the browser tests (currently scratch scripts) in the repo with automatic checks on each pull request.
 - A teacher's look over the generated questions, and a coverage map from each skill to the national curriculum statements.
 - Use the **Report** button on real use and fix what it turns up.
 - **Hold:** accounts and sync across devices. It would mean storing a child's data online; only worth it if progress being stuck on one device really hurts. Backup and restore covers the common need for now.
@@ -75,3 +74,4 @@ A single page for parents' evening built from the progress journey: where she st
 - Worked steps and a similar question after a mistake
 - Spaced review: "Today's practice" brings skills back after a day, a week, two weeks and two months
 - Progress log and progress journey: history per skill per day, the first check-up kept as the baseline, and a parent page showing the trend, what moved, what is stuck and what to do next
+- Browser tests in the repo (42, all 50 skills, phone to laptop widths) and automatic checks on every pull request. The first run found three real bugs, now fixed: the Parent view and the Progress journey scrolled sideways on phones, and the progress bar did not tell screen readers how far through she was
