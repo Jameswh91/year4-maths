@@ -875,6 +875,7 @@
       ${backBtn('Back')}
       ${pageHead(ico('user', 26), 'Parent view', 'Progress is saved in this browser on this device only.', '#4263eb')}
       ${noticeHTML()}
+      ${recoCard()}
       ${journeyTeaser()}
       <div class="panel"><h2 class="ptitle">Needs most practice</h2>
         ${weak.length ? `<p>${weak.slice(0, 6).map((id) => `<span class="chip">${esc(SK[id].skill.name)} · ${store.skills[id] && store.skills[id].n >= 2 ? Math.round(recentAcc(store.skills[id]) * 100) + '%' : 'needed help in a lesson'}</span>`).join('')}</p>
@@ -918,6 +919,7 @@
     on('#pvDiag', 'click', diagHub);
     on('#pvToday', 'click', goToday);
     on('#pvJourney', 'click', journey);
+    on('#pvReco', 'click', () => { const nx = story().next; if (nx) start(SK[nx.id].skill.name, [nx.id]); });
     on('#pvReport', 'click', report);
     onAll('.lvlsel', 'change', (el) => { if (!el.dataset.lvl) return; /* the term picker shares this class */ const r = rec(el.dataset.lvl); r.lvl = Number(el.value); r.streak = 0; HX.level(store.hist, today(), el.dataset.lvl, r.lvl); save(); });
     on('#weak', 'click', () => start('Weak spots', weakPool()));
@@ -935,6 +937,21 @@
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
   const earlyTag = '<span class="pill n early" title="Based on only a few questions, so it may change">early indication</span>';
   const story = () => HX.story(store.hist, store.skills, store.diag.skills, M.topics, today());
+
+  /* The evidence for the one suggested next skill (no button), shared by the Parent view card and the journey */
+  function nextStepBody(nx) {
+    if (nx.kind === 'stuck') {
+      const w = HX.why(nx.w21);
+      return `<p><b>${esc(SK[nx.id].skill.name)}</b>: ${nx.w21.c} of ${nx.w21.n} right first time over the last 3 weeks${nx.sn ? `, and ${nx.sc} of ${nx.sn} right after a worked example` : ''}. ${nx.w21.n < HX.EARLY_SKILL ? earlyTag : ''}${whyHTML(w)}</p>${whyTip(w)}`;
+    }
+    return `<p><b>${esc(SK[nx.id].skill.name)}</b> was marked <b>${D.STATUS[nx.status].label}</b> in the check-up and has had little practice in the last 3 weeks.</p>`;
+  }
+  function recoCard() {
+    const nx = story().next;
+    if (!nx) return '';
+    return `<div class="panel reco" id="recoCard"><h2 class="ptitle">Recommended next</h2>${nextStepBody(nx)}
+      <button class="btn" id="pvReco">${ico('target', 18)}Practise this skill</button></div>`;
+  }
 
   function journeyTeaser() {
     const st = story();
@@ -1044,11 +1061,8 @@
 
     let nextBox;
     const nx = st.next;
-    if (nx && nx.kind === 'stuck') {
-      nextBox = `<p><b>${esc(SK[nx.id].skill.name)}</b>: ${nx.w21.c} of ${nx.w21.n} right first time over the last 3 weeks${nx.sn ? `, and ${nx.sc} of ${nx.sn} right after a worked example` : ''}. ${nx.w21.n < HX.EARLY_SKILL ? earlyTag : ''}${whyHTML(HX.why(nx.w21))}</p>${whyTip(HX.why(nx.w21))}
-        <button class="btn" id="jPractise">${ico('target', 18)}Practise this skill</button>`;
-    } else if (nx) {
-      nextBox = `<p><b>${esc(SK[nx.id].skill.name)}</b> was marked <b>${D.STATUS[nx.status].label}</b> in the check-up and has had little practice in the last 3 weeks.</p>
+    if (nx) {
+      nextBox = `${nextStepBody(nx)}
         <button class="btn" id="jPractise">${ico('target', 18)}Practise this skill</button>`;
     } else {
       nextBox = `<p>Nothing stands out right now. Keep going with Today's practice, and take a check-up in any topic she hasn't done.</p><button class="btn ghost" id="pvToday2">${ico('history', 18)}Start today's practice</button>`;

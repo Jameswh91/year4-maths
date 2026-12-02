@@ -22,8 +22,7 @@ Every feature should serve one of these. Where we are:
 
 ## Next up
 
-### Parent view: one recommendation at the top  *(pillar 1)*
-A single evidence-backed "Practise this skill" card at the top of the Parent view (see "For the parent" below). Candidate to follow the report; the report and the Progress journey already compute the same "next step".
+Nothing queued. Candidates: teacher review of the 8 pilot lessons (needs a person, not code), parent-set weekly focus, or celebrations. Printing a real report and using the site for a week will say which matters most.
 
 ## Learning
 
@@ -42,7 +41,6 @@ A single evidence-backed "Practise this skill" card at the top of the Parent vie
 
 ## For the parent
 
-- **One recommendation at the top of the Parent view,** backed by evidence, e.g. "Adding across a hundred: 2 of 4 right first try, 2 right after help" with a **Practise this skill** button. Results from only a few questions labelled as an early indication.
 - **Be clear about what counts:** how stars are earned (participation), and that answers in an unfinished round already move the topic card and levels (stars only arrive when a round is finished).
 - **Weekly summary** (the printable one-page report exists; this would be a lighter, shorter-period version).
 - **Parent-set mission:** pin a few skills as this week's focus.
@@ -71,6 +69,7 @@ A single evidence-backed "Practise this skill" card at the top of the Parent vie
 
 ## Done
 
+- Recommended next card at the top of the Parent view: one suggestion with its evidence, early-indication tags and a Practise button, the same words as the journey's "What to do next"
 - Printable one-page report for parents' evening: from the Progress journey and the Parent view, A4, named by learner and date, capped lists with early-indication tags, and a browser test that prints it to PDF and checks it is one page
 - Coins and My character: coins for finishing a round (not per answer), a character she dresses with 35 items (including trousers, shorts and skirts), and her own hairstyle, face, body shape and colours, try-before-you-buy, per learner, kept in backups, with a coins summary for the parent. Suggested after a child tried the site and said TT Rockstars has an avatar you dress with coins
 - Times tables check, "this term" highlighting, stars, streaks and badges
@@ -84,4 +83,4 @@ A single evidence-backed "Practise this skill" card at the top of the Parent vie
 - Choose the operation: word problems in two steps (operation, then calculation), a bar model for a wrong choice, the two parts recorded apart, and a "why" on stuck word-problem skills in the Progress journey
 - Guided step after a lesson: three questions (levels 1, 1, 2) with a hint ladder that reveals the worked steps for that question one at a time, stopping short of the answer. One attempt each, then the answer is shown. Recorded as right with no hint, right with hints, or needed the answer, apart from first tries so it never moves her level. A skill that needed the answer more often than it went right unaided shows in Weak spots for a week, and the Progress journey has a "how much help?" table
 - Progress log and progress journey: history per skill per day, the first check-up kept as the baseline, and a parent page showing the trend, what moved, what is stuck and what to do next
-- Browser tests in the repo (94, all 50 skills, phone to laptop widths) and automatic checks on every pull request. The first run found three real bugs, now fixed: the Parent view and the Progress journey scrolled sideways on phones, and the progress bar did not tell screen readers how far through she was
+- Browser tests in the repo (96, all 50 skills, phone to laptop widths) and automatic checks on every pull request. The first run found three real bugs, now fixed: the Parent view and the Progress journey scrolled sideways on phones, and the progress bar did not tell screen readers how far through she was

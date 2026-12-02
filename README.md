@@ -77,7 +77,7 @@ node tests/lessons.test.js      # mini-lessons: step builders checked against pl
 
 `generators.test.js` also checks, for every word problem with the operation step, that the operation and bar model it names really produce the stored answer and that the picture does not print it. It generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text. `run-all.sh` repeats the date-based tests in time zones that have clock changes.
 
-**Browser tests** (`tests/browser/`, 94 of them, about a minute) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
+**Browser tests** (`tests/browser/`, 96 of them, about a minute) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
 
 - Every one of the 50 skills draws a question at level 1 and level 3 with no junk text (`undefined`, `NaN`), and the right answer is accepted.
 - A round start to finish: wrong answer, worked steps, similar question (recorded apart from her level), results, stopping part-way, levels moving up.
@@ -169,6 +169,7 @@ The Parent view opens a **Progress journey** page that shows progress over time,
 - **Baseline.** The first check-up result for each skill is kept for good, even if the check-up is retaken. Practice from before the log existed can't be recovered, so existing learners get one approximate starting point (their old totals and check-up, labelled as such), not a made-up history.
 - **The page.** Right-first-time accuracy week by week (with a table version), the last 2 weeks against the 2 before, **what to do next** (a stuck skill, else a check-up gap she hasn't practised, with a **Practise this skill** button), **what has moved** (level up after practice, or a better later check-up), **what is stuck** (at least 6 first-try questions over 2+ days in the last 3 weeks, under 60% right) and average level by topic from the start to now.
 - **Printable report.** **Printable report for parents' evening** (on the journey page and the Parent view) opens a one-page A4 summary: the learner's name and date, the headline and the last 2 weeks against the 2 before, the weekly chart, average level by topic from start to now, the top skills that moved and the top that are stuck (each list capped, with "and N more"), and one suggested next step. It uses the same data and the same *early indication* tags as the journey, and only first-try answers. **Print or save as PDF** uses the browser's own print window, and the file is named after the learner and date. A browser test prints it to PDF and checks it is one page even with every list full. It does not appear until something has been recorded.
+- **Recommended next (Parent view).** The first card in the Parent view gives one suggestion with its evidence and a **Practise this skill** button, e.g. "Value of a digit: 2 of 8 right first time over the last 3 weeks, and 2 of 4 right after a worked example", with the *early indication* tag when it rests on few questions and the operation-or-calculation "why" for word problems. It is the same suggestion, in the same words, as "What to do next" on the journey (they share one function, `nextStepBody`). It is a stuck skill, else a check-up gap she hasn't practised since, and the card is left out when there is no evidence rather than inventing one.
 - **Honest about small samples.** Figures built on few questions are tagged *early indication*. Levels set by hand don't count as moving up, and after-help answers are shown but never mixed into first-try accuracy.
 
 ## Learners
@@ -225,7 +226,7 @@ Every feature had to serve one of these, in this order (the roadmap's table scor
 ### Quality gates
 - **Generated-question tests.** Every skill at every level, 400 questions each, checked for well-formedness, that the stored answer passes the checker, and (for core arithmetic) that it matches an independent calculation from the question text. Word problems also check that the operation and bar model they declare really produce the stored answer, and that the picture never prints it.
 - **Logic tests in six time zones**, because date arithmetic (streaks, the review schedule, weekly history) only goes wrong where clocks change.
-- **94 browser tests** driving the real site in Chromium: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
+- **96 browser tests** driving the real site in Chromium: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
 - **CI on every pull request** runs both suites. See [Tests](#tests).
 - **Break it on purpose.** After writing tests I had the app deliberately broken (four ways for the first browser suite, five for the word-problem feature) to check the tests noticed.
 
