@@ -67,16 +67,17 @@ npm test                        # both
 ```
 node tests/generators.test.js   # question generators
 node tests/logic.test.js        # times tables check, term mapping, rewards, review scheduler
-node tests/history.test.js      # progress log, baseline, journey figures, backup cleaning
+node tests/history.test.js      # progress log, baseline, journey figures, operation-vs-calculation, backup cleaning
 ```
 
-`generators.test.js` generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text. `run-all.sh` repeats the date-based tests in time zones that have clock changes.
+`generators.test.js` also checks, for every word problem with the operation step, that the operation and bar model it names really produce the stored answer and that the picture does not print it. It generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text. `run-all.sh` repeats the date-based tests in time zones that have clock changes.
 
-**Browser tests** (`tests/browser/`, 42 of them, about a minute) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
+**Browser tests** (`tests/browser/`, 56 of them, about a minute) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
 
 - Every one of the 50 skills draws a question at level 1 and level 3 with no junk text (`undefined`, `NaN`), and the right answer is accepted.
 - A round start to finish: wrong answer, worked steps, similar question (recorded apart from her level), results, stopping part-way, levels moving up.
 - Check-ups, the times tables check (including the 6-second timeout), the workings pad, reporting a question.
+- Word problems: the answer box stays locked until an operation is chosen, a wrong choice shows the bar model (and never the answer) and still counts as a miss, the operation and calculation are recorded apart, similar questions are not counted, every kind of bar model fits a 320px phone, and the parent sees the reason.
 - Parent view: levels, backup download, restore (preview, add, replace, rejecting bad files), several learners, migrating an old save, and surviving a damaged one.
 - Phone, tablet and laptop widths: nothing scrolls sideways on any main screen, the phone menu slides in and out, the sidebar folds, keyboard-only use, every control has a name a screen reader can read.
 
@@ -103,6 +104,17 @@ After a wrong answer in practice she sees the question worked out step by step, 
 - **Recorded separately.** The first answer counts for her level, streak, weak spots, stars and the round's score exactly as before. The similar question is stored on the skill as "after help" (shown in the Parent view's All skills table) and never changes her level, so getting the twin right is not treated as mastery. The round's results list them in their own section, and a **Bounce back** badge rewards getting one right.
 - A twin is not one of the round's ten questions, so the progress bar does not move. Check-ups and the times tables check do not offer it.
 - To give a skill worked steps and a structure-matched twin, its generator adds `sig` (a short structure label) and `meta` (the numbers) to its questions; see `js/support.js`.
+
+## Word problems: choose the operation
+
+Most addition/subtraction and multiplication/division word problems are asked in **two steps**: first she picks the operation (**+ − × ÷**, by tapping or with the keys + - * /), then she works it out. The answer box is locked until she has chosen.
+
+- **Wrong operation:** she is told which one the story needs and why ("Sharing equally means splitting into equal groups, so divide"), sees the story drawn as a **bar model** (parts joined, a whole with a part taken away, two bars compared, equal groups, or a total shared out), and can still work out the answer. The picture never shows the answer.
+- **Counts as right first time only if both steps are right.** So her level, stars and streak are as honest as before.
+- **Recorded in two parts:** operation chosen right or wrong, and, only when the operation was right, whether the calculation was right. A sum after a wrong operation is not held against her calculation, because the operation had been shown by then. The similar question after a mistake also asks for the operation, but is stored as "after help" like any other.
+- **Not every problem has the step.** A problem that needs two different operations (for example "buy 4 packets of 6 cards, give 5 away") is asked as before. Check-ups and the times tables check never show the step: they measure, they do not teach.
+- **For the parent:** on the Progress journey, a stuck word-problem skill says why ("Chose the wrong operation 4 of 6 times; when it was right, the calculation was right 2 of 2" or "Chose the right operation 5 of 6 times, but the calculation was wrong 4 of those 5"), with a tip that matches the cause, and a **Word problems** panel shows both figures for each skill. A reason is only given from at least 3 questions and tagged *early indication* under 10. The logic is `History.why` in `js/history.js`.
+- To give a word-problem template the step, wrap its question with `wp(Q(...), op, model, why)` in `js/skills-number.js`; `tests/generators.test.js` checks the operation and the model really produce the stored answer.
 
 ## Find my gaps (check-ups)
 
@@ -151,7 +163,7 @@ The look is a small token-based stylesheet (`css/style.css`, colours and sizes a
 ## Files
 
 - `js/core.js`: random helpers, number formatting, answer checking
-- `js/visuals.js`: SVG/HTML for clocks, shapes, grids, charts
+- `js/visuals.js`: SVG/HTML for clocks, shapes, grids, charts, bar models
 - `js/skills-number.js`, `js/skills-other.js`: the question generators, one function per skill
 - `js/mtc.js`: times tables check questions, timings and tricky-fact tracking
 - `js/review.js`: the spaced review scheduler and the plan for Today's practice

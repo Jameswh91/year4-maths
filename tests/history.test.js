@@ -156,5 +156,61 @@ const story = (h, skills = {}, diag = {}) => H.story(h, skills, diag, M.topics, 
   chk('backup: a damaged history is replaced, the rest of the backup still restores', rep.ok && rep.learners[0].skills[A].n === 10 && rep.learners[0].hist.seed[A].n === 10 && Object.keys(rep.learners[0].hist.days).length === 0);
 })();
 
+/* ---------- the operation step: operation vs calculation ---------- */
+(function operationStep() {
+  const h = H.create(TODAY, {}, {});
+  // 6 word-problem first tries: 4 wrong operation; 2 right operation (1 right sum, 1 wrong sum)
+  for (let i = 0; i < 6; i++) H.answer(h, TODAY, A, false, 1, 1);
+  [[false, false], [false, true], [false, true], [false, false], [true, true], [true, false]].forEach(([opOk, calcOk]) => H.operation(h, TODAY, A, opOk, calcOk));
+  const e = h.days[TODAY][A];
+  chk('operation: counts asked, wrong operation, and wrong calculation after a right operation', e.on === 6 && e.ow === 4 && e.cw === 1, JSON.stringify(e));
+  chk('operation: a calculation after a WRONG operation is not counted against her sums', e.on - e.ow === 2 && e.cw <= e.on - e.ow);
+  chk('operation: skills without the step carry no operation fields', (() => { const g = H.create(TODAY, {}, {}); answers(g, TODAY, Bk, 3, 2); const x = g.days[TODAY][Bk]; return !('on' in x) && !('ow' in x) && !('cw' in x); })());
+
+  // why
+  chk('why: too few questions to say', H.why({ on: 2, ow: 2, cw: 0 }) === null && H.why({}) === null && H.why(null) === null);
+  chk('why: wrong operation, sums fine', (() => { const w = H.why({ on: 6, ow: 4, cw: 0 }); return w && w.kind === 'operation' && w.on === 6 && w.ow === 4 && w.cn === 2; })());
+  chk('why: right operation, slips in the calculation', (() => { const w = H.why({ on: 6, ow: 1, cw: 3 }); return w && w.kind === 'calculation' && w.cn === 5 && w.cw === 3; })());
+  chk('why: both going wrong', (() => { const w = H.why({ on: 10, ow: 4, cw: 3 }); return w && w.kind === 'both'; })());
+  chk('why: no clear pattern when neither is bad', H.why({ on: 10, ow: 1, cw: 1 }) === null);
+  chk('why: a couple of right-operation sums are too few to blame the calculation', (() => { const w = H.why({ on: 6, ow: 4, cw: 2 }); return w && w.kind === 'operation'; })());
+  chk('why: all operations wrong with no right ones is "operation", not a divide by zero', (() => { const w = H.why({ on: 5, ow: 5, cw: 0 }); return w && w.kind === 'operation' && w.cn === 0; })());
+
+  // the story carries it, by skill
+  const g = H.create(TODAY, {}, {});
+  for (let d = 0; d < 3; d++) { for (let i = 0; i < 3; i++) { H.answer(g, day(-d), A, false, 1, 1); H.operation(g, day(-d), A, false, false); } }
+  const st = story(g);
+  chk('story: ops lists skills with operation data', st.ops.length === 1 && st.ops[0].id === A && st.ops[0].on === 9 && st.ops[0].ow === 9, JSON.stringify(st.ops));
+  chk('story: a stuck skill with operation data is explained', st.stuck.length === 1 && H.why(st.stuck[0].w21).kind === 'operation');
+  chk('story: ops carries the recent (3 week) reading too', st.ops[0].recent && st.ops[0].recent.kind === 'operation');
+  chk('story: nothing recorded means no ops', story(H.create(TODAY, {}, {})).ops.length === 0);
+
+  // reading it back: damaged or hostile values never break the invariants
+  const raw = { v: 1, start: TODAY, seed: {}, base: {}, days: {
+    [day(-1)]: { [A]: { n: 5, c: 1, sn: 0, sc: 0, l0: 1, l: 1, on: 99, ow: 50, cw: 99 } },
+    [day(-2)]: { [A]: { n: 5, c: 1, sn: 0, sc: 0, l0: 1, l: 1, on: 'x', ow: -4, cw: NaN } },
+    [day(-3)]: { [A]: { n: 5, c: 1, sn: 0, sc: 0, l0: 1, l: 1, on: 4, ow: 1, cw: 9 } },
+    [day(-4)]: { [A]: { n: 5, c: 1, sn: 0, sc: 0, l0: 1, l: 1 } },
+  } };
+  const clean = H.sanitize(raw, ids);
+  const d1 = clean.days[day(-1)][A], d2 = clean.days[day(-2)][A], d3 = clean.days[day(-3)][A], d4 = clean.days[day(-4)][A];
+  chk('sanitize: operation counts never exceed the first tries they belong to', d1.on === 5 && d1.ow === 5 && d1.cw === 0, JSON.stringify(d1));
+  chk('sanitize: junk operation values are dropped, not turned into zeros that look real', !('on' in d2) && !('ow' in d2) && !('cw' in d2), JSON.stringify(d2));
+  chk('sanitize: wrong sums cannot exceed right operations', d3.on === 4 && d3.ow === 1 && d3.cw === 3, JSON.stringify(d3));
+  chk('sanitize: old history (no operation fields) loads unchanged', !('on' in d4) && d4.n === 5);
+  const back = H.sanitize(JSON.parse(JSON.stringify(h)), ids);
+  chk('sanitize: a good history round-trips including operation counts', back.days[TODAY][A].on === 6 && back.days[TODAY][A].ow === 4 && back.days[TODAY][A].cw === 1);
+})();
+
+/* ---------- backups carry the operation counts too ---------- */
+(function operationBackups() {
+  const p = B.sanitizeProfile({ name: 'Ada', skills: { [A]: { lvl: 1, n: 10, c: 4, streak: 0, recent: [], op: { n: 8, w: 5, cw: 2 } }, [Bk]: { lvl: 1, n: 5, c: 3, streak: 0, recent: [], op: { n: 99999999, w: -1, cw: 'x' } }, [C]: { lvl: 1, n: 5, c: 3, streak: 0, recent: [] } } });
+  chk('backup: operation counts on a skill survive', p.skills[A].op && p.skills[A].op.n === 8 && p.skills[A].op.w === 5 && p.skills[A].op.cw === 2, JSON.stringify(p.skills[A].op));
+  chk('backup: operation counts are clamped to sane values', p.skills[Bk].op.n <= 100000 && p.skills[Bk].op.w === 0 && p.skills[Bk].op.cw === 0, JSON.stringify(p.skills[Bk].op));
+  chk('backup: a skill without the step has none', !('op' in p.skills[C]));
+  const file = B.parse(B.stringify(B.make([p], [])));
+  chk('backup: operation counts survive a backup and restore', file.ok && file.learners[0].skills[A].op.w === 5);
+})();
+
 console.log(failures ? failures + ' FAILED' : 'history tests passed');
 process.exit(failures ? 1 : 0);

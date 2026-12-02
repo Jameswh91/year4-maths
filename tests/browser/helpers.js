@@ -67,17 +67,25 @@ function instrument(page) {
 
 /* The question the app is showing (as last generated), reduced to plain data */
 function currentQuestion(page) {
-  return page.evaluate(() => { const q = window.__q; return q && { kind: q.kind, answer: q.answer, prompt: q.prompt, skill: q.skill, lvl: q.lvl }; });
+  return page.evaluate(() => { const q = window.__q; return q && { kind: q.kind, answer: q.answer, prompt: q.prompt, skill: q.skill, lvl: q.lvl, op: q.op || null, opWhy: q.opWhy || null }; });
 }
 
-/* Answer the question on screen, right or wrong, and wait for the feedback. Returns the question. */
-async function answer(page, right) {
+/* Answer the question on screen, right or wrong, and wait for the feedback. Returns the question.
+ * A word problem has an operation step first: by default the right operation is chosen, so "right" means the
+ * whole question is right. opts.wrongOp chooses a wrong operation instead (the question is then wrong whatever is typed). */
+async function answer(page, right, opts) {
+  opts = opts || {};
   const q = await currentQuestion(page);
   const shown = await page.$eval('.prompt', (el) => el.innerHTML);
   assert.strictEqual(shown, q.prompt, 'the question on screen should be the one the generator just made');
+  if (q.op && (await page.locator('#opStep').count())) {
+    const sym = opts.wrongOp ? ['+', '\u2212', '\u00d7', '\u00f7'].find((o) => o !== q.op) : q.op;
+    await page.click('#opStep [data-op="' + sym + '"]');
+    await page.waitForFunction(() => !document.getElementById('a').disabled);
+  }
   await page.fill('#a', right ? String(q.answer) : 'zzz');
   await page.click('#check');
-  await page.waitForSelector(right ? '#fb .fb.ok' : '#fb .fb.bad');
+  await page.waitForSelector(right && !opts.wrongOp ? '#fb .fb.ok' : '#fb .fb.bad');
   return q;
 }
 

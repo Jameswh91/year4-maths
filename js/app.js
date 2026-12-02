@@ -470,7 +470,7 @@
   /* ---------- PRACTICE ---------- */
   function start(label, pool, opts) {
     stopMtc(); DG = null;
-    S = { label, pool, opts: opts || {}, i: 0, total: SESSION_LEN, results: [], streak: 0, best: 0, used: {}, seen: new Set(), changes: [], q: null, answered: false, isTwin: false, offerTwin: false, supported: [], plan: (opts && opts.plan && opts.plan.length) ? opts.plan : null, reviewSet: new Set((opts && opts.reviewIds) || []) };
+    S = { label, pool, opts: opts || {}, i: 0, total: SESSION_LEN, results: [], streak: 0, best: 0, used: {}, seen: new Set(), changes: [], q: null, answered: false, opChoice: null, isTwin: false, offerTwin: false, supported: [], plan: (opts && opts.plan && opts.plan.length) ? opts.plan : null, reviewSet: new Set((opts && opts.reviewIds) || []) };
     if (S.plan) S.total = Math.min(SESSION_LEN, S.plan.length);
     nextQuestion();
   }
@@ -489,7 +489,7 @@
   }
 
   function nextQuestion() {
-    S.isTwin = false; S.offerTwin = false;
+    S.isTwin = false; S.offerTwin = false; S.opChoice = null;
     if (S.i >= S.total) return results();
     let q, id, tries = 0;
     do {
@@ -530,11 +530,12 @@
         ${S.isTwin ? '<div class="twinbanner">Your turn: a similar one. Use what you just saw.</div>' : q.review ? '<div class="twinbanner revbanner">Remember this? A quick review</div>' : ''}
         <div class="prompt">${q.prompt}</div>
         ${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
+        ${q.op ? opStepHTML() : ''}
         <form id="ans" autocomplete="off">
           <div class="inrow">
             ${q.prefix ? `<span class="affix">${q.prefix}</span>` : ''}
             <input id="a" class="${wide ? 'wide' : ''}" type="text" inputmode="${inputMode(q)}" enterkeyhint="done"
-              autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer">
+              autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="${q.op ? 'Your answer (choose the operation first)' : 'Your answer'}"${q.op ? ' disabled' : ''}>
             ${q.suffix ? `<span class="affix">${q.suffix}</span>` : ''}
           </div>
           ${hint ? `<div class="hint">${esc(hint)}</div>` : ''}
@@ -549,8 +550,44 @@
     initFlag(() => S.q, () => ({ answered: S.answered }));
     on('#quit', 'click', () => { if (confirm('Stop this practice? Your answers so far are saved.')) { S = null; home(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); S.answered ? advance() : submitAnswer(); });
+    if (q.op) {
+      onAll('.opbtn', 'click', (el) => chooseOp(el.dataset.op));
+      on('#opStep', 'keydown', (e) => { const sym = OPKEYS[e.key]; if (sym && e.target.classList.contains('opbtn')) { e.preventDefault(); chooseOp(sym); } });
+      const first = $app.querySelector('.opbtn'); if (first) first.focus();
+      return;
+    }
     const input = $app.querySelector('#a');
     if (input) input.focus();
+  }
+
+  /* ---------- the operation step of a word problem: choose + − × ÷, then work it out ---------- */
+  const OPNAME = { '+': 'addition', '−': 'subtraction', '×': 'multiplication', '÷': 'division' };
+  const OPVERB = { '+': 'Add', '−': 'Subtract', '×': 'Multiply', '÷': 'Divide' };
+  const OPKEYS = { '+': '+', '-': '−', '−': '−', '*': '×', x: '×', X: '×', '/': '÷' };
+  const opStepHTML = () => `<div class="opstep" id="opStep" role="group" aria-labelledby="opLabel">
+      <div class="oplabel" id="opLabel"><span class="stepno">1</span>Which operation will solve it?</div>
+      <div class="opbtns">${Object.keys(OPNAME).map((o) => `<button type="button" class="opbtn" data-op="${o}" aria-label="${OPVERB[o]}">${o}</button>`).join('')}</div>
+      <div id="opFb" role="status"></div></div>
+    <div class="oplabel step2" id="opLabel2"><span class="stepno">2</span>Now work it out</div>`;
+
+  /* She picks the operation first. Right: carry on. Wrong: say so, show the story as a bar model, and let her carry on
+     (the calculation is still worth seeing). Either way the choice is kept so the answer can be judged in two parts. */
+  function chooseOp(sym) {
+    if (!S || S.answered || S.opChoice || !S.q.op) return;
+    const q = S.q, ok = sym === q.op;
+    S.opChoice = { chosen: sym, ok };
+    $app.querySelectorAll('.opbtn').forEach((b) => {
+      b.disabled = true;
+      if (b.dataset.op === sym) { b.classList.add(ok ? 'ok' : 'bad'); b.setAttribute('aria-pressed', 'true'); }
+      else if (b.dataset.op === q.op && !ok) b.classList.add('right');
+    });
+    $app.querySelector('#opFb').innerHTML = ok
+      ? `<div class="opmsg ok"><b>Yes, ${OPNAME[q.op]}.</b> ${esc(q.opWhy)}</div>`
+      : `<div class="opmsg bad"><b>Not quite. This one needs ${OPNAME[q.op]} (${q.op}), not ${OPNAME[sym]}.</b> ${esc(q.opWhy)}
+          <div class="visual">${M.visuals.barModel(q.model)}</div><p class="hint">The picture shows the story. Now work out the answer.</p></div>`;
+    const input = $app.querySelector('#a');
+    input.disabled = false; input.setAttribute('aria-label', 'Your answer'); input.focus();
+    const l2 = $app.querySelector('#opLabel2'); if (l2) l2.classList.add('on');
   }
 
   const streakHTML = (n) => (n >= 2 ? `${ico('flame', 16)}<b>${n}</b>` : '');
@@ -558,20 +595,23 @@
   const TRY = ['Not quite.', 'Nearly!', 'Good try.', 'Have another look.'];
 
   function submitAnswer() {
+    if (S.q.op && !S.opChoice) { const g = $app.querySelector('#opStep'); if (g) { g.classList.add('shake'); setTimeout(() => g.classList.remove('shake'), 350); } return; }
     const input = $app.querySelector('#a');
     const val = input.value.trim();
     if (!val) { input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus(); return; }
-    const q = S.q, ok = M.check(q, val), twin = !!S.isTwin;
+    // a question with the operation step is right first time only if both parts are: the operation, then the calculation
+    const q = S.q, twin = !!S.isTwin, opOk = !q.op || S.opChoice.ok, calcOk = M.check(q, val), ok = opOk && calcOk;
     S.answered = true;
     if (twin) {
       // a supported retry: kept apart from her first-try answers, so help cannot inflate her level or score
       recordSupport(q.skill, ok);
       S.supported.push({ skill: q.skill, ok });
     } else {
-      S.results.push({ skill: q.skill, ok, given: val, prompt: q.prompt, answer: M.answerHTML(q) });
+      S.results.push({ skill: q.skill, ok, given: val, prompt: q.prompt, answer: M.answerHTML(q), op: q.op ? { chosen: S.opChoice.chosen, right: q.op } : null });
       S.streak = ok ? S.streak + 1 : 0;
       S.best = Math.max(S.best, S.streak);
       record(q.skill, ok);
+      if (q.op) recordOp(q.skill, opOk, calcOk);
       S.i++;
     }
     input.disabled = true;
@@ -579,9 +619,14 @@
     S.offerTwin = !ok && !twin;
     const worked = !ok ? M.support.worked(q) : null;
     const fb = $app.querySelector('#fb');
-    const headline = twin ? (ok ? 'Yes! You have got the idea.' : 'Not quite this time.') : ok ? U.pick(PRAISE) + (S.streak >= 3 ? ' ' + S.streak + ' in a row!' : '') : U.pick(TRY);
+    let headline = twin ? (ok ? 'Yes! You have got the idea.' : 'Not quite this time.') : ok ? U.pick(PRAISE) + (S.streak >= 3 ? ' ' + S.streak + ' in a row!' : '') : U.pick(TRY);
+    // say which part went wrong, kindly: it is the point of the two steps
+    const opSlip = q.op && !opOk;
+    if (opSlip && calcOk) headline = 'You got the answer, but not the right operation first time.';
+    const opNote = q.op && opOk && !calcOk ? '<div class="opnote">You chose the right operation. It was the calculation that slipped.</div>'
+      : opSlip && calcOk ? '<div class="opnote">You worked it out once the operation was shown. Next time, choose it before you start.</div>' : '';
     fb.innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}"><span class="fbicon">${ico(ok ? 'check' : 'close', 18)}</span><div>
-      <strong class="t">${headline}</strong>
+      <strong class="t">${headline}</strong>${opNote}
       ${ok ? '' : `<div>The answer is <b>${M.answerHTML(q)}</b>.</div>`}
       ${worked ? `<div class="worked"><p class="wk-title">Let's look at it step by step</p>${worked.html}${worked.keepExplain ? `<div class="why">${q.explain || ''}</div>` : ''}</div>` : `<div class="why">${ok ? '' : (q.explain || '')}</div>`}
       ${ok && twin ? '<div class="why">That is the same idea as the one you just missed, and you did it by yourself.</div>' : ''}</div></div>
@@ -603,7 +648,7 @@
     const orig = S.q, info = SK[orig.skill], lvl = orig.lvl || rec(orig.skill).lvl;
     const tw = M.support.twin(info.skill, orig, lvl);
     tw.skill = orig.skill; tw.lvl = lvl; tw.uid = newUid();
-    S.isTwin = true; S.offerTwin = false; S.q = tw; S.answered = false;
+    S.isTwin = true; S.offerTwin = false; S.opChoice = null; S.q = tw; S.answered = false;
     drawQuestion();
   }
 
@@ -616,6 +661,17 @@
     r.sup = r.sup || { n: 0, c: 0 };
     r.sup.n++; if (ok) r.sup.c++;
     HX.support(store.hist, today(), id, ok, r.lvl);
+    save();
+  }
+
+  /* The operation step of a first try, kept apart from the answer: did she choose the right operation, and if she did,
+     was the calculation right? A calculation after a wrong operation is not counted, because she had been told the
+     operation by then. This explains why a word-problem skill is stuck; it does not change her level (record() does that). */
+  function recordOp(id, opOk, calcOk) {
+    const r = rec(id), o = r.op || (r.op = { n: 0, w: 0, cw: 0 });
+    o.n++;
+    if (!opOk) o.w++; else if (!calcOk) o.cw++;
+    HX.operation(store.hist, today(), id, opOk, calcOk);
     save();
   }
 
@@ -669,7 +725,7 @@
           <button class="btn big ghost" id="home">All topics</button></div>
       </section>
       ${wrong.length ? `<section class="panel"><h2 class="ptitle">Have another look at these</h2><ul class="review">${wrong.map((r) =>
-        `<li><span class="mark n">${ico('close', 16)}</span><div>${r.prompt}<br><small>You typed: ${esc(r.given)} · Answer: <b>${r.answer}</b></small></div></li>`).join('')}</ul></section>` : ''}
+        `<li><span class="mark n">${ico('close', 16)}</span><div>${r.prompt}<br><small>You typed: ${esc(r.given)} · Answer: <b>${r.answer}</b>${r.op && r.op.chosen !== r.op.right ? ' · You chose ' + esc(r.op.chosen) + ', it needed ' + esc(r.op.right) : ''}</small></div></li>`).join('')}</ul></section>` : ''}
       ${supported.length ? `<section class="panel"><h2 class="ptitle">After a worked example</h2><p class="hint" style="margin-top:-4px">These were extra, similar questions after a mistake. They do not change your score.</p><ul class="review">${supported.map((x) =>
         `<li><span class="mark ${x.ok ? 'y' : 'a'}">${x.ok ? ico('check', 16) : '~'}</span><div>${esc(SK[x.skill].skill.name)} <small>· ${x.ok ? 'you got the next one' : 'still tricky, try it again soon'}</small></div></li>`).join('')}</ul></section>` : ''}
       ${checked.length || entered.length ? `<section class="panel" id="memoryCheck"><h2 class="ptitle">Memory check</h2><p class="hint" style="margin-top:-4px">Skills come back after a day, a week, two weeks and two months so they stay in your memory.</p><ul class="review">${checked.map((e) =>
@@ -779,6 +835,34 @@
         `<tr><td>${dayText(w.start)}</td><td>${w.n || '–'}</td><td>${w.n ? pct(w.acc) + ' (' + w.c + ')' : '–'}</td></tr>`).join('')}</tbody></table></div></details>`;
   }
 
+  /* One plain sentence on why a word-problem skill is going wrong, from H.why (null when there is not enough to say) */
+  function whyHTML(w) {
+    if (!w) return '';
+    const tag = w.on < HX.EARLY_SKILL ? ' ' + earlyTag : '';
+    const txt = w.kind === 'operation'
+      ? `Chose the wrong operation ${w.ow} of ${w.on} times.${w.cn ? ` When the operation was right, the calculation was right ${w.cn - w.cw} of ${w.cn} times.` : ''}`
+      : w.kind === 'calculation'
+        ? `Chose the right operation ${w.cn} of ${w.on} times, but the calculation was wrong ${w.cw} of those ${w.cn}.`
+        : `Both: chose the wrong operation ${w.ow} of ${w.on} times, and the calculation was wrong ${w.cw} of the ${w.cn} times the operation was right.`;
+    return `<br><small class="whyline"><b>Why:</b> ${txt}</small>${tag}`;
+  }
+  const whyTip = (w) => (w && w.kind === 'operation'
+    ? '<p class="hint">A way to help: before calculating, ask "are the amounts being joined, taken away, shared into equal groups, or repeated?" Drawing the story as a bar helps.</p>'
+    : w && w.kind === 'calculation' ? '<p class="hint">The operation is usually right, so the practice that helps is the calculation itself: try the column or times table skill behind it.</p>' : '');
+
+  /* Word problems with the operation step: is it choosing the operation, or the calculation? */
+  function opsPanel(st) {
+    if (!st.ops.length) return '';
+    const rows = st.ops.map((o) => {
+      const cn = o.on - o.ow;
+      return `<tr><td>${esc(SK[o.id].skill.name)}${o.on < HX.EARLY_SKILL ? ' ' + earlyTag : ''}</td><td>${o.on - o.ow} of ${o.on} (${pct((o.on - o.ow) / o.on)})</td><td>${cn ? (cn - o.cw) + ' of ' + cn + ' (' + pct((cn - o.cw) / cn) + ')' : '–'}</td></tr>`;
+    }).join('');
+    return `<div class="panel" id="opsPanel"><h2 class="ptitle">Word problems: the operation or the calculation?</h2>
+      <p>Each word problem is two steps: choose the operation, then work it out. This shows which step is going wrong.</p>
+      <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Chose the right operation</th><th>Calculation right, once the operation was right</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="hint">First tries only. A calculation after a wrong operation is not counted, because the operation had been shown by then.</p></div>`;
+  }
+
   function journey() {
     stopMtc();
     screen = { name: 'journey' };
@@ -808,13 +892,13 @@
       : '<p>Nothing has moved up yet. A skill shows here when its level goes up after practice, or a later check-up result is better than her first.</p>';
 
     const stuckList = st.stuck.length ? `<ul class="review">${st.stuck.slice(0, 8).map((x) =>
-      `<li><span class="mark a">~</span><div>${esc(SK[x.id].skill.name)} <small>· ${x.w21.c} of ${x.w21.n} right first time in the last 3 weeks (${pct(x.w21.c / x.w21.n)})${x.sn ? ' · after a worked example: ' + x.sc + ' of ' + x.sn : ''}</small> ${x.w21.n < HX.EARLY_SKILL ? earlyTag : ''}</div></li>`).join('')}</ul>`
+      `<li><span class="mark a">~</span><div>${esc(SK[x.id].skill.name)} <small>· ${x.w21.c} of ${x.w21.n} right first time in the last 3 weeks (${pct(x.w21.c / x.w21.n)})${x.sn ? ' · after a worked example: ' + x.sc + ' of ' + x.sn : ''}</small> ${x.w21.n < HX.EARLY_SKILL ? earlyTag : ''}${whyHTML(HX.why(x.w21))}</div></li>`).join('')}</ul>`
       : `<p>Nothing is stuck. A skill shows here when, over the last 3 weeks, she has had at least ${HX.STUCK_MIN} first-try questions on it across ${HX.STUCK_DAYS} or more days and got under ${Math.round(HX.STUCK_ACC * 100)}% right.</p>`;
 
     let nextBox;
     const nx = st.next;
     if (nx && nx.kind === 'stuck') {
-      nextBox = `<p><b>${esc(SK[nx.id].skill.name)}</b>: ${nx.w21.c} of ${nx.w21.n} right first time over the last 3 weeks${nx.sn ? `, and ${nx.sc} of ${nx.sn} right after a worked example` : ''}. ${nx.w21.n < HX.EARLY_SKILL ? earlyTag : ''}</p>
+      nextBox = `<p><b>${esc(SK[nx.id].skill.name)}</b>: ${nx.w21.c} of ${nx.w21.n} right first time over the last 3 weeks${nx.sn ? `, and ${nx.sc} of ${nx.sn} right after a worked example` : ''}. ${nx.w21.n < HX.EARLY_SKILL ? earlyTag : ''}${whyHTML(HX.why(nx.w21))}</p>${whyTip(HX.why(nx.w21))}
         <button class="btn" id="jPractise">${ico('target', 18)}Practise this skill</button>`;
     } else if (nx) {
       nextBox = `<p><b>${esc(SK[nx.id].skill.name)}</b> was marked <b>${D.STATUS[nx.status].label}</b> in the check-up and has had little practice in the last 3 weeks.</p>
@@ -830,6 +914,7 @@
       <div class="panel"><h2 class="ptitle">What to do next</h2>${nextBox}</div>
       <div class="panel"><h2 class="ptitle">What has moved</h2>${movedList}</div>
       <div class="panel"><h2 class="ptitle">What is stuck</h2>${stuckList}</div>
+      ${opsPanel(st)}
       <div class="panel"><h2 class="ptitle">By topic: where she started, and now</h2>
         <div class="tablewrap"><table class="stats"><thead><tr><th>Topic</th><th>Skills moved up</th><th>Average level, start → now</th></tr></thead><tbody>${topicRows}</tbody></table></div>
         <p class="hint">"Start" is her first check-up result for the skill. Without one it is her level when tracking began, or when she first practised it. Levels set by hand in the Parent view do not count as moving up. Figures count first-try answers only. Check-up questions and similar questions after a mistake are kept separate.</p></div>
