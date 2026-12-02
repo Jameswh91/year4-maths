@@ -56,7 +56,8 @@ Every finished round earns 1-3 stars (3 for 90%+). There is a day streak with a 
 ```
 node tests/generators.test.js   # question generators
 node tests/logic.test.js        # times tables check, term mapping, rewards, review scheduler
-sh tests/run-all.sh             # both, with the logic tests repeated in time zones that have clock changes
+node tests/history.test.js      # progress log, baseline, journey figures, backup cleaning
+sh tests/run-all.sh             # all of them, with the date-based tests repeated in time zones that have clock changes
 ```
 
 `generators.test.js` generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text.
@@ -104,6 +105,15 @@ Progress lives only in the browser, so the Parent view has a **Back up and resto
 
 Questions are generated, so some will be odd. Every practice and check-up question has a small **Report** button (not in the timed times tables check): pick what's wrong (answer, unclear, picture, difficulty, other), add an optional note, save. The Parent view lists the reports, with **Copy for sending** (readable text with the skill id, level, question, expected answer and what she typed) and **Download with pictures** (JSON including the SVG, for picture problems). Reports are about the questions, not the child: they hold no name and are shared by every learner on the device. The newest 60 are kept.
 
+## Progress journey
+
+The Parent view opens a **Progress journey** page that shows progress over time, built on a progress log that is kept from now on.
+
+- **The log.** For each skill and each day: first tries and how many were right, similar questions after a mistake and how many were right, her level at the start and end of the day, and any check-up status. It is kept for about a year, lives on the learner's profile and is included in backups (a damaged or missing history in a backup is replaced, never trusted). Check-up questions are not counted as practice, only their result.
+- **Baseline.** The first check-up result for each skill is kept for good, even if the check-up is retaken. Practice from before the log existed can't be recovered, so existing learners get one approximate starting point (their old totals and check-up, labelled as such), not a made-up history.
+- **The page.** Right-first-time accuracy week by week (with a table version), the last 2 weeks against the 2 before, **what to do next** (a stuck skill, else a check-up gap she hasn't practised, with a **Practise this skill** button), **what has moved** (level up after practice, or a better later check-up), **what is stuck** (at least 6 first-try questions over 2+ days in the last 3 weeks, under 60% right) and average level by topic from the start to now.
+- **Honest about small samples.** Figures built on few questions are tagged *early indication*. Levels set by hand don't count as moving up, and after-help answers are shown but never mixed into first-try accuracy.
+
 ## Learners
 
 More than one child can use the same browser: the sidebar footer switches learner or adds one, and each has their own levels, stars, badges and check-up results. Older single-learner saves are migrated automatically. Progress is still stored only in that browser on that device. Removing a learner or resetting progress is in the Parent view.
@@ -125,6 +135,7 @@ The look is a small token-based stylesheet (`css/style.css`, colours and sizes a
 - `js/review.js`: the spaced review scheduler and the plan for Today's practice
 - `js/support.js`: twin questions and worked place-value steps for the "learning from a mistake" flow
 - `js/diagnostic.js`: the check-up engine (which question next, and what each result means)
+- `js/history.js`: the progress log and the journey figures (pure logic)
 - `js/scheme.js`: skills per term (White Rose Year 4)
 - `js/rewards.js`: stars, day streak and badges
 - `css/style.css`, `css/font.css`: theme and bundled font

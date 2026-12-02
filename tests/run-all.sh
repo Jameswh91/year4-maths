@@ -1,10 +1,13 @@
 #!/bin/sh
-# Runs the node tests. The logic tests are repeated in several time zones, because date arithmetic
-# (the review schedule, streaks) can only go wrong in zones that have clock changes; UTC has none.
+# Runs the node tests. The logic and history tests are repeated in several time zones, because date arithmetic
+# (the review schedule, streaks, weekly history) can only go wrong in zones that have clock changes; UTC has none.
+# Any failing test makes this script exit non-zero (a plain pipe into tail would hide that).
 cd "$(dirname "$0")/.." || exit 1
 status=0
-node tests/generators.test.js | tail -1 || status=1
+run() { out=$("$@") || status=1; printf '%s\n' "$out" | tail -1; }
+run node tests/generators.test.js
 for tz in UTC Europe/London America/New_York Australia/Sydney Pacific/Auckland America/Sao_Paulo; do
-  printf '%-20s' "$tz"; TZ=$tz node tests/logic.test.js | tail -1 || status=1
+  printf '%-20s' "$tz"; TZ=$tz run node tests/logic.test.js
+  printf '%-20s' "$tz"; TZ=$tz run node tests/history.test.js
 done
 exit $status

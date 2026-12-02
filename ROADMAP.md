@@ -16,17 +16,14 @@ Every feature should serve one of these. Where we are:
 |---|---|---|
 | **1. Identify** | Adaptive "Find my gaps" check-ups; Weak spots from recent accuracy; first-try answers kept apart from answers after help; skills that slip are caught by review | Finds *which* skill, not *why* (wrong operation vs wrong calculation). Few questions per skill; small samples are not labelled as early indications |
 | **2. Build** | Adaptive levels 1 to 3; worked steps and a similar question after a mistake; Today's practice with spaced review; workings pad | Only three levels. No structured path for a weak skill (teach, then guided, then independent, then mixed, then review). Worked steps for few skills |
-| **3. Document** | Parent view: check-up results, practice days, review schedule, after-help figures, all-skills table | It is a set of tables, not a story. **No history is kept:** only the last 10 answers per skill and the last 60 rounds, so there is no before-and-after, no timeline, nothing to chart. The baseline from the first check-up is not kept as a baseline |
+| **3. Document** | Progress log (per skill per day) and a **Progress journey** page: weekly chart, what moved, what is stuck, what to do next, start vs now by topic. The first check-up is kept as the baseline. Parent view tables for the detail | Nothing printable yet. History only starts from the day this shipped (older practice is one approximate starting point). The story is about skills, not yet about *why* a skill is stuck |
 
-**The foundation for pillar 3 is a progress log** (a compact record per skill per day: first tries and right, after-help, level, check-up status). It cannot be recovered afterwards, so every day without it is data lost. On top of it: a progress story (where she started, what moved, what is stuck, what to do next), a one-page report for parents' evening, and the evidence-backed recommendation below.
+**The foundation for pillar 3 is the progress log** (a compact record per skill per day: first tries and right, after-help, level, check-up status), now built. On top of it: the progress story (built), and next a one-page report for parents' evening.
 
 ## Next up
 
-### Progress log and parent progress story  *(pillar 3: next)*
-Keep a compact history so progress can be shown over time: baseline at the first check-up, then per skill per day. Then a parent "journey" view and a printable one-page report. See the vision above.
-
-### Spaced review ("Today's practice")  *(built, in review)*
-Bring older skills back at widening gaps (about a day, a week, two weeks, two months after she last got them right) mixed with this term's work and weak spots. Only first-try answers count.
+### Printable one-page report  *(pillar 3: next)*
+A single page for parents' evening built from the progress journey: where she started, what moved, what is stuck, the next step. Print-friendly and saved as a PDF from the browser. The data is already there.
 
 ## Learning
 
@@ -77,3 +74,4 @@ Bring older skills back at widening gaps (about a day, a week, two weeks, two mo
 - Backup and restore, and a Report button for bad questions
 - Worked steps and a similar question after a mistake
 - Spaced review: "Today's practice" brings skills back after a day, a week, two weeks and two months
+- Progress log and progress journey: history per skill per day, the first check-up kept as the baseline, and a parent page showing the trend, what moved, what is stuck and what to do next

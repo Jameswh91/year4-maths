@@ -12,20 +12,24 @@
 
   /* ---------- storage: one or more learners on this device ---------- */
   const KEY = 'y4maths.v2', KEY_V1 = 'y4maths.v1';
-  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto', stars: 0, badges: {}, days: {}, diag: { skills: {} } }; }
+  const todayKey = () => M.review.dayKey(new Date());
+  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto', stars: 0, badges: {}, days: {}, diag: { skills: {} }, hist: M.history.create(todayKey(), {}, {}) }; }
   function withDefaults(p) {
     const b = blank(), o = Object.assign(b, p);
     o.mtc = Object.assign(blank().mtc, p.mtc || {});
     o.diag = Object.assign({ skills: {} }, p.diag || {});
+    // history: keep what is saved; older saves get one seeded from the totals they already have (once, then it grows)
+    o.hist = M.history.sanitize(p.hist, new Set(ALL)) || M.history.create(todayKey(), o.skills, o.diag.skills);
     return o;
   }
   const newUid = () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  let needsSave = false; // set when an older save gains a progress history, so its starting point is written down at once
   function loadDB() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEY));
       if (raw && raw.profiles && raw.order && raw.order.length) {
-        Object.keys(raw.profiles).forEach((id) => { raw.profiles[id] = withDefaults(raw.profiles[id]); });
+        Object.keys(raw.profiles).forEach((id) => { if (!raw.profiles[id] || !raw.profiles[id].hist) needsSave = true; raw.profiles[id] = withDefaults(raw.profiles[id]); });
         if (!raw.profiles[raw.current]) raw.current = raw.order[0];
         raw.prefs = Object.assign({ navCollapsed: false, workings: false, paper: 'grid' }, raw.prefs || {});
         raw.flags = M.flags.sanitize(raw.flags);
@@ -41,11 +45,11 @@
   let store = db.profiles[db.current]; // the current learner's progress
   const prefs = db.prefs;              // device settings shared by every learner
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* ignore */ } }
-  try { if (!localStorage.getItem(KEY)) save(); } catch (e) { /* private mode */ } // write the new format straight away after migrating an old save
+  try { if (!localStorage.getItem(KEY) || needsSave) save(); } catch (e) { /* private mode */ } // write the new format straight away after migrating an old save
   const rec = (id) => store.skills[id] || (store.skills[id] = { lvl: 1, n: 0, c: 0, streak: 0, recent: [] });
   const recentAcc = (r) => (r.recent.length ? r.recent.reduce((a, b) => a + b, 0) / r.recent.length : null);
 
-  const RW = M.rewards, D = M.diag, F = M.flags, B = M.backup, Rv = M.review;
+  const RW = M.rewards, D = M.diag, F = M.flags, B = M.backup, Rv = M.review, HX = M.history;
   const today = () => Rv.dayKey(new Date());
   /* 'tomorrow', 'in 5 days', 'on 12 Dec' */
   const whenText = (due) => { const d = Rv.daysBetween(today(), due); return d <= 0 ? 'today' : d === 1 ? 'tomorrow' : d <= 14 ? 'in ' + d + ' days' : 'on ' + new Date(due.replace(/-/g, '/')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
@@ -111,6 +115,7 @@
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     grid: '<path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>',
+    trend: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
     home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1v-9z"/>',
   };
   const ICON_FILLED = {
@@ -609,12 +614,13 @@
     const r = rec(id);
     r.sup = r.sup || { n: 0, c: 0 };
     r.sup.n++; if (ok) r.sup.c++;
+    HX.support(store.hist, today(), id, ok, r.lvl);
     save();
   }
 
   /* Update stored progress and adapt the level for this skill */
   function record(id, ok) {
-    const r = rec(id);
+    const r = rec(id), before = r.lvl;
     r.n++; if (ok) r.c++;
     r.recent.push(ok ? 1 : 0); if (r.recent.length > 10) r.recent.shift();
     r.streak = ok ? r.streak + 1 : 0;
@@ -625,6 +631,7 @@
       r.lvl--; r.streak = 0;
       S.changes.push({ id, dir: 'down', lvl: r.lvl });
     }
+    HX.answer(store.hist, today(), id, ok, before, r.lvl);
     save();
   }
 
@@ -691,6 +698,7 @@
       ${backBtn('Back')}
       ${pageHead(ico('user', 26), 'Parent view', 'Progress is saved in this browser on this device only.', '#4263eb')}
       ${noticeHTML()}
+      ${journeyTeaser()}
       <div class="panel"><h2 class="ptitle">Needs most practice</h2>
         ${weak.length ? `<p>${weak.slice(0, 6).map((id) => `<span class="chip">${esc(SK[id].skill.name)} · ${Math.round(recentAcc(store.skills[id]) * 100)}%</span>`).join('')}</p>
           <button class="btn alt" id="weak">${ico('target', 18)}Practise weak spots</button>`
@@ -731,7 +739,8 @@
     on('#back', 'click', home);
     on('#pvDiag', 'click', diagHub);
     on('#pvToday', 'click', goToday);
-    onAll('.lvlsel', 'change', (el) => { const r = rec(el.dataset.lvl); r.lvl = Number(el.value); r.streak = 0; save(); });
+    on('#pvJourney', 'click', journey);
+    onAll('.lvlsel', 'change', (el) => { if (!el.dataset.lvl) return; /* the term picker shares this class */ const r = rec(el.dataset.lvl); r.lvl = Number(el.value); r.streak = 0; HX.level(store.hist, today(), el.dataset.lvl, r.lvl); save(); });
     on('#weak', 'click', () => start('Weak spots', weakPool()));
     on('#saveName', 'click', () => { store.name = $app.querySelector('#nm').value.trim(); save(); parentView(); });
     on('#reset', 'click', () => { if (confirm('Delete all of ' + (store.name || 'this learner') + "'s saved progress? This cannot be undone.")) { const nm = store.name; store = db.profiles[db.current] = blank(); store.name = nm; save(); home(); } });
@@ -739,6 +748,95 @@
 
 
 
+
+
+  /* ---------- PROGRESS JOURNEY (parent view) ---------- */
+  const pct = (x) => Math.round(x * 100) + '%';
+  const dayText = (key) => new Date(key.replace(/-/g, '/')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
+  const earlyTag = '<span class="pill n early" title="Based on only a few questions, so it may change">early indication</span>';
+  const story = () => HX.story(store.hist, store.skills, store.diag.skills, M.topics, today());
+
+  function journeyTeaser() {
+    const st = story();
+    const line = !st.all.n
+      ? 'History starts filling in as she practises: where she started, what has moved, what is stuck and what to do next.'
+      : `Practised on <b>${st.activeDays}</b> day${st.activeDays === 1 ? '' : 's'} since ${dayText(st.since)} · <b>${st.moved.length}</b> skill${st.moved.length === 1 ? '' : 's'} moved up · <b>${st.stuck.length}</b> stuck.`;
+    return `<div class="panel" id="journeyPanel"><h2 class="ptitle">Progress journey</h2><p>${line}</p>
+      <button class="btn" id="pvJourney">${ico('trend', 18)}Open the journey</button></div>`;
+  }
+
+  /* weekly first-try accuracy as bars: one series, so no legend; the table below gives the exact figures */
+  function weeksChart(weeks) {
+    const label = (w) => w.n ? `Week of ${dayText(w.start)}: ${pct(w.acc)} right first time (${w.c} of ${w.n})` : `Week of ${dayText(w.start)}: no questions`;
+    const cols = weeks.map((w) => `<div class="jcol" role="listitem" title="${esc(label(w))}" aria-label="${esc(label(w))}">${w.n ? `<i class="jbar${w.n < 5 ? ' early' : ''}" style="height:${Math.max(2, Math.round(w.acc * 100))}%"></i>` : ''}</div>`).join('');
+    const xs = weeks.map((w, i) => `<span>${(weeks.length - 1 - i) % 2 === 0 ? dayText(w.start) : ''}</span>`).join('');
+    return `<div class="jchart"><div class="jy" aria-hidden="true"><span>100%</span><span>50%</span><span>0</span></div>
+      <div><div class="jplot" role="list" aria-label="Right first time, week by week">${cols}</div><div class="jx" aria-hidden="true">${xs}</div></div></div>
+      <p class="hint">Right first time, week by week (weeks start on Monday). Paler bars are weeks with fewer than 5 questions: a rough guide only.</p>
+      <details class="jtable"><summary>Show as a table</summary><div class="tablewrap"><table class="stats"><thead><tr><th>Week of</th><th>Questions</th><th>Right first time</th></tr></thead><tbody>${weeks.slice().reverse().map((w) =>
+        `<tr><td>${dayText(w.start)}</td><td>${w.n || '–'}</td><td>${w.n ? pct(w.acc) + ' (' + w.c + ')' : '–'}</td></tr>`).join('')}</tbody></table></div></details>`;
+  }
+
+  function journey() {
+    stopMtc();
+    screen = { name: 'journey' };
+    const st = story(), nm = esc(store.name || 'She');
+    const lvlTxt = (x) => x == null ? '–' : x.toFixed(1);
+    let head;
+    if (!st.all.n) {
+      head = `<p>No practice has been recorded since tracking began on <b>${dayText(st.since)}</b>. This page fills in as ${nm === 'She' ? 'she' : nm} practises.</p>`;
+    } else {
+      const cmp = st.recent.n && st.prior.n
+        ? (() => { const d = Math.round((st.recent.acc - st.prior.acc) * 100); return ` That is ${Math.abs(d) < 3 ? 'about the same as' : d > 0 ? '<b>up</b> from' : '<b>down</b> from'} <b>${pct(st.prior.acc)}</b> in the 2 weeks before (${plural(st.prior.n, 'question')}).`; })()
+        : '';
+      head = `<p>Since <b>${dayText(st.since)}</b> ${nm === 'She' ? 'she has' : nm + ' has'} practised on <b>${plural(st.activeDays, 'day')}</b> and answered <b>${plural(st.all.n, 'question')}</b> first time, <b>${pct(st.all.acc)}</b> right.</p>
+        ${st.recent.n ? `<p>In the last 2 weeks: <b>${pct(st.recent.acc)}</b> right first time (${plural(st.recent.n, 'question')}).${cmp} ${st.earlyRecent ? earlyTag : ''}</p>` : '<p>Nothing practised in the last 2 weeks.</p>'}`;
+    }
+    const seedNote = st.seed.n ? `<p class="hint">Before tracking began she had already answered ${st.seed.n} questions across ${plural(st.seed.skills, 'skill')}. Those set her starting levels below, but they are not in the figures above because nothing was recorded day by day.</p>` : '';
+
+    const topicRows = st.byTopic.map((t) => `<tr><td>${t.icon} ${esc(t.title)}</td><td>${t.known ? t.up : '–'}</td><td>${t.known ? lvlTxt(t.from) + ' <span class="arrow" aria-hidden="true">→</span><span class="vh"> to </span> ' + lvlTxt(t.to) : '–'}</td></tr>`).join('');
+
+    const lvl = (x) => x == null ? '' : 'Level ' + x;
+    const movedList = st.moved.length ? `<ul class="review">${st.moved.slice(0, 10).map((x) => {
+      const bits = [];
+      if (x.start != null && x.now != null && x.now > x.start && x.n > 0) bits.push(`${lvl(x.start)} → ${lvl(x.now)}`);
+      if (x.statusFrom && x.statusTo && x.statusFrom !== x.statusTo && D.STATUS[x.statusTo].rank > D.STATUS[x.statusFrom].rank) bits.push(`check-up: ${D.STATUS[x.statusFrom].label} → ${D.STATUS[x.statusTo].label}`);
+      return `<li><span class="mark y">${ico('check', 16)}</span><div>${esc(SK[x.id].skill.name)} <small>· ${bits.join(' · ')}${x.n ? ' · ' + pct(x.c / x.n) + ' right first time (' + x.n + ' questions)' : ''}</small> ${x.early ? earlyTag : ''}</div></li>`;
+    }).join('')}</ul>${st.moved.length > 10 ? `<p class="hint">Showing 10 of ${st.moved.length}.</p>` : ''}`
+      : '<p>Nothing has moved up yet. A skill shows here when its level goes up after practice, or a later check-up result is better than her first.</p>';
+
+    const stuckList = st.stuck.length ? `<ul class="review">${st.stuck.slice(0, 8).map((x) =>
+      `<li><span class="mark a">~</span><div>${esc(SK[x.id].skill.name)} <small>· ${x.w21.c} of ${x.w21.n} right first time in the last 3 weeks (${pct(x.w21.c / x.w21.n)})${x.sn ? ' · after a worked example: ' + x.sc + ' of ' + x.sn : ''}</small> ${x.w21.n < HX.EARLY_SKILL ? earlyTag : ''}</div></li>`).join('')}</ul>`
+      : `<p>Nothing is stuck. A skill shows here when, over the last 3 weeks, she has had at least ${HX.STUCK_MIN} first-try questions on it across ${HX.STUCK_DAYS} or more days and got under ${Math.round(HX.STUCK_ACC * 100)}% right.</p>`;
+
+    let nextBox;
+    const nx = st.next;
+    if (nx && nx.kind === 'stuck') {
+      nextBox = `<p><b>${esc(SK[nx.id].skill.name)}</b>: ${nx.w21.c} of ${nx.w21.n} right first time over the last 3 weeks${nx.sn ? `, and ${nx.sc} of ${nx.sn} right after a worked example` : ''}. ${nx.w21.n < HX.EARLY_SKILL ? earlyTag : ''}</p>
+        <button class="btn" id="jPractise">${ico('target', 18)}Practise this skill</button>`;
+    } else if (nx) {
+      nextBox = `<p><b>${esc(SK[nx.id].skill.name)}</b> was marked <b>${D.STATUS[nx.status].label}</b> in the check-up and has had little practice in the last 3 weeks.</p>
+        <button class="btn" id="jPractise">${ico('target', 18)}Practise this skill</button>`;
+    } else {
+      nextBox = `<p>Nothing stands out right now. Keep going with Today's practice, and take a check-up in any topic she hasn't done.</p><button class="btn ghost" id="pvToday2">${ico('history', 18)}Start today's practice</button>`;
+    }
+
+    set(`
+      <button class="back" id="back">${ico('back', 18)}<span>Parent view</span></button>
+      ${pageHead(ico('trend', 26), 'Progress journey', esc(store.name || 'This learner') + ': where she started, what has moved and what to do next', '#12a35e')}
+      <div class="panel" id="journeyHead"><h2 class="ptitle">How it is going</h2>${head}${st.all.n ? weeksChart(st.weeks) : ''}${seedNote}</div>
+      <div class="panel"><h2 class="ptitle">What to do next</h2>${nextBox}</div>
+      <div class="panel"><h2 class="ptitle">What has moved</h2>${movedList}</div>
+      <div class="panel"><h2 class="ptitle">What is stuck</h2>${stuckList}</div>
+      <div class="panel"><h2 class="ptitle">By topic: where she started, and now</h2>
+        <div class="tablewrap"><table class="stats"><thead><tr><th>Topic</th><th>Skills moved up</th><th>Average level, start → now</th></tr></thead><tbody>${topicRows}</tbody></table></div>
+        <p class="hint">"Start" is her first check-up result for the skill. Without one it is her level when tracking began, or when she first practised it. Levels set by hand in the Parent view do not count as moving up. Figures count first-try answers only. Check-up questions and similar questions after a mistake are kept separate.</p></div>
+      <p class="hint">History is kept per skill per day on this device, for about a year, and is included in backups. Resetting a learner's progress clears it.</p>`);
+    on('#back', 'click', parentView);
+    on('#jPractise', 'click', () => start(SK[nx.id].skill.name, [nx.id]));
+    on('#pvToday2', 'click', goToday);
+  }
 
 
   /* ---------- REVIEW SCHEDULE (parent view) ---------- */
@@ -988,8 +1086,10 @@
       if (DG.idx >= DG.queue.length) return diagFinish();
       const id = DG.queue[DG.idx], plan = D.plan(DG.hist);
       if (plan.done) {
+        const before = rec(id).lvl;
         D.apply(rec(id), plan.done, DG.hist);
         store.diag.skills[id] = { status: plan.done, lvl: D.STATUS[plan.done].lvl, ts: Date.now() };
+        HX.checkup(store.hist, today(), id, plan.done, before, rec(id).lvl);
         DG.newly[id] = plan.done; DG.idx++; DG.hist = []; save();
         continue;
       }
