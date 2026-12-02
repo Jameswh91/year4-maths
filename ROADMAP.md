@@ -14,7 +14,7 @@ Every feature should serve one of these. Where we are:
 
 | | Have | Gap |
 |---|---|---|
-| **1. Identify** | Adaptive "Find my gaps" check-ups; Weak spots from recent accuracy; first-try answers kept apart from answers after help; skills that slip are caught by review | Finds *which* skill, not *why* (wrong operation vs wrong calculation). Few questions per skill; small samples are not labelled as early indications |
+| **1. Identify** | Adaptive "Find my gaps" check-ups; Weak spots from recent accuracy; first-try answers kept apart from answers after help; skills that slip are caught by review; **for word problems, the operation and the calculation are recorded apart, so a stuck skill says why**; small samples are tagged as early indications | The *why* only exists for word problems (two skills, 10 templates). Other skills still say *which* but not *why*. Few questions per skill in a check-up |
 | **2. Build** | Adaptive levels 1 to 3; worked steps and a similar question after a mistake; Today's practice with spaced review; workings pad | Only three levels. No structured path for a weak skill (teach, then guided, then independent, then mixed, then review). Worked steps for few skills |
 | **3. Document** | Progress log (per skill per day) and a **Progress journey** page: weekly chart, what moved, what is stuck, what to do next, start vs now by topic. The first check-up is kept as the baseline. Parent view tables for the detail | Nothing printable yet. History only starts from the day this shipped (older practice is one approximate starting point). The story is about skills, not yet about *why* a skill is stuck |
 
@@ -28,7 +28,8 @@ A single page for parents' evening built from the progress journey: where she st
 ## Learning
 
 - **More worked-step pictures.** The place value chart covers place value more/less and column add/subtract. Next: fractions as bars, times tables as arrays, bar models for word problems.
-- **Choose the operation.** A two-step question: pick +, −, × or ÷ for a short word problem, then calculate. Separates "chose the wrong operation" from "got the sum wrong". Pair `6 × 4 = 24` with "24 stickers shared between 6 children". The bar model could be shown with the problem, or sketched on the workings pad.
+- **Operation step: next.** More word-problem templates (fractions, money, measures, time), two-step problems asked as two operation steps, pairing `6 × 4 = 24` with "24 stickers shared between 6 children", and the bar model as a hint on request or on the workings pad.
+- **A "why" for other skills.** The word-problem split is the first one. Others worth having: carrying/exchanging vs the basic fact in column methods, and which times-table facts break a written method.
 - **Hints before answering.** One step at a time, on request. Would need to be recorded (first try, with a hint, after help) so it does not inflate her level.
 - **Show the steps again** during the similar question, as an explicit hint (currently the steps are hidden so she tries it alone).
 - **More visual models:** number lines, place value charts for more skills, arrays, drag and drop or tap-to-answer input where typing is awkward.
@@ -73,5 +74,6 @@ A single page for parents' evening built from the progress journey: where she st
 - Backup and restore, and a Report button for bad questions
 - Worked steps and a similar question after a mistake
 - Spaced review: "Today's practice" brings skills back after a day, a week, two weeks and two months
+- Choose the operation: word problems in two steps (operation, then calculation), a bar model for a wrong choice, the two parts recorded apart, and a "why" on stuck word-problem skills in the Progress journey
 - Progress log and progress journey: history per skill per day, the first check-up kept as the baseline, and a parent page showing the trend, what moved, what is stuck and what to do next
 - Browser tests in the repo (42, all 50 skills, phone to laptop widths) and automatic checks on every pull request. The first run found three real bugs, now fixed: the Parent view and the Progress journey scrolled sideways on phones, and the progress bar did not tell screen readers how far through she was

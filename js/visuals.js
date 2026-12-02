@@ -49,6 +49,51 @@
     return svg('bar-shape', W + 4, 60, 'A bar divided into equal parts', s);
   };
 
+  /* ----- Bar model: a word problem drawn as bars, with the unknown shown as "?" -----
+     model = { type, ... }
+       parts    {parts:[..]}                    amounts joined: the total is unknown          (add)
+       whole    {whole, parts:[..]}             a whole with some taken: the rest is unknown  (take away)
+       compare  {big, small}                    two bars: the gap between them is unknown     (difference)
+       groups   {groups, each, money?}          equal groups: the total is unknown            (multiply)
+       share    {total, groups}                 a total split into equal groups: each unknown (divide)
+     It never prints the answer: the unknown is always "?". */
+  V.barModel = function (m) {
+    const W = 320, X0 = 6, X1 = 314, SPAN = X1 - X0, BH = 44;
+    const t = (x, y, txt, cls) => `<text x="${f(x)}" y="${f(y)}" text-anchor="middle" class="bm-t ${cls || ''}">${txt}</text>`;
+    const brace = (x0, x1, y, txt) => `<path d="M ${f(x0)} ${y + 8} V ${y} H ${f(x1)} V ${y + 8}" class="bm-brace"/>${t((x0 + x1) / 2, y - 7, txt, 'bm-total')}`;
+    const box = (x, y, w, txt, unk) => `<rect x="${f(x)}" y="${y}" width="${f(w)}" height="${BH}" rx="6" class="${unk ? 'bm-unk' : 'bm-seg'}"/>${t(x + w / 2, y + BH / 2 + 5, txt, unk ? 'bm-q' : '')}`;
+    /* widths in proportion to the amounts, but never so thin that a label cannot fit */
+    const widths = (vals) => { const tot = U.sum(vals), w = vals.map((v) => Math.max(v / tot, 0.2)), k = U.sum(w); return w.map((x) => (x / k) * SPAN); };
+    const row = (vals, labels, unkIdx, y) => { let x = X0, o = ''; widths(vals).forEach((w, i) => { o += box(x, y, w, labels[i], i === unkIdx); x += w; }); return o; };
+    /* equal boxes, squeezed to "4 boxes ... 1 box" when there are many */
+    const equal = (n, label, unk, y) => {
+      const slots = n <= 6 ? Array(n).fill('b') : ['b', 'b', 'b', 'b', 'd', 'b'], w = SPAN / slots.length;
+      return slots.map((k, i) => (k === 'b' ? box(X0 + i * w, y, w, label, unk) : t(X0 + i * w + w / 2, y + BH / 2 + 6, '···', 'bm-dots'))).join('');
+    };
+    const n = U.n, top = 34, y1 = top + 8;
+    let inner, h, label;
+    if (m.type === 'parts') {
+      inner = brace(X0, X1, top - 8, '?') + row(m.parts, m.parts.map(n), -1, y1);
+      h = y1 + BH + 8; label = `Bar model: ${m.parts.map(n).join(', ')} joined together. The total is the unknown.`;
+    } else if (m.type === 'whole') {
+      const rest = m.whole - U.sum(m.parts), vals = m.parts.concat([rest]);
+      inner = brace(X0, X1, top - 8, n(m.whole)) + row(vals, m.parts.map(n).concat(['?']), vals.length - 1, y1);
+      h = y1 + BH + 8; label = `Bar model: a whole of ${n(m.whole)}, with ${m.parts.map(n).join(' and ')} taken from it. What is left is the unknown.`;
+    } else if (m.type === 'compare') {
+      const ws = Math.min(0.85, Math.max(0.25, m.small / m.big)) * SPAN;
+      inner = box(X0, 8, SPAN, n(m.big)) + box(X0, 8 + BH + 8, ws, n(m.small)) + box(X0 + ws, 8 + BH + 8, SPAN - ws, '?', true);
+      h = 8 + 2 * BH + 16; label = `Bar model: a bar of ${n(m.big)} above a bar of ${n(m.small)}. The gap between them is the unknown.`;
+    } else if (m.type === 'groups') {
+      const each = (m.money ? '£' : '') + n(m.each);
+      inner = brace(X0, X1, top - 8, '?') + equal(m.groups, each, false, y1) + t(W / 2, y1 + BH + 22, `${m.groups} groups of ${each}`, 'bm-cap');
+      h = y1 + BH + 32; label = `Bar model: ${m.groups} equal groups of ${each}. The total is the unknown.`;
+    } else if (m.type === 'share') {
+      inner = brace(X0, X1, top - 8, n(m.total)) + equal(m.groups, '?', true, y1) + t(W / 2, y1 + BH + 22, `shared into ${m.groups} equal groups`, 'bm-cap');
+      h = y1 + BH + 32; label = `Bar model: ${n(m.total)} shared into ${m.groups} equal groups. The size of each group is the unknown.`;
+    } else return '';
+    return svg('barmodel', W, h, label, inner);
+  };
+
   /* ----- Rectangle with side labels ----- */
   V.rect = function (l, w, o) {
     o = o || {};

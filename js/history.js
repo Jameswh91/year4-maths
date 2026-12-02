@@ -9,6 +9,9 @@
               sn,sc similar questions after a mistake ("after help") and how many were right
               l0,l  her level at the start and the end of the day
               st    check-up status set that day
+              on,ow,cw  word problems with the operation step (first tries only): asked, wrong operation chosen, and
+                    wrong calculation after the right operation. (Right-operation count is on - ow, so it is not stored.
+                    A calculation after a wrong operation is not counted: she had been told the operation by then.)
      base   { skill: {status, lvl, day, approx?} }  the FIRST check-up result per skill, kept for good
               (approx = taken from the check-up on record when tracking began, which may not have been the first)
    Check-up questions are not counted in n/c: they are adaptive and would skew practice accuracy. Only the status is kept. */
@@ -26,6 +29,8 @@
   H.STUCK_MIN = 6;       // first tries in the last 21 days before a skill can be called stuck...
   H.STUCK_DAYS = 2;      // ...across at least this many days...
   H.STUCK_ACC = 0.6;     // ...with accuracy under this
+  H.WHY_MIN = 3;         // operation-step questions needed before we say whether it is the operation or the calculation
+  H.WHY_RATE = 0.4;      // a part "goes wrong" when at least this share of its attempts did
 
   const STATUSES = ['strong', 'secure', 'building', 'gap'];
   const RANK = { gap: 0, building: 1, secure: 2, strong: 3 };
@@ -67,6 +72,13 @@
     e.n++; if (ok) e.c++;
     e.l = after;
   };
+  /* The operation step of a word problem (a first try): did she choose the right operation, and if so was the calculation right? */
+  H.operation = function (h, day, id, opOk, calcOk) {
+    const e = ent(h, day, id, 1);
+    e.on = (e.on || 0) + 1;
+    if (!opOk) e.ow = (e.ow || 0) + 1;
+    else if (!calcOk) e.cw = (e.cw || 0) + 1;
+  };
   /* A similar question after a mistake */
   H.support = function (h, day, id, ok, lvl) {
     const e = ent(h, day, id, lvl);
@@ -106,6 +118,8 @@
         const e = src[id], n = int(e.n, 0, 10000, 0), sn = int(e.sn, 0, 10000, 0);
         const o = { n, c: Math.min(n, int(e.c, 0, 10000, 0)), sn, sc: Math.min(sn, int(e.sc, 0, 10000, 0)), l0: int(e.l0, 1, 3, 1), l: int(e.l, 1, 3, 1) };
         if (STATUSES.indexOf(e.st) !== -1) o.st = e.st;
+        const on = Math.min(n, int(e.on, 0, 10000, 0));
+        if (on) { const ow = Math.min(on, int(e.ow, 0, 10000, 0)); o.on = on; o.ow = ow; o.cw = Math.min(on - ow, int(e.cw, 0, 10000, 0)); }
         out[id] = o;
       });
       if (Object.keys(out).length) h.days[day] = out;
@@ -119,8 +133,20 @@
     return R().addDays(key, -((dow + 6) % 7)); // weeks start on Monday
   };
   const acc = (n, c) => (n ? c / n : null);
-  const blankSum = () => ({ n: 0, c: 0, sn: 0, sc: 0, days: 0 });
-  function add(t, e) { t.n += e.n; t.c += e.c; t.sn += e.sn; t.sc += e.sc; if (e.n) t.days++; }
+  const blankSum = () => ({ n: 0, c: 0, sn: 0, sc: 0, on: 0, ow: 0, cw: 0, days: 0 });
+  function add(t, e) { t.n += e.n; t.c += e.c; t.sn += e.sn; t.sc += e.sc; t.on += e.on || 0; t.ow += e.ow || 0; t.cw += e.cw || 0; if (e.n) t.days++; }
+
+  /* Why a word-problem skill is going wrong, from its operation-step totals (on, ow, cw), or null when there is not
+     enough to say or no clear pattern.  kind: 'operation' (chooses the wrong operation, sums are fine),
+     'calculation' (chooses the right operation, slips in the sum) or 'both'. */
+  H.why = function (t) {
+    const on = (t && t.on) || 0, ow = (t && t.ow) || 0, cw = (t && t.cw) || 0, cn = on - ow;
+    if (on < H.WHY_MIN) return null;
+    const opBad = ow / on >= H.WHY_RATE;
+    const calcKnown = cn >= H.WHY_MIN, calcBad = calcKnown && cw / cn >= H.WHY_RATE;
+    const kind = opBad && calcBad ? 'both' : opBad ? 'operation' : calcBad ? 'calculation' : null;
+    return kind && { kind, on, ow, cn, cw };
+  };
 
   /* What happened, ready to show.
        skills: her live skill records   diag: her check-up results   topics: M.topics   today: 'YYYY-MM-DD' */
@@ -192,8 +218,12 @@
       if (cand.length) next = Object.assign({ kind: 'untouched', status: diag[cand[0]].status }, info[cand[0]] || { id: cand[0], n: 0, c: 0, sn: 0, sc: 0, w21: blankSum(), early: true });
     }
 
+    /* word problems: the operation step, over everything recorded, for the parent's overview */
+    const ops = Object.keys(per).filter((id) => per[id].all.on > 0).sort()
+      .map((id) => ({ id, on: per[id].all.on, ow: per[id].all.ow, cw: per[id].all.cw, why: H.why(per[id].all), recent: H.why(per[id].w21) }));
+
     const seedSkills = Object.keys(h.seed), seedN = seedSkills.reduce((a, id) => a + h.seed[id].n, 0);
-    return { since: h.start, activeDays, all, recent, prior, weeks, info, moved, stuck, byTopic, next,
+    return { since: h.start, activeDays, all, recent, prior, weeks, info, moved, stuck, byTopic, next, ops,
       seed: { skills: seedSkills.length, n: seedN }, earlyAll: all.n < H.EARLY_ALL, earlyRecent: recent.n < H.EARLY_ALL || prior.n < H.EARLY_ALL };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

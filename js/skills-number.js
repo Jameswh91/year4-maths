@@ -239,23 +239,35 @@
     });
   }
 
+  /* Word problems carry what the operation step needs: op (the one operation that solves it), model (what the bar
+     model draws), opWhy (why that operation) and a sig, so a similar question after a mistake uses the same operation.
+     A problem that needs two different operations is left untagged and is asked without the operation step. */
+  const wp = (q, op, model, why) => Object.assign(q, { op, model, opWhy: why, sig: 'op:' + op + ':' + model.type });
+
   function asWord(L) {
     const [p, q] = U.sample(U.names, 2);
     const thing = pick(['stickers', 'marbles', 'football cards', 'shells', 'coins', 'beads']);
     const R = L === 1 ? [100, 500] : [1000, 5000];
-    const a = rnd(R[0], R[1]), b = rnd(R[0], R[1]);
+    const a = rnd(R[0], R[1]);
+    let b = rnd(R[0], R[1]);
+    while (b === a) b = rnd(R[0], R[1]); // equal amounts would make "how many left" or "how much taller" zero
     const tpls = [
-      () => Q(`${p} has <b>${n(a)}</b> ${thing}. ${q} has <b>${n(b)}</b> ${thing}. How many do they have altogether?`, a + b, { explain: `Altogether means add: ${n(a)} + ${n(b)} = <b>${n(a + b)}</b>.` }),
-      () => { const [x, y] = a > b ? [a, b] : [b, a]; return Q(`${p} has <b>${n(x)}</b> ${thing}. ${p} gives <b>${n(y)}</b> to ${q}. How many ${thing} does ${p} have left?`, x - y, { explain: `Left means take away: ${n(x)} − ${n(y)} = <b>${n(x - y)}</b>.` }); },
-      () => { const [x, y] = a > b ? [a, b] : [b, a]; return Q(`A tall tower is <b>${n(x)}</b> cm high. A shorter tower is <b>${n(y)}</b> cm high. How much taller is the tall tower?`, x - y, { suffix: 'cm', explain: `Find the difference: ${n(x)} − ${n(y)} = <b>${n(x - y)} cm</b>.` }); },
+      () => wp(Q(`${p} has <b>${n(a)}</b> ${thing}. ${q} has <b>${n(b)}</b> ${thing}. How many do they have altogether?`, a + b, { explain: `Altogether means add: ${n(a)} + ${n(b)} = <b>${n(a + b)}</b>.` }),
+        '+', { type: 'parts', parts: [a, b] }, 'Altogether means putting the two amounts together.'),
+      () => { const [x, y] = a > b ? [a, b] : [b, a]; return wp(Q(`${p} has <b>${n(x)}</b> ${thing}. ${p} gives <b>${n(y)}</b> to ${q}. How many ${thing} does ${p} have left?`, x - y, { explain: `Left means take away: ${n(x)} − ${n(y)} = <b>${n(x - y)}</b>.` }),
+        '−', { type: 'whole', whole: x, parts: [y] }, 'Some are given away, so what is left is the whole take away the part.'); },
+      () => { const [x, y] = a > b ? [a, b] : [b, a]; return wp(Q(`A tall tower is <b>${n(x)}</b> cm high. A shorter tower is <b>${n(y)}</b> cm high. How much taller is the tall tower?`, x - y, { suffix: 'cm', explain: `Find the difference: ${n(x)} − ${n(y)} = <b>${n(x - y)} cm</b>.` }),
+        '−', { type: 'compare', big: x, small: y }, 'How much taller means finding the difference between the two, so take away.'); },
     ];
     if (L >= 2) {
       const c = rnd(R[0], Math.floor(R[1] / 2)), t = a + b + c;
-      tpls.push(() => Q(`A shop sold <b>${n(a)}</b> books on Monday, <b>${n(b)}</b> on Tuesday and <b>${n(c)}</b> on Wednesday. How many books did it sell in the three days?`, t, { explain: `Add all three: ${n(a)} + ${n(b)} + ${n(c)} = <b>${n(t)}</b>.` }));
+      tpls.push(() => wp(Q(`A shop sold <b>${n(a)}</b> books on Monday, <b>${n(b)}</b> on Tuesday and <b>${n(c)}</b> on Wednesday. How many books did it sell in the three days?`, t, { explain: `Add all three: ${n(a)} + ${n(b)} + ${n(c)} = <b>${n(t)}</b>.` }),
+        '+', { type: 'parts', parts: [a, b, c] }, 'The total for the three days means putting all the amounts together.'));
     }
     if (L === 3) {
-      const tot = rnd(3000, 9000), x = rnd(300, 1500), y = rnd(300, 1500);
-      tpls.push(() => Q(`There are <b>${n(tot)}</b> children in a town's schools. <b>${n(x)}</b> are on a trip and <b>${n(y)}</b> are ill at home. How many children are in school?`, tot - x - y, { explain: `Take away both groups: ${n(tot)} − ${n(x)} − ${n(y)}.<br>${n(x)} + ${n(y)} = ${n(x + y)}, then ${n(tot)} − ${n(x + y)} = <b>${n(tot - x - y)}</b>.` }));
+      const tot = rnd(3100, 9000), x = rnd(300, 1500), y = rnd(300, 1500); // x + y is at most 3000, so some are always left
+      tpls.push(() => wp(Q(`There are <b>${n(tot)}</b> children in a town's schools. <b>${n(x)}</b> are on a trip and <b>${n(y)}</b> are ill at home. How many children are in school?`, tot - x - y, { explain: `Take away both groups: ${n(tot)} − ${n(x)} − ${n(y)}.<br>${n(x)} + ${n(y)} = ${n(x + y)}, then ${n(tot)} − ${n(x + y)} = <b>${n(tot - x - y)}</b>.` }),
+        '−', { type: 'whole', whole: tot, parts: [x, y] }, 'Both groups are not in school, so take both away from the whole.'));
     }
     return pick(tpls)();
   }
@@ -364,11 +376,16 @@
     const a = rnd(3, hi), b = rnd(3, hi), k = rnd(2, L === 1 ? 5 : 9);
     const thing = pick(['apples', 'biscuits', 'marbles', 'pencils', 'stickers']);
     const tpls = [
-      () => Q(`There are <b>${a}</b> bags with <b>${b}</b> ${thing} in each bag. How many ${thing} are there altogether?`, a * b, { explain: `${a} groups of ${b}: ${a} × ${b} = <b>${a * b}</b>.` }),
-      () => Q(`<b>${a * b}</b> ${thing} are shared equally between <b>${a}</b> children. How many does each child get?`, b, { explain: `Sharing equally means dividing: ${a * b} ÷ ${a} = <b>${b}</b>.` }),
-      () => Q(`A ribbon is <b>${b * 2}</b> cm long. A longer ribbon is <b>${k}</b> times as long. How long is the longer ribbon?`, b * 2 * k, { suffix: 'cm', explain: `${k} times as long: ${b * 2} × ${k} = <b>${b * 2 * k} cm</b>.` }),
-      () => Q(`A café has <b>${a}</b> kinds of sandwich and <b>${b}</b> kinds of drink. How many different meals can you make with one sandwich and one drink?`, a * b, { explain: `Each of the ${a} sandwiches can go with each of the ${b} drinks: ${a} × ${b} = <b>${a * b}</b>.` }),
-      () => Q(`One book costs <b>£${b}</b>. How much do <b>${k}</b> books cost?`, b * k, { prefix: '£', explain: `${k} × £${b} = <b>£${b * k}</b>.` }),
+      () => wp(Q(`There are <b>${a}</b> bags with <b>${b}</b> ${thing} in each bag. How many ${thing} are there altogether?`, a * b, { explain: `${a} groups of ${b}: ${a} × ${b} = <b>${a * b}</b>.` }),
+        '×', { type: 'groups', groups: a, each: b }, 'Equal groups: the same number in each bag, so multiply.'),
+      () => wp(Q(`<b>${a * b}</b> ${thing} are shared equally between <b>${a}</b> children. How many does each child get?`, b, { explain: `Sharing equally means dividing: ${a * b} ÷ ${a} = <b>${b}</b>.` }),
+        '÷', { type: 'share', total: a * b, groups: a }, 'Sharing equally means splitting into equal groups, so divide.'),
+      () => wp(Q(`A ribbon is <b>${b * 2}</b> cm long. A longer ribbon is <b>${k}</b> times as long. How long is the longer ribbon?`, b * 2 * k, { suffix: 'cm', explain: `${k} times as long: ${b * 2} × ${k} = <b>${b * 2 * k} cm</b>.` }),
+        '×', { type: 'groups', groups: k, each: b * 2 }, '"Times as long" means that many copies of the short ribbon, so multiply.'),
+      () => wp(Q(`A café has <b>${a}</b> kinds of sandwich and <b>${b}</b> kinds of drink. How many different meals can you make with one sandwich and one drink?`, a * b, { explain: `Each of the ${a} sandwiches can go with each of the ${b} drinks: ${a} × ${b} = <b>${a * b}</b>.` }),
+        '×', { type: 'groups', groups: a, each: b }, 'Each sandwich can go with every drink: the same number of choices each time, so multiply.'),
+      () => wp(Q(`One book costs <b>£${b}</b>. How much do <b>${k}</b> books cost?`, b * k, { prefix: '£', explain: `${k} × £${b} = <b>£${b * k}</b>.` }),
+        '×', { type: 'groups', groups: k, each: b, money: true }, 'Each book costs the same, so the cost of several is that price many times: multiply.'),
     ];
     if (L === 3) {
       const g = rnd(2, a * b - 1);

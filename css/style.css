@@ -175,6 +175,7 @@ button { cursor: pointer; }
 .visual .viz.angle { width: 270px; }
 .visual .viz.coord { width: min(380px, 100%); }
 .visual .viz.chart { width: min(520px, 100%); }
+.viz.barmodel { width: min(420px, 100%); height: auto; }
 .inrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .affix { font-size: 1.5rem; font-weight: 700; color: var(--ink-2); }
 .inrow input {
@@ -551,3 +552,35 @@ details.fold > summary:focus-visible { outline: 3px solid color-mix(in srgb, var
 @media (max-width: 480px) { .jx { font-size: .68rem; } }
 .jtable summary { cursor: pointer; font-weight: 700; color: var(--brand-d); margin: 6px 0; }
 .pill.early { min-width: 0; font-size: .75rem; margin-left: 4px; }
+
+/* Bar model (word problems): amounts as bars, the unknown dashed and marked "?" */
+.bm-seg { fill: var(--brand-soft); stroke: var(--brand); stroke-width: 1.5; }
+.bm-unk { fill: #fff; stroke: var(--bad); stroke-width: 2; stroke-dasharray: 5 4; }
+.bm-brace { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.bm-t { font: 700 15px var(--font); fill: var(--ink); }
+.bm-t.bm-q, .bm-t.bm-total { fill: var(--ink); }
+.bm-t.bm-q { fill: var(--bad); font-size: 18px; }
+.bm-t.bm-cap, .bm-t.bm-dots { fill: var(--muted); font-weight: 600; font-size: 13px; }
+
+/* Word problems: step 1 choose the operation, step 2 work it out */
+.opstep { margin: 4px 0 14px; }
+.oplabel { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink-2); margin-bottom: 8px; }
+.oplabel.step2 { margin: 2px 0 8px; opacity: .55; transition: opacity .2s; }
+.oplabel.step2.on { opacity: 1; }
+.stepno { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-d); font-size: .85rem; }
+.opbtns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 360px; }
+.opbtn { height: 56px; border-radius: var(--radius-sm); border: 2px solid var(--line); background: var(--surface); color: var(--ink); font: 700 1.7rem/1 var(--font); cursor: pointer; transition: background .12s, border-color .12s, transform .06s; }
+.opbtn:hover:not(:disabled) { background: var(--brand-soft); border-color: var(--brand); }
+.opbtn:active:not(:disabled) { transform: scale(.96); }
+.opbtn:disabled { cursor: default; }
+.opbtn:disabled:not(.ok):not(.bad):not(.right) { opacity: .45; }
+.opbtn.ok { background: var(--good-soft); border-color: var(--good); color: var(--good-d); }
+.opbtn.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+.opbtn.right { border-color: var(--good); border-style: dashed; color: var(--good-d); }
+.opmsg { margin-top: 10px; padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid; font-size: 1rem; }
+.opmsg.ok { background: var(--good-soft); border-color: var(--good); }
+.opmsg.bad { background: var(--bad-soft); border-color: var(--bad); }
+.opmsg .visual { margin: 10px 0 4px; }
+.opmsg .hint { margin: 4px 0 0; }
+.opnote { margin: 2px 0 4px; color: var(--ink-2); }
+.whyline { display: inline-block; margin-top: 4px; color: var(--ink-2); font-size: .92rem; }

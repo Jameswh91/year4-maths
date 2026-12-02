@@ -85,7 +85,7 @@ M.topics.forEach((tp) => {
   tp.skills.forEach((sk) => {
     [1, 2, 3].forEach((L) => {
       const seen = new Set();
-      let oracleHits = 0;
+      let oracleHits = 0, opHits = 0;
       for (let i = 0; i < ITER; i++) {
         let q;
         try { q = sk.gen(L); } catch (e) { fail(sk.id, L, 'threw ' + e.stack.split('\n').slice(0, 2).join(' | '), {}); continue; }
@@ -119,9 +119,38 @@ M.topics.forEach((tp) => {
             if (Math.abs(exp - Number(q.answer)) > 1e-9) fail(sk.id, L, `ORACLE mismatch: expected ${exp}`, q);
           }
         }
+        // the operation step: a question that names an operation must really be solved by that operation, as its model says
+        if (q.op !== undefined || q.model !== undefined || q.opWhy !== undefined) {
+          opHits++;
+          const m = q.model || {}, sum = (a) => a.reduce((t, x) => t + x, 0);
+          const how = {
+            parts: () => ['+', sum(m.parts || [])],
+            whole: () => ['−', m.whole - sum(m.parts || [])],
+            compare: () => ['−', m.big - m.small],
+            groups: () => ['×', m.groups * m.each],
+            share: () => ['÷', m.total / m.groups],
+          }[m.type];
+          if (['+', '−', '×', '÷'].indexOf(q.op) === -1) fail(sk.id, L, 'bad op: ' + q.op, q);
+          else if (!how) fail(sk.id, L, 'unknown or missing model type: ' + m.type, q);
+          else if (!q.opWhy || !q.sig) fail(sk.id, L, 'operation question needs opWhy and sig', q);
+          else {
+            const [op, val] = how();
+            if (op !== q.op) fail(sk.id, L, `op ${q.op} does not match its ${m.type} model (${op})`, q);
+            if (val !== Number(q.answer)) fail(sk.id, L, `model gives ${val}, answer is ${q.answer}`, q);
+            if (!Number.isInteger(val) || val <= 0) fail(sk.id, L, 'model result is not a positive whole number', q);
+            if (M.visuals.barModel) {
+              const svg = M.visuals.barModel(m);
+              if (!/^<svg/.test(svg) || /NaN|undefined|Infinity/.test(svg)) fail(sk.id, L, 'bar model did not draw cleanly', q);
+              // the picture is there to help her choose the operation, so it must not contain the answer
+              const labels = (svg.match(/<text[^>]*>([^<]*)<\/text>/g) || []).map((x) => x.replace(/<[^>]+>/g, '').replace(/[£,]/g, ''));
+              const given = [].concat(m.parts || [], [m.whole, m.big, m.small, m.groups, m.each, m.total]).filter((x) => x !== undefined).map(String);
+              if (labels.indexOf(String(q.answer)) !== -1 && given.indexOf(String(q.answer)) === -1) fail(sk.id, L, 'bar model shows the answer: ' + labels.join(' '), q);
+            }
+          }
+        }
         seen.add(q.prompt);
       }
-      results.push({ id: sk.id, L, distinct: seen.size, oracle: oracleHits });
+      results.push({ id: sk.id, L, distinct: seen.size, oracle: oracleHits, ops: opHits });
     });
   });
 });
@@ -143,6 +172,13 @@ chk('coords', M.check(T('coords', '3,4'), '(3, 4)') && M.check(T('coords', '3,4'
 chk('fraction equivalence', M.check(T('fraction', '3/4'), '6/8') && !M.check(T('fraction', '3/4'), '3/5') && M.check(T('fraction', '1/1'), '1'));
 chk('text plural/case', M.check(T('text', 'isosceles'), 'Isosceles') && M.check(T('text', 'kite'), 'kites') && M.check(T('text', 'XLVII'), 'xlvii'));
 chk('text right-angled', M.check(T('text', 'right-angled', { accept: ['right angle'] }), 'Right angled') && M.check(T('text', 'right-angled', { accept: ['right angle'] }), 'right angle'));
+
+/* The operation step should actually appear in both word-problem skills at every level */
+['as-word', 'md-word'].forEach((id) => [1, 2, 3].forEach((L) => {
+  const r = results.find((x) => x.id === id && x.L === L);
+  chk(`${id} L${L} asks the operation step on some questions (got ${r.ops} of ${ITER})`, r.ops > 0);
+}));
+chk('mixed two-step problems are asked without the operation step (md-word L3 has some)', (() => { let untagged = 0; for (let i = 0; i < 300; i++) if (!M.topics.find((t) => t.id === 'muldiv').skills.find((s) => s.id === 'md-word').gen(3).op) untagged++; return untagged > 0; })());
 
 /* Report */
 const weak = results.filter((r) => r.distinct < 4);
