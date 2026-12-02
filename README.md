@@ -74,13 +74,14 @@ node tests/history.test.js      # progress log, baseline, journey figures, opera
 
 `generators.test.js` also checks, for every word problem with the operation step, that the operation and bar model it names really produce the stored answer and that the picture does not print it. It generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text. `run-all.sh` repeats the date-based tests in time zones that have clock changes.
 
-**Browser tests** (`tests/browser/`, 56 of them, about a minute) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
+**Browser tests** (`tests/browser/`, 63 of them, about a minute) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
 
 - Every one of the 50 skills draws a question at level 1 and level 3 with no junk text (`undefined`, `NaN`), and the right answer is accepted.
 - A round start to finish: wrong answer, worked steps, similar question (recorded apart from her level), results, stopping part-way, levels moving up.
 - Check-ups, the times tables check (including the 6-second timeout), the workings pad, reporting a question.
 - Word problems: the answer box stays locked until an operation is chosen, a wrong choice shows the bar model (and never the answer) and still counts as a miss, the operation and calculation are recorded apart, similar questions are not counted, every kind of bar model fits a 320px phone, and the parent sees the reason.
 - Parent view: levels, backup download, restore (preview, add, replace, rejecting bad files), several learners, migrating an old save, and surviving a damaged one.
+- Privacy: the visit-counting script loads only on the public `vercel.app` site, never from a file, `localhost` or a home-network address, never when Do Not Track is on, never carries a learner's name, and the site works if it is blocked.
 - Phone, tablet and laptop widths: nothing scrolls sideways on any main screen, the phone menu slides in and out, the sidebar folds, keyboard-only use, every control has a name a screen reader can read.
 
 Each test starts with empty storage, a fixed date (2 Dec 2026) and a seeded `Math.random`, so a failure replays. Options: `-g text` runs only tests whose name contains the text, `HEADED=1` shows the browser, `SEED=123` changes the random sequence. A failing test saves a screenshot and the page HTML to `tests/browser/artifacts/`. To read the question on screen the tests wrap each skill's generator after the page loads; the app is not changed for them.
@@ -158,6 +159,12 @@ More than one child can use the same browser: the sidebar footer switches learne
 
 A left sidebar holds the options: Home; Practise (Find my gaps, This term, Mixed practice, Weak spots, Times tables check); a single **Topics** row that unfolds the eight topics (folded to start with, and it opens by itself when she goes into a topic); and Trophies, Parent view and the learner switcher pinned at the bottom. With the topics folded it fits without scrolling on windows down to 600px tall; if the topics are open on a short window only the middle list scrolls and the top and bottom stay put. It can be folded down to icons (remembered per browser), and on phones it is a slide-out menu. It hides during a round so the question has the whole screen; the ✕ button leaves the round.
 
+## Privacy
+
+- **Progress stays in the browser.** Names, answers, levels, stars and history are stored on the device (localStorage). Nothing is sent anywhere. Backup and restore is how progress moves between devices.
+- **No accounts, no cookies, no ads.** The font is bundled, so there are no requests to Google either.
+- **Anonymous visit counting on the public site only.** The hosted site (on `vercel.app`) uses Vercel Web Analytics to count page views: how many visits, which country, device and referring site. It sets no cookies and never sees a learner's name, answers or progress, because the app makes no custom events. It is skipped when the browser sends Do Not Track, and it does nothing at all when the site is opened from a file, from `localhost` or from a home-network address. The code is `js/analytics.js`.
+
 ## Design and font
 
 The look is a small token-based stylesheet (`css/style.css`, colours and sizes as CSS variables at the top). The font is [Figtree](https://github.com/erikdkennedy/figtree) (SIL Open Font License, see `fonts/Figtree-OFL.txt`), bundled and inlined in `css/font.css` so it works offline and from `file://`, with no requests to Google. To swap fonts, replace `css/font.css` and the `--font` variable.
@@ -195,7 +202,7 @@ Every feature had to serve one of these, in this order (the roadmap's table scor
 ### Quality gates
 - **Generated-question tests.** Every skill at every level, 400 questions each, checked for well-formedness, that the stored answer passes the checker, and (for core arithmetic) that it matches an independent calculation from the question text. Word problems also check that the operation and bar model they declare really produce the stored answer, and that the picture never prints it.
 - **Logic tests in six time zones**, because date arithmetic (streaks, the review schedule, weekly history) only goes wrong where clocks change.
-- **56 browser tests** driving the real site in Chromium: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
+- **63 browser tests** driving the real site in Chromium: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
 - **CI on every pull request** runs both suites. See [Tests](#tests).
 - **Break it on purpose.** After writing tests I had the app deliberately broken (four ways for the first browser suite, five for the word-problem feature) to check the tests noticed.
 
@@ -231,6 +238,7 @@ See [ROADMAP.md](ROADMAP.md). Next are a printable one-page report for parents' 
 - `js/history.js`: the progress log and the journey figures (pure logic)
 - `js/scheme.js`: skills per term (White Rose Year 4)
 - `js/rewards.js`: stars, day streak and badges
+- `js/analytics.js`: anonymous visit counting, public site only (see [Privacy](#privacy))
 - `css/style.css`, `css/font.css`: theme and bundled font
 - `js/app.js`: screens, sessions, levels, saved progress
 - To add a skill: write a `gen(level)` function returning `Q(prompt, answer, {kind, explain, ...})` and list it in its topic.
