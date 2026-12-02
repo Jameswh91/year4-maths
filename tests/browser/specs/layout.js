@@ -32,6 +32,9 @@ module.exports = (test) => {
       await H.goNav(page, 'Find my gaps'); await check('check-up hub');
       await H.goNav(page, 'Times tables check'); await check('times tables home');
       await H.goNav(page, 'Trophies'); await check('trophies');
+      await H.goNav(page, 'My character'); await check('my character');
+      await page.click('[data-tab="top"]'); await check('my character, tops');
+      await page.click('[data-tab="me"]'); await check('my character, me');
       await H.goNav(page, 'Parent view'); await check('parent view');
       await page.click('#pvJourney'); await check('progress journey');
     });
@@ -131,7 +134,7 @@ module.exports = (test) => {
     await page.click('#go'); await scan('question');
     await H.answer(page, false); await scan('feedback');
     await page.click('#quit');
-    for (const label of ['Find my gaps', 'Times tables check', 'Trophies', 'Parent view']) { await H.goNav(page, label); await scan(label); }
+    for (const label of ['Find my gaps', 'Times tables check', 'Trophies', 'My character', 'Parent view']) { await H.goNav(page, label); await scan(label); }
     assert.deepStrictEqual(problems, [], 'unnamed controls');
   });
 

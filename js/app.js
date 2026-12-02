@@ -13,13 +13,15 @@
   /* ---------- storage: one or more learners on this device ---------- */
   const KEY = 'y4maths.v2', KEY_V1 = 'y4maths.v1';
   const todayKey = () => M.review.dayKey(new Date());
-  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto', stars: 0, badges: {}, days: {}, diag: { skills: {} }, hist: M.history.create(todayKey(), {}, {}) }; }
+  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, term: 'auto', stars: 0, coins: 0, earned: 0, avatar: M.avatar.blank(), badges: {}, days: {}, diag: { skills: {} }, hist: M.history.create(todayKey(), {}, {}) }; }
   function withDefaults(p) {
     const b = blank(), o = Object.assign(b, p);
+    if (p.coins == null) o.coins = undefined; // saved before the shop existed: starting coins for the stars she already has
     o.mtc = Object.assign(blank().mtc, p.mtc || {});
     o.diag = Object.assign({ skills: {} }, p.diag || {});
     // history: keep what is saved; older saves get one seeded from the totals they already have (once, then it grows)
     o.hist = M.history.sanitize(p.hist, new Set(ALL)) || M.history.create(todayKey(), o.skills, o.diag.skills);
+    M.avatar.fix(o);
     return o;
   }
   const newUid = () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -29,7 +31,7 @@
     try {
       const raw = JSON.parse(localStorage.getItem(KEY));
       if (raw && raw.profiles && raw.order && raw.order.length) {
-        Object.keys(raw.profiles).forEach((id) => { if (!raw.profiles[id] || !raw.profiles[id].hist) needsSave = true; raw.profiles[id] = withDefaults(raw.profiles[id]); });
+        Object.keys(raw.profiles).forEach((id) => { if (!raw.profiles[id] || !raw.profiles[id].hist || raw.profiles[id].coins == null) needsSave = true; raw.profiles[id] = withDefaults(raw.profiles[id]); });
         if (!raw.profiles[raw.current]) raw.current = raw.order[0];
         raw.prefs = Object.assign({ navCollapsed: false, workings: false, paper: 'grid' }, raw.prefs || {});
         raw.flags = M.flags.sanitize(raw.flags);
@@ -117,9 +119,11 @@
     grid: '<path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>',
     trend: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
     home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1v-9z"/>',
+    shirt: '<path d="M8 3L3 6l2.5 4L8 9v12h8V9l2.5 1L21 6l-5-3a4 4 0 0 1-8 0z"/>',
   };
   const ICON_FILLED = {
     star: '<path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9L12 2.6z"/>',
+    coin: '<path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3.2a6.8 6.8 0 1 1 0 13.6 6.8 6.8 0 0 1 0-13.6zM12 8l1.2 2.5 2.8.4-2 2 .5 2.8L12 14.3l-2.5 1.4.5-2.8-2-2 2.8-.4L12 8z"/>',
     flame: '<path d="M12 2c.7 3.3-1.4 4.7-3 6.6C7.6 10.3 6.5 12 6.5 14.4A5.5 5.5 0 0 0 12 20.5a5.5 5.5 0 0 0 5.5-5.6c0-2.1-1-3.5-2.1-4.7-.4 1 .1 2.4-.9 3C14.7 9.1 14.3 4.6 12 2z"/>',
   };
   const ico = (name, size, cls) => ICON_FILLED[name]
@@ -158,6 +162,7 @@
       case 'mtc': case 'mtc-results': return 'mtc';
       case 'diag': case 'diag-results': case 'lesson': return 'diag';
       case 'trophies': return 'trophies';
+      case 'shop': return 'shop';
       case 'parent': return 'parent';
       default: return null;
     }
@@ -167,7 +172,7 @@
     const item = (key, go, icon, label, o) => {
       o = o || {};
       return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}${o.sub ? ' sub' : ''}" ${go} title="${esc(o.title || label)}"${act === key ? ' aria-current="page"' : ''}>
-        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span>${o.dot ? '<span class="ndot" title="Taught this term"></span>' : ''}${o.count ? `<span class="ncount" title="${o.count} to review">${o.count}</span>` : ''}</button>`;
+        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span>${o.dot ? '<span class="ndot" title="Taught this term"></span>' : ''}${o.count ? `<span class="ncount" title="${o.count} to review">${o.count}</span>` : ''}${o.coins != null ? `<span class="ncoins" title="${o.coins} coins">${ico('coin', 13)}${o.coins}</span>` : ''}</button>`;
     };
     const streak = RW.dayStreak(store.days, new Date());
     const nm = store.name ? esc(store.name) : 'Practising';
@@ -189,6 +194,7 @@
         ${topicsOpen ? `<div class="nsub" id="navTopics">${M.topics.map((t) => item('topic:' + t.id, `data-topic="${t.id}"`, t.icon, esc(t.title), { emoji: true, sub: true, color: t.color, dot: !!term && t.skills.some((k) => inTerm(k.id)) })).join('')}</div>` : ''}
       </div>
       <div class="nfoot">
+        ${item('shop', 'data-go="shop"', ico('shirt', 18), 'My character', { coins: store.coins })}
         ${item('trophies', 'data-go="trophies"', ico('trophy', 18), 'Trophies')}
         ${item('parent', 'data-go="parent"', ico('user', 18), 'Parent view')}
         <button class="nme" data-go="profiles" title="Switch learner"><span class="avatar" aria-hidden="true">${store.name ? esc(store.name.trim().charAt(0).toUpperCase()) : ico('user', 16)}</span>
@@ -225,8 +231,9 @@
     if (t.id === 'navToggle') { prefs.navCollapsed = !prefs.navCollapsed; save(); renderNav(); return; }
     closeDrawer();
     if (t.dataset.topic) { topicView(t.dataset.topic); return; }
-    ({ home, today: goToday, term: goTerm, mixed: goMixed, weak: goWeak, mtc: mtcHome, diag: diagHub, profiles: profilesView, trophies, parent: parentView }[t.dataset.go] || home)();
+    ({ home, today: goToday, term: goTerm, mixed: goMixed, weak: goWeak, mtc: mtcHome, diag: diagHub, profiles: profilesView, trophies, shop, parent: parentView }[t.dataset.go] || home)();
   });
+  $app.addEventListener('click', (e) => { if (e.target.closest('[data-shop]')) shop(); });
   document.getElementById('menuBtn').addEventListener('click', () => {
     const open = shellEl.classList.toggle('open');
     document.getElementById('menuBtn').setAttribute('aria-expanded', String(open));
@@ -349,17 +356,24 @@
   /* Called when a round is finished: logs the day, awards stars and any new badges */
   function reward(ctx) {
     const key = RW.dayKey(new Date());
+    const firstToday = !store.days[key];
     store.days[key] = (store.days[key] || 0) + 1;
     const n = ctx.stars != null ? ctx.stars : RW.starsFor(ctx.score, ctx.total);
     store.stars += n;
     const fresh = RW.evaluate(store, ctx);
+    const streak = RW.dayStreak(store.days, new Date());
+    // coins are for finishing a round (never per answer, so rushing does not pay)
+    const coins = M.avatar.coinsFor({ stars: n, badges: fresh.length, recovered: ctx.recovered, firstToday, streak });
+    M.avatar.award(store, coins.total);
     save();
-    return { stars: n, fresh, streak: RW.dayStreak(store.days, new Date()) };
+    return { stars: n, fresh, streak, coins: coins.total, coinParts: coins.parts };
   }
   const rewardHTML = (r) => `
     <div class="stars" role="img" aria-label="${r.stars} out of 3 stars">${[1, 2, 3].map((i) => `<span class="star${i <= r.stars ? ' on' : ''}" style="animation-delay:${0.25 + i * 0.18}s">${ico('star', 40)}</span>`).join('')}</div>
     ${r.streak >= 2 ? `<p><span class="chip streakchip">${ico('flame', 14)} ${r.streak} days in a row</span></p>` : ''}
-    ${r.fresh.map((b) => `<div class="newbadge"><span class="bi">${b.icon}</span><div><b>New badge: ${esc(b.name)}</b><br><small>${esc(b.desc)}</small></div></div>`).join('')}`;
+    <p class="coinline"><span class="chip coinchip">${ico('coin', 14)} +${r.coins} coins</span><br><small class="muted">${r.coinParts.map((x) => x.coins + ' for ' + x.label).join(' + ')}</small></p>
+    ${r.fresh.map((b) => `<div class="newbadge"><span class="bi">${b.icon}</span><div><b>New badge: ${esc(b.name)}</b><br><small>${esc(b.desc)}</small></div></div>`).join('')}
+    <p><button class="btn ghost small" data-shop>${ico('shirt', 16)}Spend my coins</button></p>`;
   const calendarHTML = (n) => `<div class="cal" role="img" aria-label="Days practised in the last ${n} days">${RW.recentDays(store.days, n).map((d) =>
     `<span class="calday"><i class="${d.on ? 'on' : ''}${d.today ? ' today' : ''}" title="${d.key}"></i><small>${d.label}</small></span>`).join('')}</div>`;
   const badgeCount = () => Object.keys(store.badges).length;
@@ -378,6 +392,100 @@
         return `<div class="trophy${got ? ' got' : ''}"><span class="bi">${got ? b.icon : ico('lock', 26)}</span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small>${got ? `<small class="when">${new Date(got).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small>` : ''}</div>`;
       }).join('')}</div></section>`);
     on('#back', 'click', home);
+  }
+
+  /* ---------- MY CHARACTER (the shop) ---------- */
+  const AV = M.avatar;
+  let shopUI = { tab: 'hat', pick: null, msg: '' };
+  const coinAmt = (n) => `<span class="coinamt">${ico('coin', 15)}<b>${n}</b></span>`;
+  function shop() {
+    stopMtc();
+    screen = { name: 'shop' };
+    shopUI.pick = null; shopUI.msg = '';
+    set(`
+      ${backBtn('Back')}
+      ${pageHead(ico('shirt', 26), 'My character', 'Earn coins by finishing rounds, then spend them on clothes and extras.', '#f59f00')}
+      <div id="shopRoot"></div>`);
+    on('#back', 'click', home);
+    const root = $app.querySelector('#shopRoot');
+    root.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-tab],[data-item],[data-skin],[data-hair],#shopBuy,#shopWear,#shopOff');
+      if (!t) return;
+      if (t.dataset.tab) { shopUI.tab = t.dataset.tab; shopUI.pick = null; shopUI.msg = ''; paintShop(`[data-tab="${t.dataset.tab}"]`); return; }
+      if (t.dataset.item) { shopUI.pick = shopUI.pick === t.dataset.item ? null : t.dataset.item; shopUI.msg = ''; paintShop(`[data-item="${t.dataset.item}"]`); return; }
+      if (t.dataset.skin) { store.avatar.look.skin = Number(t.dataset.skin); save(); paintShop(`[data-skin="${t.dataset.skin}"]`); return; }
+      if (t.dataset.hair) { store.avatar.look.hair = Number(t.dataset.hair); save(); paintShop(`[data-hair="${t.dataset.hair}"]`); return; }
+      const it = AV.item(shopUI.pick);
+      if (t.id === 'shopBuy' && it) {
+        const r = AV.buy(store, it.id);
+        shopUI.msg = r.ok ? `Bought! You are now wearing the ${it.name}.` : r.reason === 'short' ? `You need ${r.need} more coins for that.` : '';
+        shopUI.pick = null; save(); renderNav(); paintShop(`[data-item="${it.id}"]`);
+      } else if (t.id === 'shopWear' && it) {
+        AV.wear(store, it.id); shopUI.msg = `You are wearing the ${it.name}.`; shopUI.pick = null; save(); paintShop(`[data-item="${it.id}"]`);
+      } else if (t.id === 'shopOff') {
+        const slot = shopUI.tab; AV.takeOff(store, slot); shopUI.msg = 'Taken off.'; shopUI.pick = null; save(); paintShop(`[data-tab="${slot}"]`);
+      }
+    });
+    paintShop();
+  }
+  function paintShop(focusSel) {
+    const root = $app.querySelector('#shopRoot');
+    if (!root) return;
+    const av = store.avatar, tab = shopUI.tab, pick = AV.item(shopUI.pick);
+    const copy = (o) => JSON.parse(JSON.stringify(o));
+    const view = copy(av);
+    if (pick) view.worn[pick.slot] = pick.id;
+    const tabs = AV.SLOTS.concat([{ id: 'me', label: 'Me', icon: '🙂' }]);
+    // what the try-on bar says
+    let act;
+    if (pick) {
+      const owned = AV.owns(av, pick.id), on = av.worn[pick.slot] === pick.id, need = pick.price - store.coins;
+      act = `<p><b>${esc(pick.name)}</b>${owned ? '' : ' · ' + coinAmt(pick.price)}</p>` + (on
+        ? `<p class="muted">You are wearing this.</p>${AV.slot(pick.slot).optional ? '<button class="btn ghost" id="shopOff">Take it off</button>' : ''}`
+        : owned ? '<button class="btn good" id="shopWear">Wear it</button>'
+        : need <= 0 ? `<p class="muted">Just trying it on. Happy with it?</p><button class="btn good" id="shopBuy">Buy for ${pick.price} coins</button>`
+        : `<p class="muted">Just trying it on. You need <b>${need}</b> more coin${need === 1 ? '' : 's'}: finish a round to earn some.</p>`);
+    } else if (shopUI.msg) {
+      act = `<p class="boughtmsg"><b>${esc(shopUI.msg)}</b></p>`;
+    } else {
+      act = tab === 'me' ? '<p class="muted">Choose how you look. This is free.</p>' : '<p class="muted">Tap something to try it on. You only spend coins when you press Buy.</p>';
+    }
+    // what is on offer
+    let body;
+    if (tab === 'me') {
+      body = `<div class="swatchrow"><span class="swlabel">Skin</span>${AV.SKIN.map((c, i) => `<button class="swatch${av.look.skin === i ? ' on' : ''}" data-skin="${i}" style="--sw:${c[0]}" aria-label="${c[1]} skin" aria-pressed="${av.look.skin === i}"></button>`).join('')}</div>
+        <div class="swatchrow"><span class="swlabel">Hair</span>${AV.HAIR.map((c, i) => `<button class="swatch${av.look.hair === i ? ' on' : ''}" data-hair="${i}" style="--sw:${c[0]}" aria-label="${c[1]} hair" aria-pressed="${av.look.hair === i}"></button>`).join('')}</div>`;
+    } else {
+      body = `<div class="shopgrid">${AV.itemsFor(tab).map((it) => {
+        const owned = AV.owns(av, it.id), wearing = av.worn[tab] === it.id, trying = shopUI.pick === it.id;
+        const thumb = copy(av); thumb.worn[tab] = it.id;
+        return `<button class="shopitem${wearing ? ' wearing' : owned ? ' owned' : ''}${trying ? ' trying' : ''}" data-item="${it.id}" aria-pressed="${trying}">
+          <span class="thumb">${AV.render(thumb, { crop: tab, hidden: true })}</span><b>${esc(it.name)}</b>
+          <small>${wearing ? '✓ Wearing' : owned ? 'Yours' : coinAmt(it.price)}</small></button>`;
+      }).join('')}</div>`;
+    }
+    root.innerHTML = `
+      <section class="panel shop">
+        <div class="shoptop">
+          <div class="shopview">${AV.render(view, pick ? { label: 'Your character, trying on the ' + pick.name } : {})}</div>
+          <div class="shopside">
+            <p class="bank">${ico('coin', 22)}<b>${store.coins}</b> coin${store.coins === 1 ? '' : 's'}</p>
+            <div class="shopact" aria-live="polite">${act}</div>
+          </div>
+        </div>
+        <div class="shoptabs" role="group" aria-label="What to change">${tabs.map((s) => `<button class="shoptab${s.id === tab ? ' on' : ''}" data-tab="${s.id}" aria-pressed="${s.id === tab}"><span aria-hidden="true">${s.icon}</span>${s.label}</button>`).join('')}</div>
+        ${body}
+      </section>
+      <p class="hint">Coins come from finishing rounds: the more stars, the more coins, plus extras for new badges and practising on days in a row.</p>`;
+    if (focusSel) { const f = root.querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
+  }
+  /* The parent's view of coins: what was earned, spent, and bought */
+  function coinsPanel() {
+    const av = store.avatar, spent = AV.spent(av), bought = av.owned.map((id) => AV.item(id)).filter(Boolean);
+    return `<div class="panel"><h2 class="ptitle">Coins and character</h2>
+      <p><b>${store.earned}</b> coins earned · <b>${spent}</b> spent in the shop · <b>${store.coins}</b> saved</p>
+      <p>${bought.length ? bought.map((it) => `<span class="chip">${AV.slot(it.slot).icon} ${esc(it.name)}</span>`).join('') : 'Nothing bought yet.'}</p>
+      <p class="hint">Coins are earned for finishing a round (more for more stars, plus small bonuses for a new badge, bouncing back and practising days in a row), never per answer, so rushing or guessing earns nothing extra. They never change the questions or her level.</p></div>`;
   }
 
   /* ---------- HOME ---------- */
@@ -406,10 +514,12 @@
       ${askName ? `<form class="name-form card-form" id="nameForm"><label for="nm"><b>Who's practising today?</b></label>
         <input id="nm" maxlength="30" placeholder="Type a first name (optional)" autocomplete="off"><button class="btn" type="submit">Let's go</button>
         <button class="link" type="button" id="skipName">Skip</button></form>` : ''}
-      <section class="welcome"><h1>${nm ? 'Hi ' + esc(nm) + '!' : 'Welcome!'}</h1>
-        <p>What would you like to practise today? Type your answers and press Enter.</p></section>
+      <section class="welcome hasme"><div><h1>${nm ? 'Hi ' + esc(nm) + '!' : 'Welcome!'}</h1>
+        <p>What would you like to practise today? Type your answers and press Enter.</p></div>
+        <button class="homeme" id="meGo" aria-label="My character: ${store.coins} coins to spend">${M.avatar.render(store.avatar, { crop: 'me', hidden: true })}<span class="coinpill">${ico('coin', 14)}${store.coins}</span></button></section>
       <section class="rewardbar" aria-label="Your progress">
         <div class="stat"><span class="si gold">${ico('star', 20)}</span><span><b>${store.stars}</b> stars</span></div>
+        <div class="stat"><span class="si coin">${ico('coin', 20)}</span><span><b>${store.coins}</b> coins</span></div>
         <div class="stat"><span class="si fire">${ico('flame', 20)}</span><span><b>${RW.dayStreak(store.days, new Date())}</b> day streak</span></div>
         <div class="stat"><span class="si blue">${ico('trophy', 20)}</span><span><b>${badgeCount()}</b>/${RW.BADGES.length} badges</span></div>
         ${calendarHTML(7)}
@@ -428,6 +538,7 @@
       ${term ? `<p class="note">${ico('pin', 14, 'inline')} <b>${SC.terms[term].label}</b> is highlighted below: ${SC.terms[term].blocks.map(esc).join(' · ')}. <button class="link" id="termChange">Change</button></p>` : ''}
       <h2 class="section">Topics</h2>
       <div class="grid">${cards}</div>`);
+    on('#meGo', 'click', shop);
     on('#nameForm', 'submit', (e) => { e.preventDefault(); store.name = $app.querySelector('#nm').value.trim(); save(); home(); });
     on('#skipName', 'click', () => { store.name = ''; save(); home(); });
     on('#mixed', 'click', goMixed);
@@ -765,6 +876,7 @@
       ${reviewPanel()}
       <div class="panel"><h2 class="ptitle">Practice days</h2>${calendarHTML(14)}
         <p>Practised on <b>${RW.recentDays(store.days, 14).filter((d) => d.on).length}</b> of the last 14 days · ${store.stars} stars · ${badgeCount()} badges</p></div>
+      ${coinsPanel()}
       ${mtcParentPanel()}
       <div class="panel"><h2 class="ptitle">Recent sessions</h2>
         ${sessions.length ? `<div class="tablewrap"><table class="stats"><thead><tr><th>When</th><th>What</th><th>Score</th></tr></thead><tbody>${sessions.map((x) =>

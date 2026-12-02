@@ -54,7 +54,7 @@ A single page for parents' evening built from the progress journey: where she st
 - **A friendly mascot** (a tiger was suggested) that cheers and encourages, e.g. after a bounce-back. The art should be swappable.
 - **Points that build into named levels,** rewarding effort and milestones rather than every answer.
 - **Optional sound and a celebration setting** so it can be calmed down. Reduced-motion is already respected.
-- Let each learner choose their own mascot or avatar.
+- **Shop: more to buy.** Seasonal items, pets, and a room. Possible goals to save towards (an item that unlocks after a streak).
 
 ## Reach and accessibility
 
@@ -71,6 +71,7 @@ A single page for parents' evening built from the progress journey: where she st
 
 ## Done
 
+- Coins and My character: coins for finishing a round (not per answer), a character she dresses with 25 items and chooses skin and hair for, try-before-you-buy, per learner, kept in backups, with a coins summary for the parent. Suggested after a child tried the site and said TT Rockstars has an avatar you dress with coins
 - Times tables check, "this term" highlighting, stars, streaks and badges
 - Modern look, a collapsible sidebar (with the topics folded away so it never scrolls)
 - "Find my gaps" check-ups and learner profiles

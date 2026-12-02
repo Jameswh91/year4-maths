@@ -20,7 +20,7 @@ const TIMEOUT_MS = 60000;
 
 const specs = [];
 const test = (name, fn) => specs.push({ name, fn });
-['smoke', 'practice', 'wordproblems', 'parent', 'layout', 'privacy', 'lessons'].forEach((f) => require('./specs/' + f)(test));
+['smoke', 'practice', 'wordproblems', 'parent', 'layout', 'privacy', 'lessons', 'shop'].forEach((f) => require('./specs/' + f)(test));
 
 const grep = process.argv.includes('-g') ? process.argv[process.argv.indexOf('-g') + 1] : null;
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);

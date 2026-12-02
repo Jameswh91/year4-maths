@@ -611,3 +611,64 @@ details.fold > summary:focus-visible { outline: 3px solid color-mix(in srgb, var
 .lpic > b { display: block; margin-bottom: 6px; color: var(--ink-2); }
 .lhint { margin: 10px 0; padding: 10px 14px; border-radius: var(--radius-sm); background: #fff8e6; border-left: 4px solid var(--warn); }
 .lfoot { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; }
+
+/* ---------- Coins and my character ---------- */
+.si.coin { background: #fff4d6; color: #d9930a; }
+.ncoins { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-weight: 800; font-size: .8rem; color: #8a6200; background: #fff4d6; border-radius: 99px; padding: 1px 8px 1px 6px; font-variant-numeric: tabular-nums; }
+.ncoins .ico { color: #d9930a; }
+.shell.collapsed .ncoins { position: absolute; top: 0; right: 0; padding: 0 5px; font-size: .66rem; }
+.shell.collapsed .ncoins .ico { display: none; }
+.chip.coinchip { background: #fff4d6; color: #8a6200; font-size: 1rem; padding: .2em .9em; }
+.chip.coinchip .ico { color: #d9930a; }
+.coinline { margin: 2px 0 8px; }
+.coinline small { display: inline-block; max-width: 40ch; line-height: 1.35; }
+
+/* home: the character beside the welcome */
+.welcome.hasme { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.homeme { position: relative; flex: none; width: 96px; height: 96px; padding: 0; border: 2px solid var(--line); border-radius: 22px; background: var(--surface); overflow: hidden; box-shadow: var(--shadow-sm); cursor: pointer; }
+.homeme:hover { border-color: var(--warn); }
+.homeme .avsvg { display: block; width: 100%; height: 100%; }
+.coinpill { position: absolute; right: 4px; bottom: 4px; display: inline-flex; align-items: center; gap: 3px; background: #fff4d6; color: #8a6200; font-weight: 800; font-size: .78rem; padding: 0 7px 0 5px; border-radius: 99px; }
+.coinpill .ico { color: #d9930a; }
+
+/* the shop */
+.shoptop { display: flex; gap: 22px; align-items: center; margin-bottom: 16px; }
+.shopview { flex: none; width: 190px; border-radius: 18px; overflow: hidden; border: 2px solid var(--line); background: var(--surface); line-height: 0; }
+.shopview .avsvg { display: block; width: 100%; height: auto; }
+.shopside { flex: 1; min-width: 0; }
+.bank { display: flex; align-items: center; gap: 8px; font-size: 1.4rem; margin: 0 0 10px; color: var(--ink); }
+.bank .ico { color: #d9930a; }
+.bank b { font-variant-numeric: tabular-nums; }
+.shopact { min-height: 6.5em; }
+.shopact p { margin: 0 0 .5em; }
+.boughtmsg { color: var(--good-d); }
+.coinamt { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; color: #8a6200; }
+.coinamt .ico { color: #d9930a; }
+.shoptabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line-2); }
+.shoptab { display: inline-flex; align-items: center; gap: 6px; padding: .5em 1em; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-2); font-weight: 700; font-size: .95rem; }
+.shoptab:hover { background: var(--line-2); }
+.shoptab.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-d); }
+.shopgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; }
+.shopitem { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 8px 10px; text-align: center; background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius-sm); color: var(--ink); }
+.shopitem:hover { border-color: #c9d2ea; }
+.shopitem b { font-size: .9rem; line-height: 1.2; }
+.shopitem small { color: var(--muted); font-weight: 700; display: inline-flex; align-items: center; }
+.shopitem.owned small, .shopitem.wearing small { color: var(--good-d); }
+.shopitem.wearing { background: var(--good-soft); border-color: #a8dfc2; }
+.shopitem.trying { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.thumb { display: block; width: 100%; border-radius: 9px; overflow: hidden; line-height: 0; }
+.thumb .avsvg { display: block; width: 100%; height: auto; }
+.swatchrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.swlabel { width: 3.2em; font-weight: 700; color: var(--ink-2); }
+.swatch { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--surface); background: var(--sw); box-shadow: 0 0 0 2px var(--line); }
+.swatch.on { box-shadow: 0 0 0 3px var(--brand); }
+@media (max-width: 600px) {
+  /* the character stays in view under the top bar, so she can see what she is trying on while she scrolls the list */
+  .shoptop { position: sticky; top: 62px; z-index: 5; gap: 14px; margin: -8px -8px 12px; padding: 8px; background: var(--surface); border-bottom: 1px solid var(--line-2); }
+  .shopview { width: 112px; border-radius: 14px; }
+  .bank { font-size: 1.15rem; margin-bottom: 4px; }
+  .shopact { min-height: 0; }
+  .shopact p { margin-bottom: .3em; font-size: .95rem; }
+  .homeme { width: 72px; height: 72px; border-radius: 18px; }
+  .shopgrid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+}

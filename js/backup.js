@@ -58,6 +58,9 @@
     }
     p.term = TERMS.indexOf(raw.term) !== -1 ? raw.term : 'auto';
     p.stars = int(raw.stars, 0, 1000000, 0);
+    // coins and the character; a backup from before the shop gets starting coins for the stars it already has
+    p.coins = raw.coins; p.earned = raw.earned; p.avatar = raw.avatar;
+    if (M.avatar) M.avatar.fix(p);
     if (isObj(raw.badges)) badges.forEach((id) => { if (own(raw.badges, id)) p.badges[id] = int(raw.badges[id], 0, 4102444800000, 0); });
     if (isObj(raw.days)) Object.keys(raw.days).slice(0, 800).forEach((k) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k)) p.days[k] = int(raw.days[k], 1, 1000, 1); });
     if (isObj(raw.diag) && isObj(raw.diag.skills)) ids.forEach((id) => {
