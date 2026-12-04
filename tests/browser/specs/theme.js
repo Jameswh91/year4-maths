@@ -106,7 +106,7 @@ module.exports = (test) => {
     const noSideways = async (where) => { const o = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, i: window.innerWidth })); assert.ok(o.w <= o.i, where + ' scrolls sideways at Larger text (' + o.w + ' > ' + o.i + ')'); };
     await noSideways('parent view');
     await H.goNav(page, 'Home'); await noSideways('home');
-    await page.click('.card[data-topic="measurement"]'); await noSideways('topic page');
+    await page.click('.card[data-topic="geometry"]'); await noSideways('topic page');
     await page.click('#go'); await noSideways('question');
     await H.reload(page);
     assert.ok(Math.abs(await px() / base - 1.3) < 0.02, 'kept after a reload');
