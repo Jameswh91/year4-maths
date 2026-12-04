@@ -45,6 +45,7 @@
   }
   let db = loadDB();
   let store = db.profiles[db.current]; // the current learner's progress
+  const TH = window.Y4Theme || { apply() {}, resolved: () => 'light', THEMES: [], SIZES: [], FONTS: [] };
   const prefs = db.prefs;              // device settings shared by every learner
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* ignore */ } }
   try { if (!localStorage.getItem(KEY) || needsSave) save(); } catch (e) { /* private mode */ } // write the new format straight away after migrating an old save
@@ -120,6 +121,8 @@
     trend: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
     home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1v-9z"/>',
     shirt: '<path d="M8 3L3 6l2.5 4L8 9v12h8V9l2.5 1L21 6l-5-3a4 4 0 0 1-8 0z"/>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   };
   const ICON_FILLED = {
     star: '<path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9L12 2.6z"/>',
@@ -178,7 +181,8 @@
     const nm = store.name ? esc(store.name) : 'Practising';
     return `
       <div class="sbrand"><span class="brand"><span class="logo" aria-hidden="true"><i>+</i><i>−</i><i>×</i><i>÷</i></span><span class="nlabel">Year 4 Maths</span></span>
-        <button class="sbtoggle" id="navToggle" aria-label="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}" title="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}">${ico(prefs.navCollapsed ? 'next' : 'back', 18)}</button></div>
+        <span class="sbtools">${(() => { const dark = TH.resolved() === 'dark', tip = dark ? 'Switch to light mode' : 'Switch to dark mode'; return `<button class="sbtoggle" data-act="theme" aria-label="${tip}" title="${tip}">${ico(dark ? 'sun' : 'moon', 18)}</button>`; })()}
+        <button class="sbtoggle" id="navToggle" aria-label="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}" title="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}">${ico(prefs.navCollapsed ? 'next' : 'back', 18)}</button></span></div>
       <div class="snav">
         ${item('home', 'data-go="home"', ico('home', 18), 'Home')}
         <div class="ngroup">Practise</div>
@@ -228,6 +232,7 @@
     const t = e.target.closest('[data-go],[data-topic],[data-act],#navToggle');
     if (!t) return;
     if (t.dataset.act === 'topics') { topicsOpen = !topicsOpen; renderNav(); return; }
+    if (t.dataset.act === 'theme') { prefs.theme = TH.resolved() === 'dark' ? 'light' : 'dark'; save(); TH.apply(prefs); return; }
     if (t.id === 'navToggle') { prefs.navCollapsed = !prefs.navCollapsed; save(); renderNav(); return; }
     closeDrawer();
     if (t.dataset.topic) { topicView(t.dataset.topic); return; }
@@ -899,6 +904,7 @@
           `<tr><td>${new Date(x.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(x.label)}</td><td>${x.score}/${x.total}</td></tr>`).join('')}</tbody></table></div>` : '<p>No sessions yet.</p>'}
       </div>
       ${flagsPanel()}
+      ${appearancePanel()}
       ${keypadPanel()}
       ${installPanel()}
       ${backupPanel()}
@@ -1231,6 +1237,27 @@
     M.pwa.protect();
   }
 
+  /* Appearance: device settings (every learner on this device), applied by js/theme.js */
+  const APPEARANCE = [
+    ['theme', 'auto', 'Colour', [['auto', 'Automatic', 'follows this device'], ['light', 'Light', ''], ['dark', 'Dark', 'easier on the eyes in the evening']]],
+    ['textSize', 'normal', 'Text size', [['normal', 'Normal', ''], ['large', 'Large', ''], ['larger', 'Larger', '']]],
+    ['font', 'default', 'Font', [['default', 'Standard', ''], ['readable', 'Easy-read', 'clearer letter shapes']]],
+  ];
+  function appearancePanel() {
+    return `<div class="panel" id="appearancePanel"><h2 class="ptitle">Appearance</h2>
+      <p>These are saved on this device and apply to every learner on it. Automatic switches to dark when the device does.</p>
+      ${APPEARANCE.map(([key, dflt, label, opts]) => `<p class="plabel" id="ap-${key}">${label}</p>
+      <div class="choices" role="group" aria-labelledby="ap-${key}">${opts.map(([v, t, sub]) => `<button type="button" class="choicebtn" data-appearance="${key}" data-value="${v}" aria-pressed="${(prefs[key] || dflt) === v ? 'true' : 'false'}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`).join('')}
+    </div>`;
+  }
+  // keep the buttons and the menu in step with the setting, whoever changed it (this panel, the menu toggle, or the device)
+  function syncAppearance() {
+    $app.querySelectorAll('[data-appearance]').forEach((b) => {
+      const row = APPEARANCE.find((r) => r[0] === b.dataset.appearance);
+      b.setAttribute('aria-pressed', String((prefs[row[0]] || row[1]) === b.dataset.value));
+    });
+  }
+  document.addEventListener('y4theme', () => { renderNav(); syncAppearance(); });
   const KEYPAD_CHOICES = [['auto', 'Automatic', 'on touch screens'], ['on', 'Always on', ''], ['off', 'Off', 'use the keyboard']];
   function keypadPanel() {
     const cur = prefs.keypad === 'on' || prefs.keypad === 'off' ? prefs.keypad : 'auto';
@@ -1301,6 +1328,7 @@
 
   function wireParentTools() {
     wireInstallPanel();
+    onAll('[data-appearance]', 'click', (el) => { prefs[el.dataset.appearance] = el.dataset.value; save(); TH.apply(prefs); });
     onAll('[data-keypad]', 'click', (el) => { prefs.keypad = el.dataset.keypad; save(); parentView(); });
     // --- reported questions
     onAll('[data-flagdel]', 'click', (el) => { db.flags = db.flags.filter((f) => f.id !== el.dataset.flagdel); save(); parentView(); });

@@ -17,7 +17,7 @@ const seedScript = (seed) => `(function () {
 
 /* Open a fresh page in its own browser context (so each test starts with empty storage).
  * opts: viewport, storage ({ key: value } written before the app first runs), reducedMotion,
- * touch (a phone or tablet: touch screen, coarse pointer),
+ * touch (a phone or tablet: touch screen, coarse pointer), colorScheme ('light' or 'dark': what the device asks for),
  * serviceWorkers ('block' to stop the offline worker registering, for tests that pretend to be another host) */
 async function openPage(browser, opts) {
   opts = opts || {};
@@ -26,6 +26,7 @@ async function openPage(browser, opts) {
     acceptDownloads: true,
     reducedMotion: opts.reducedMotion || 'no-preference',
     serviceWorkers: opts.serviceWorkers || 'allow',
+    colorScheme: opts.colorScheme || 'light', // the device's light/dark setting
     hasTouch: !!opts.touch,
     isMobile: !!opts.touch,
     locale: 'en-GB',
@@ -153,7 +154,39 @@ function seedDB(profile) {
   return JSON.stringify({ v: 2, current: id, order: [id], profiles: { [id]: profile }, prefs: { navCollapsed: false, workings: false, paper: 'grid' }, flags: [] });
 }
 
+
+/* Text on screen that is hard to read: below WCAG AA (4.5:1, or 3:1 for large text) against the colour behind it.
+ * Emoji are skipped (they carry their own colours), and so is anything inside a picture (the character art). */
+function lowContrast(page) {
+  return page.evaluate(() => {
+    const parse = (c) => { const m = c.match(/rgba?\(([^)]+)\)|color\(srgb ([^)]+)\)/); if (!m) return null; if (m[2]) { const q = m[2].split(/[ \/]+/).map(Number); return { r: q[0] * 255, g: q[1] * 255, b: q[2] * 255, a: q[3] === undefined ? 1 : q[3] }; } const p = m[1].split(/[ ,\/]+/).map(Number); return { r: p[0], g: p[1], b: p[2], a: p[3] === undefined ? 1 : p[3] }; };
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+    const bgOf = (el) => {
+      const layers = [];
+      for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { layers.push(c); if (c.a === 1) break; } }
+      let base = parse(getComputedStyle(document.body).backgroundColor) || { r: 255, g: 255, b: 255, a: 1 };
+      for (const c of layers.reverse()) base = { r: c.r * c.a + base.r * (1 - c.a), g: c.g * c.a + base.g * (1 - c.a), b: c.b * c.a + base.b * (1 - c.a), a: 1 };
+      return base;
+    };
+    const out = [];
+    document.querySelectorAll('#app *, #nav *').forEach((el) => {
+      const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+      if (!own || !/[\p{L}\p{N}]/u.test(own.replace(/\p{Extended_Pictographic}|\uFE0F/gu, ''))) return;
+      if (el.closest('svg, .avsvg, canvas')) return;
+      const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+      const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0) return;
+      let op = 1; for (let e = el; e; e = e.parentElement) op *= +getComputedStyle(e).opacity; if (op < 0.99) return; // dimmed on purpose (locked items)
+      const fg = parse(cs.color), bg = bgOf(el); if (!fg) return;
+      const mix = { r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a) };
+      const a = lum(mix), b = lum(bg), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const size = parseFloat(cs.fontSize), large = size >= 24 || (size >= 18.66 && +cs.fontWeight >= 700);
+      if (ratio < (large ? 3 : 4.5)) out.push((el.className || el.tagName) + ' "' + own.slice(0, 30) + '" ' + ratio.toFixed(2) + ':1 (' + cs.color + ' on ' + cs.backgroundColor + ')');
+    });
+    return out;
+  });
+}
+
 /* Anything the app wrote into the page that looks like a bug rather than content */
 const BAD_TEXT = /\bundefined\b|\bNaN\b|\[object |\bnull\b|Infinity/;
 
-module.exports = { START_TIME, SEED, openPage, load, reload, currentQuestion, answer, playRound, text, nameIs, navShown, goNav, goLearners, allSkills, seedDB, BAD_TEXT };
+module.exports = { START_TIME, SEED, openPage, load, reload, currentQuestion, answer, playRound, text, nameIs, navShown, goNav, goLearners, allSkills, seedDB, lowContrast, BAD_TEXT };
