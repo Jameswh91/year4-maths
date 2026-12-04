@@ -9,6 +9,7 @@ run node tests/generators.test.js
 run node tests/lessons.test.js
 run node tests/pwa.test.js
 run node tests/keypad.test.js
+run node tests/speech.test.js
 run node tests/vercel.test.js
 for tz in UTC Europe/London America/New_York Australia/Sydney Pacific/Auckland America/Sao_Paulo; do
   printf '%-20s' "$tz"; TZ=$tz run node tests/logic.test.js
