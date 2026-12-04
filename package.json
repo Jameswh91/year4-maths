@@ -6,7 +6,8 @@
   "scripts": {
     "test": "sh tests/run-all.sh && node tests/browser/run.js",
     "test:unit": "sh tests/run-all.sh",
-    "test:browser": "node tests/browser/run.js"
+    "test:browser": "node tests/browser/run.js",
+    "test:browser:webkit": "BROWSER=webkit node tests/browser/run.js"
   },
   "devDependencies": {
     "playwright": "1.63.0"

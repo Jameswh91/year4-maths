@@ -36,8 +36,11 @@ async function openPage(browser, opts) {
   page.dialogs = [];
   page.dialogAnswer = true; // what to do with confirm() boxes; a test can set it to false
   page.on('pageerror', (e) => page.errors.push('page error: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') page.errors.push('console.error: ' + m.text()); });
-  page.on('requestfailed', (r) => page.errors.push('request failed: ' + r.url()));
+  // WebKit will not fetch the web manifest for a page opened from a file (a CORS rule for file: pages). Harmless: the site
+  // works and installing needs https anyway, so this is not counted as an error. Only that one case is ignored.
+  const manifestOnFile = (url) => /^file:/.test(page.url()) && /manifest\.webmanifest/.test(url || '');
+  page.on('console', (m) => { if (m.type() === 'error' && !(/Origin null is not allowed/.test(m.text()) && /^file:/.test(page.url()))) page.errors.push('console.error: ' + m.text()); });
+  page.on('requestfailed', (r) => { if (!manifestOnFile(r.url())) page.errors.push('request failed: ' + r.url()); });
   page.on('dialog', (d) => { page.dialogs.push(d.message()); (page.dialogAnswer ? d.accept() : d.dismiss()).catch(() => {}); });
   await page.clock.install({ time: new Date(START_TIME) });
   await ctx.addInitScript(seedScript(SEED));
