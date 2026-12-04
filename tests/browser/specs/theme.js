@@ -107,7 +107,7 @@ module.exports = (test) => {
     const noSideways = async (where) => {
       const o = await page.evaluate(() => ({
         w: document.documentElement.scrollWidth, i: window.innerWidth,
-        pokes: [...document.querySelectorAll('#app *')].filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible' && !e.closest('table, .vh') && !e.matches('.qhead')) // .qhead: the Report button pulls 8px into the card's padding on purpose
+        pokes: [...document.querySelectorAll('#app *')].filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible' && !e.closest('table, .vh') && !e.matches('.qhead')) // .qhead: the Report button's padding is pulled into the card's padding on purpose
           .map((e) => e.tagName.toLowerCase() + '.' + e.className).slice(0, 5),
       }));
       assert.ok(o.w <= o.i, where + ' scrolls sideways at Larger text (' + o.w + ' > ' + o.i + ')');

@@ -57,8 +57,7 @@ CI: accessibility checks (axe), flake retries with a job summary, a smoke test o
 
 ## Reach and accessibility
 
-- **Read-aloud** on questions (the browser's built-in voice).
-- **Readable-font and text-size options,** and a **dark mode** (the colours are already CSS variables).
+- **Read-aloud, next:** worked steps and feedback after an answer, and lessons (the first release reads questions only). Reading a chart or table in words without giving the answer away.
 - **Alt text** for charts and clocks beyond the current labels, and a proper contrast check.
 
 ## Quality
@@ -69,6 +68,8 @@ CI: accessibility checks (axe), flake retries with a job summary, a smoke test o
 
 ## Done
 
+- Read aloud: a Listen button on practice and check-up questions (the device's own voice, maths symbols turned into words, a "read every question" option and a slower speed), checked over every generated question
+- Dark mode (automatic, light or dark), text size (normal, large, larger) and an easy-read font (Atkinson Hyperlegible), all in Parent view > Appearance; muted text now passes WCAG AA, and a browser test checks contrast on every main screen in both themes
 - Hosting headers in `vercel.json`: strict Content-Security-Policy, nosniff, referrer policy, `sw.js` always revalidated, caching for fonts and icons; the test server applies them so every browser test runs under the real policy. A custom-domain checklist is in the README (the visit-counting script needs the new hostname)
 - Browser tests also run in WebKit (Safari's engine, as on an iPad) on every pull request, with the GitHub Actions pinned to commits and kept current by Dependabot. The first WebKit run found a real bug: the number pad did not type on a touch screen in WebKit (it cancelled the tap's click), so it would have been dead on an iPad. Fixed. One offline test is skipped in WebKit because the reload is flaky there; **check by hand on the iPad: open the site, switch on airplane mode, close and reopen it** (and try the number pad)
 - Recommended next card at the top of the Parent view: one suggestion with its evidence, early-indication tags and a Practise button, the same words as the journey's "What to do next"

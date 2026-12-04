@@ -42,6 +42,15 @@ After a learner's first finished round the browser is asked to keep this site's 
 | Geometry | polygons, triangles, quadrilaterals, angles, symmetry, coordinates and translation |
 | Statistics | tables, bar charts, pictograms, line graphs |
 
+## Appearance and read aloud
+
+**Parent view > Appearance** (saved on the device, shared by every learner on it):
+
+- **Colour:** Automatic (follows the device, and switches live when it does), Light or Dark. A sun/moon button at the top of the menu flips it. Print and the printed report stay light. `js/theme.js` runs in `<head>`, before the page paints, so a dark device never flashes white.
+- **Text size:** Normal, Large (+15%) or Larger (+30%). Everything is in `rem`, so it also follows the browser's own text-size setting.
+- **Font:** Standard (Figtree) or **Easy-read** ([Atkinson Hyperlegible](https://github.com/googlefonts/atkinson-hyperlegible), SIL Open Font License, `fonts/AtkinsonHyperlegible-OFL.txt`), bundled in `css/font-readable.css` and only downloaded when switched on.
+- **Read aloud:** a **Listen** button on practice and check-up questions reads the question with the device's own voice (nothing is sent anywhere); press it again to stop. Switch on *Read every question aloud* to have each one read as it appears, and *Slower* to slow the voice. There is a *Hear a sample* button. Only the words are read, never the picture (a clock or chart is the thing being asked about, so describing it would give the answer away). It is not offered in the times tables check or lessons, or on a device with no voice. `js/speech.js` first turns the question into words a voice says well (`3 × 4 = ?` becomes "3 times 4 equals what", `1/2` "one half", `£2.50` "2 pounds 50", an empty box "blank", `XIV` "X I V"); `tests/speech.test.js` runs that over every question the app can ask.
+
 ## Times tables check
 
 A separate mode (home screen, or the Multiplication topic page) modelled on the Year 4 check: 25 questions on tables up to 12 × 12, **6 seconds** per answer with a short pause between, and no feedback until the end.
@@ -88,6 +97,7 @@ node tests/history.test.js      # progress log, baseline, journey figures, opera
 node tests/lessons.test.js      # mini-lessons: step builders checked against plain arithmetic, every lesson well formed
 node tests/pwa.test.js          # offline and install files agree: every file the page loads is saved, icons are the size the manifest says
 node tests/keypad.test.js       # number pad: keys per kind of question, what each key does, every right answer can be tapped in
+node tests/speech.test.js       # read aloud: the spoken wording of awkward questions, and no symbol or tag left in any generated question
 node tests/vercel.test.js       # vercel.json: strict Content-Security-Policy, sw.js never cached, nothing in the page the policy would block
 ```
 
@@ -294,8 +304,10 @@ See [ROADMAP.md](ROADMAP.md). Next are a printable one-page report for parents' 
 - `js/rewards.js`: stars, day streak and badges
 - `js/avatar.js`: coins, the shop and the character (drawn as SVG, no image files)
 - `js/keypad.js`: the number pad (which keys a question needs, what a key does, and the code that puts it on the page)
+- `js/speech.js`: read aloud (turns a question into spoken words, then uses the browser's voice)
+- `js/theme.js`: dark mode, text size and font, applied before the page paints
 - `js/pwa.js`, `sw.js`, `manifest.webmanifest`, `icons/`: installing as an app, the offline worker, and asking the browser to keep the data. When you add a file the page loads, add it to `PRECACHE` in `sw.js` (`tests/pwa.test.js` fails if you forget) and bump `VERSION`
 - `js/analytics.js`: anonymous visit counting, public site only (see [Privacy](#privacy))
-- `css/style.css`, `css/font.css`: theme and bundled font
+- `css/style.css`, `css/font.css`, `css/font-readable.css`: theme and the bundled fonts
 - `js/app.js`: screens, sessions, levels, saved progress
 - To add a skill: write a `gen(level)` function returning `Q(prompt, answer, {kind, explain, ...})` and list it in its topic.

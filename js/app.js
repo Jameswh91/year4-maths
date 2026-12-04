@@ -45,6 +45,7 @@
   }
   let db = loadDB();
   let store = db.profiles[db.current]; // the current learner's progress
+  const SP = M.speech && M.speech.supported() ? M.speech : null; // read aloud (the device's own voice), or nothing if it has none
   const TH = window.Y4Theme || { apply() {}, resolved: () => 'light', THEMES: [], SIZES: [], FONTS: [] };
   const prefs = db.prefs;              // device settings shared by every learner
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* ignore */ } }
@@ -85,7 +86,7 @@
 
   /* ---------- rendering helpers ---------- */
   const esc = U.esc;
-  function set(html) { $app.innerHTML = html; $app.classList.toggle('playing', screen.name === 'play' || screen.name === 'lesson'); syncShell(); window.scrollTo(0, 0); }
+  function set(html) { if (SP) SP.stop(); $app.innerHTML = html; $app.classList.toggle('playing', screen.name === 'play' || screen.name === 'lesson'); syncShell(); window.scrollTo(0, 0); }
   function on(sel, ev, fn) { const el = $app.querySelector(sel); if (el) el.addEventListener(ev, fn); }
   function onAll(sel, ev, fn) { $app.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, () => fn(el))); }
   const pips = (lvl, color) => `<span class="pips" style="--c:${color}" aria-label="Level ${lvl} of 3">${[1, 2, 3].map((i) => `<i class="pip${i <= lvl ? ' on' : ''}"></i>`).join('')}</span>`;
@@ -121,6 +122,7 @@
     trend: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
     home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1v-9z"/>',
     shirt: '<path d="M8 3L3 6l2.5 4L8 9v12h8V9l2.5 1L21 6l-5-3a4 4 0 0 1-8 0z"/>',
+    speaker: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
     moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   };
@@ -677,6 +679,7 @@
       </div>`);
     initPad();
     mountPad(q);
+    initListen(q);
     initFlag(() => S.q, () => ({ answered: S.answered }));
     on('#quit', 'click', () => { if (confirm('Stop this practice? Your answers so far are saved.')) { S = null; home(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); S.answered ? advance() : submitAnswer(); });
@@ -729,6 +732,7 @@
     const input = $app.querySelector('#a');
     const val = input.value.trim();
     if (!val) { input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus(); return; }
+    if (SP) SP.stop(); // quiet once she has answered
     // a question with the operation step is right first time only if both parts are: the operation, then the calculation
     const q = S.q, twin = !!S.isTwin, opOk = !q.op || S.opChoice.ok, calcOk = M.check(q, val), ok = opOk && calcOk;
     S.answered = true;
@@ -1181,7 +1185,17 @@
 
   /* ---------- REPORT A PROBLEM WITH A QUESTION ---------- */
   const qhead = (title) => `<div class="qhead"><div class="qmeta">${title}</div>
-    <button class="flagbtn" id="flagBtn" type="button" aria-expanded="false" aria-controls="flagForm" title="Report a problem with this question">${ico('flag', 15)}<span>Report</span></button></div>`;
+    <div class="qtools">${SP ? `<button class="flagbtn listenbtn" id="listenBtn" type="button" aria-pressed="false" title="Read the question aloud">${ico('speaker', 16)}<span>Listen</span></button>` : ''}
+    <button class="flagbtn" id="flagBtn" type="button" aria-expanded="false" aria-controls="flagForm" title="Report a problem with this question">${ico('flag', 15)}<span>Report</span></button></div></div>`;
+  /* The Listen button: reads the question aloud, and stops if pressed again. "Read every question" (Parent view) does it by itself. */
+  function initListen(q) {
+    const btn = $app.querySelector('#listenBtn');
+    if (!btn || !SP) return;
+    const label = (on) => { btn.setAttribute('aria-pressed', String(on)); btn.title = on ? 'Stop reading' : 'Read the question aloud'; btn.querySelector('span').textContent = on ? 'Stop' : 'Listen'; };
+    const start = () => { label(true); if (!SP.speak(q.prompt, { speed: prefs.readSpeed, onend: () => { if (btn.isConnected) label(false); } })) label(false); };
+    btn.addEventListener('click', () => { if (btn.getAttribute('aria-pressed') === 'true') { SP.stop(); label(false); } else start(); });
+    if (prefs.readAuto === 'on') start();
+  }
   const flagPanel = () => `
     <form class="flagpanel hide" id="flagForm" autocomplete="off">
       <p class="flagq"><b>What is wrong with this question?</b></p>
@@ -1242,12 +1256,16 @@
     ['theme', 'auto', 'Colour', [['auto', 'Automatic', 'follows this device'], ['light', 'Light', ''], ['dark', 'Dark', 'easier on the eyes in the evening']]],
     ['textSize', 'normal', 'Text size', [['normal', 'Normal', ''], ['large', 'Large', ''], ['larger', 'Larger', '']]],
     ['font', 'default', 'Font', [['default', 'Standard', ''], ['readable', 'Easy-read', 'clearer letter shapes']]],
-  ];
+    ['readAuto', 'off', 'Read every question aloud', [['off', 'Off', 'tap Listen to hear one'], ['on', 'On', 'as each question appears']], 'speech'],
+    ['readSpeed', 'normal', 'Speaking speed', [['normal', 'Normal', ''], ['slow', 'Slower', '']], 'speech'],
+  ].filter((r) => r[4] !== 'speech' || SP);
   function appearancePanel() {
     return `<div class="panel" id="appearancePanel"><h2 class="ptitle">Appearance</h2>
       <p>These are saved on this device and apply to every learner on it. Automatic switches to dark when the device does.</p>
       ${APPEARANCE.map(([key, dflt, label, opts]) => `<p class="plabel" id="ap-${key}">${label}</p>
       <div class="choices" role="group" aria-labelledby="ap-${key}">${opts.map(([v, t, sub]) => `<button type="button" class="choicebtn" data-appearance="${key}" data-value="${v}" aria-pressed="${(prefs[key] || dflt) === v ? 'true' : 'false'}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`).join('')}
+      ${SP ? `<p class="plabel">Try the voice</p><div class="cta-row"><button type="button" class="btn ghost small" id="speechTest">${ico('speaker', 16)}Hear a sample</button></div>
+      <p class="hint">It uses this device's own voice, so it sounds different on a tablet, phone or laptop. Only the words of a question are read, never the picture.</p>` : ''}
     </div>`;
   }
   // keep the buttons and the menu in step with the setting, whoever changed it (this panel, the menu toggle, or the device)
@@ -1329,6 +1347,7 @@
   function wireParentTools() {
     wireInstallPanel();
     onAll('[data-appearance]', 'click', (el) => { prefs[el.dataset.appearance] = el.dataset.value; save(); TH.apply(prefs); });
+    on('#speechTest', 'click', () => { if (SP) SP.speak('3 × 4 = ?', { speed: prefs.readSpeed }); });
     onAll('[data-keypad]', 'click', (el) => { prefs.keypad = el.dataset.keypad; save(); parentView(); });
     // --- reported questions
     onAll('[data-flagdel]', 'click', (el) => { db.flags = db.flags.filter((f) => f.id !== el.dataset.flagdel); save(); parentView(); });
@@ -1526,6 +1545,7 @@
       </div>`);
     initPad();
     mountPad(q);
+    initListen(q);
     initFlag(() => DG.q, () => ({ answered: false }));
     on('#quit', 'click', () => { if (confirm('Stop the check-up? Skills you have finished are saved.')) { DG = null; diagHub(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); diagAnswer(false); });
