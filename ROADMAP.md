@@ -61,7 +61,6 @@ A single page for parents' evening built from the progress journey: where she st
 - **Read-aloud** on questions (the browser's built-in voice).
 - **Readable-font and text-size options,** and a **dark mode** (the colours are already CSS variables).
 - **Alt text** for charts and clocks beyond the current labels, and a proper contrast check.
-- **Install as an app** (works offline).
 
 ## Quality
 
@@ -71,6 +70,7 @@ A single page for parents' evening built from the progress journey: where she st
 
 ## Done
 
+- Installable and offline: web manifest, icons and a service worker that saves the site's own files (network first, saved copy as the fallback); an "Install and keep safe" panel in the Parent view (install button where the browser offers one, Share > Add to Home Screen on iPad); the browser is asked to keep the storage after a first finished round. Chosen first because a tablet is the main device and losing progress would undo the whole progress story
 - Coins and My character: coins for finishing a round (not per answer), a character she dresses with 35 items (including trousers, shorts and skirts), and her own hairstyle, face, body shape and colours, try-before-you-buy, per learner, kept in backups, with a coins summary for the parent. Suggested after a child tried the site and said TT Rockstars has an avatar you dress with coins
 - Times tables check, "this term" highlighting, stars, streaks and badges
 - Modern look, a collapsible sidebar (with the topics folded away so it never scrolls)

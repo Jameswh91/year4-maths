@@ -46,7 +46,7 @@ module.exports = (test) => {
   });
 
   test('privacy: on the public vercel.app site the script is requested once, from its own origin, with nothing about the learner', async ({ open, url }) => {
-    const page = await open();
+    const page = await open({ serviceWorkers: 'block' });
     const hits = [];
     await pretendHost(page, url, PUBLIC, hits);
     await H.load(page, PUBLIC + '/');
@@ -63,7 +63,7 @@ module.exports = (test) => {
   });
 
   test('privacy: Do Not Track switches it off even on the public site', async ({ open, url }) => {
-    const page = await open();
+    const page = await open({ serviceWorkers: 'block' });
     await page.context().addInitScript(() => Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1' }));
     const hits = [];
     await pretendHost(page, url, PUBLIC, hits);
@@ -72,7 +72,7 @@ module.exports = (test) => {
   });
 
   test('privacy: if the analytics script is blocked (an ad blocker), the site works exactly as before', async ({ open, url }) => {
-    const page = await open();
+    const page = await open({ serviceWorkers: 'block' });
     const hits = [];
     await pretendHost(page, url, PUBLIC, hits, { block: true });
     await H.load(page, PUBLIC + '/');

@@ -818,6 +818,7 @@
     store.sessions.push({ ts: Date.now(), label: S.label, score, total: S.total });
     if (store.sessions.length > 60) store.sessions.shift();
     save();
+    askToKeepData();
     const recovered = S.supported.filter((x) => x.ok).length;
     // review schedule: only first-try answers count; an unfinished round never reaches here, so it changes nothing
     const attempts = {}; S.results.forEach((r) => { (attempts[r.skill] = attempts[r.skill] || []).push(r.ok ? 1 : 0); });
@@ -892,6 +893,7 @@
           `<tr><td>${new Date(x.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(x.label)}</td><td>${x.score}/${x.total}</td></tr>`).join('')}</tbody></table></div>` : '<p>No sessions yet.</p>'}
       </div>
       ${flagsPanel()}
+      ${installPanel()}
       ${backupPanel()}
       <details class="panel fold" id="allSkills">
         <summary><h2 class="ptitle">All skills</h2><span class="hint">${ALL.length} skills · levels and results</span><span class="nchev">${ico('chev', 18)}</span></summary>
@@ -1140,6 +1142,39 @@
   }
   const fmtDate = (ts) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
+  /* After a first finished round, ask the browser not to clear this site's storage (once per device; Chrome and Safari decide quietly). */
+  function askToKeepData() {
+    if (prefs.persistAsked || !M.pwa) return;
+    prefs.persistAsked = true; save();
+    M.pwa.protect();
+  }
+
+  function installPanel() {
+    const P = M.pwa;
+    let how;
+    if (!P) how = '';
+    else if (P.standalone()) how = '<p><b>Installed.</b> It opens like an app and works without internet.</p>';
+    else if (P.canPrompt()) how = `<p>Put it on this device's home screen or app list, so it opens like an app and works without internet.</p>
+      <div class="cta-row" style="margin-bottom:8px"><button class="btn" id="installBtn">${ico('download', 18)}Install on this device</button></div>`;
+    else if (P.isApple()) how = '<p>To put it on the home screen: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>. It then opens like an app and works without internet.</p>';
+    else if (P.supported()) how = `<p>To install it: open the browser's menu and choose <b>Install app</b> or <b>Add to Home screen</b>. It then opens like an app and works without internet.</p>`;
+    else how = '<p>Installing needs the secure web address (https). A file on the computer, or a home-network address, can still be used in the browser.</p>';
+    return `<div class="panel" id="installPanel"><h2 class="ptitle">Install and keep safe</h2>${how}
+      <p class="hint" id="storageNote" role="status"></p></div>`;
+  }
+
+  function wireInstallPanel() {
+    on('#installBtn', 'click', () => { M.pwa.promptInstall().then(() => parentView()); });
+    const note = $app.querySelector('#storageNote');
+    if (!note || !M.pwa) return;
+    M.pwa.isProtected().then((ok) => {
+      const el = $app.querySelector('#storageNote'); if (!el) return;
+      el.textContent = ok === true ? 'This browser has agreed to keep your data unless you clear it yourself. A backup is still the safe copy.'
+        : ok === false ? "This browser may clear this site's data if the device runs short of space or the site isn't opened for a while. A backup file below is the safe copy."
+        : '';
+    });
+  }
+
   function backupPanel() {
     const hasWork = db.order.some((id) => { const pr = db.profiles[id]; return pr.sessions.length + pr.mtc.history.length >= 3; });
     return `<div class="panel" id="backupPanel"><h2 class="ptitle">Back up and restore</h2>
@@ -1175,6 +1210,7 @@
   }
 
   function wireParentTools() {
+    wireInstallPanel();
     // --- reported questions
     onAll('[data-flagdel]', 'click', (el) => { db.flags = db.flags.filter((f) => f.id !== el.dataset.flagdel); save(); parentView(); });
     on('#flagClear', 'click', () => { if (confirm('Remove all ' + db.flags.length + ' reported questions?')) { db.flags = []; save(); parentView(); } });
