@@ -174,36 +174,40 @@
   }
   function navHTML() {
     const act = activeNav(), term = currentTerm(), dueCount = Rv.due(store.skills, today()).length;
+    // Tooltips are drawn by the code below (not the browser's title): o.tip is the extra line, shown in the menu's full mode
+    // and in the icon-only mode, where the label is hidden and aria-label keeps the name for a screen reader
+    let tipN = 0;
     const item = (key, go, icon, label, o) => {
       o = o || {};
-      return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}${o.sub ? ' sub' : ''}" ${go} title="${esc(o.title || label)}"${act === key ? ' aria-current="page"' : ''}>
-        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span>${o.dot ? '<span class="ndot" title="Taught this term"></span>' : ''}${o.count ? `<span class="ncount" title="${o.count} to review">${o.count}</span>` : ''}${o.coins != null ? `<span class="ncoins" title="${o.coins} coins">${ico('coin', 13)}${o.coins}</span>` : ''}</button>`;
+      const id = 'navd' + (++tipN);
+      return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}${o.sub ? ' sub' : ''}" ${go} aria-label="${label}" data-tip-label="${label}"${o.tip ? ` data-tip="${esc(o.tip)}" aria-describedby="${id}"` : ''}${act === key ? ' aria-current="page"' : ''}>
+        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span>${o.dot ? '<span class="ndot"></span>' : ''}${o.count ? `<span class="ncount">${o.count}</span>` : ''}${o.coins != null ? `<span class="ncoins">${ico('coin', 13)}${o.coins}</span>` : ''}${o.tip ? `<span class="vh" id="${id}">${esc(o.tip)}</span>` : ''}</button>`;
     };
     const streak = RW.dayStreak(store.days, new Date());
     const nm = store.name ? esc(store.name) : 'Practising';
     return `
       <div class="sbrand"><span class="brand"><span class="logo" aria-hidden="true"><i>+</i><i>−</i><i>×</i><i>÷</i></span><span class="nlabel">Year 4 Maths</span></span>
-        <span class="sbtools">${(() => { const dark = TH.resolved() === 'dark', tip = dark ? 'Switch to light mode' : 'Switch to dark mode'; return `<button class="sbtoggle" data-act="theme" aria-label="${tip}" title="${tip}">${ico(dark ? 'sun' : 'moon', 18)}</button>`; })()}
-        <button class="sbtoggle" id="navToggle" aria-label="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}" title="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}">${ico(prefs.navCollapsed ? 'next' : 'back', 18)}</button></span></div>
+        <span class="sbtools">${(() => { const dark = TH.resolved() === 'dark', tip = dark ? 'Switch to light mode' : 'Switch to dark mode'; return `<button class="sbtoggle" data-act="theme" aria-label="${tip}" data-tip="${tip}" data-tip-always>${ico(dark ? 'sun' : 'moon', 18)}</button>`; })()}
+        <button class="sbtoggle" id="navToggle" aria-label="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}" data-tip="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}" data-tip-always>${ico(prefs.navCollapsed ? 'next' : 'back', 18)}</button></span></div>
       <div class="snav">
         ${item('home', 'data-go="home"', ico('home', 18), 'Home')}
         <div class="ngroup">Practise</div>
-        ${item('today', 'data-go="today"', ico('history', 18), "Today's practice", { count: dueCount, title: dueCount ? "Today's practice: " + dueCount + ' skill' + (dueCount === 1 ? '' : 's') + ' to review' : "Today's practice" })}
+        ${item('today', 'data-go="today"', ico('history', 18), "Today's practice", { count: dueCount, tip: dueCount ? dueCount + ' skill' + (dueCount === 1 ? '' : 's') + ' to review' : '' })}
         ${item('diag', 'data-go="diag"', ico('search', 18), 'Find my gaps')}
-        ${term ? item('term', 'data-go="term"', ico('pin', 18), 'This term', { title: SC.terms[term].label + ' topics' }) : ''}
+        ${term ? item('term', 'data-go="term"', ico('pin', 18), 'This term', { tip: SC.terms[term].label + ' topics' }) : ''}
         ${item('mixed', 'data-go="mixed"', ico('shuffle', 18), 'Mixed practice')}
-        ${item('weak', 'data-go="weak"', ico('target', 18), 'Weak spots', hasWeakData() ? {} : { dim: true, title: 'Weak spots (unlocks after a few rounds)' })}
+        ${item('weak', 'data-go="weak"', ico('target', 18), 'Weak spots', hasWeakData() ? {} : { dim: true, tip: 'Unlocks after a few rounds' })}
         ${item('mtc', 'data-go="mtc"', ico('clock', 18), 'Times tables check')}
         <div class="ngroup">Browse</div>
-        <button class="nitem${act && act.indexOf('topic:') === 0 && !topicsOpen ? ' on-soft' : ''}" data-act="topics" aria-expanded="${topicsOpen}" aria-controls="navTopics" title="${topicsOpen ? 'Hide the topics' : 'Show the topics'}">
-          <span class="nico">${ico('grid', 18)}</span><span class="nlabel">Topics</span>${term && !topicsOpen ? '<span class="ndot" title="Some topics are taught this term"></span>' : ''}<span class="nchev${topicsOpen ? ' open' : ''}">${ico('chev', 16)}</span></button>
-        ${topicsOpen ? `<div class="nsub" id="navTopics">${M.topics.map((t) => item('topic:' + t.id, `data-topic="${t.id}"`, t.icon, esc(t.title), { emoji: true, sub: true, color: t.color, dot: !!term && t.skills.some((k) => inTerm(k.id)) })).join('')}</div>` : ''}
+        <button class="nitem${act && act.indexOf('topic:') === 0 && !topicsOpen ? ' on-soft' : ''}" data-act="topics" aria-expanded="${topicsOpen}" aria-controls="navTopics" aria-label="Topics" data-tip-label="Topics"${term && !topicsOpen ? ' data-tip="Some are taught this term" aria-describedby="navdTopics"' : ''}>
+          <span class="nico">${ico('grid', 18)}</span><span class="nlabel">Topics</span>${term && !topicsOpen ? '<span class="ndot"></span><span class="vh" id="navdTopics">Some are taught this term</span>' : ''}<span class="nchev${topicsOpen ? ' open' : ''}">${ico('chev', 16)}</span></button>
+        ${topicsOpen ? `<div class="nsub" id="navTopics">${M.topics.map((t) => item('topic:' + t.id, `data-topic="${t.id}"`, t.icon, esc(t.title), { emoji: true, sub: true, color: t.color, dot: !!term && t.skills.some((k) => inTerm(k.id)), tip: term && t.skills.some((k) => inTerm(k.id)) ? 'Taught this term' : '' })).join('')}</div>` : ''}
       </div>
       <div class="nfoot">
-        ${item('shop', 'data-go="shop"', ico('shirt', 18), 'My character', { coins: store.coins })}
+        ${item('shop', 'data-go="shop"', ico('shirt', 18), 'My character', { coins: store.coins, tip: store.coins + (store.coins === 1 ? ' coin' : ' coins') })}
         ${item('trophies', 'data-go="trophies"', ico('trophy', 18), 'Trophies')}
         ${item('parent', 'data-go="parent"', ico('user', 18), 'Parent view')}
-        <button class="nme" data-go="profiles" title="Switch learner"><span class="avatar" aria-hidden="true">${store.name ? esc(store.name.trim().charAt(0).toUpperCase()) : ico('user', 16)}</span>
+        <button class="nme" data-go="profiles" aria-label="${nm}: switch learner" data-tip-label="${nm}" data-tip="Switch learner"><span class="avatar" aria-hidden="true">${store.name ? esc(store.name.trim().charAt(0).toUpperCase()) : ico('user', 16)}</span>
           <span class="nlabel nmeta"><b>${nm}</b><small>${store.stars} stars · ${streak} day streak</small></span></button>
       </div>`;
   }
@@ -213,6 +217,7 @@
     shellEl.classList.toggle('collapsed', !!prefs.navCollapsed);
     const html = navHTML();
     if (html === lastNav) return;
+    hideTip();
     const f = document.activeElement;
     let sel = null;
     if (f && navEl.contains(f)) {
@@ -230,6 +235,49 @@
     closeDrawer();
     renderNav();
   }
+  /* ---------- Sidebar tooltips ----------
+     The browser's own title tooltips look like the operating system, wait a second, and repeat the label already on screen.
+     This one is a small themed pill beside the item. It shows in the icon-only menu (where the label is hidden), and in the
+     full menu only where there is something extra to say ("Unlocks after a few rounds"). Mouse hover and keyboard focus,
+     never touch. The menu clips its contents, so the pill lives on <body> and is positioned from the item's rectangle. */
+  const tipEl = document.createElement('div');
+  tipEl.className = 'navtip'; tipEl.id = 'navTip'; tipEl.setAttribute('role', 'tooltip');
+  document.body.appendChild(tipEl);
+  let tipFor = null, tipTimer = 0, tipLastShown = 0;
+  const TIP_SEL = '[data-tip-label], [data-tip-always]';
+  const iconOnly = () => shellEl.classList.contains('collapsed') && window.matchMedia('(min-width: 900px)').matches;
+  function tipLines(el) {
+    const label = el.dataset.tipLabel || '', extra = el.dataset.tip || '';
+    if (el.hasAttribute('data-tip-always')) return [extra, ''];
+    return iconOnly() ? [label, extra] : [extra, ''];
+  }
+  function hideTip() { clearTimeout(tipTimer); tipFor = null; tipEl.classList.remove('on'); }
+  function showTip(el) {
+    const [main, sub] = tipLines(el);
+    if (!main) { hideTip(); return; }
+    tipFor = el;
+    tipEl.innerHTML = (sub ? `<b>${esc(main)}</b><span>${esc(sub)}</span>` : `<b>${esc(main)}</b>`);
+    const r = el.getBoundingClientRect(), t = tipEl.getBoundingClientRect();
+    const top = Math.min(Math.max(r.top + r.height / 2, t.height / 2 + 8), window.innerHeight - t.height / 2 - 8);
+    tipEl.style.left = Math.round(r.right + 10) + 'px';
+    tipEl.style.top = Math.round(top) + 'px';
+    tipEl.classList.add('on');
+    tipLastShown = Date.now();
+  }
+  navEl.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const el = e.target.closest(TIP_SEL);
+    if (!el || el === tipFor) return;
+    clearTimeout(tipTimer);
+    // the first tip waits a moment; moving along the menu shows the next one straight away
+    tipTimer = setTimeout(() => showTip(el), Date.now() - tipLastShown < 500 ? 0 : 350);
+  });
+  navEl.addEventListener('pointerout', (e) => { const el = e.target.closest(TIP_SEL); if (el && !el.contains(e.relatedTarget)) { hideTip(); tipLastShown = Date.now(); } });
+  navEl.addEventListener('focusin', (e) => { const el = e.target.closest(TIP_SEL); if (el && el.matches(':focus-visible')) { clearTimeout(tipTimer); showTip(el); } });
+  navEl.addEventListener('focusout', hideTip);
+  navEl.addEventListener('click', hideTip);
+  navEl.addEventListener('scroll', hideTip, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
   navEl.addEventListener('click', (e) => {
     const t = e.target.closest('[data-go],[data-topic],[data-act],#navToggle');
     if (!t) return;
