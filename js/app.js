@@ -86,11 +86,11 @@
 
   /* ---------- rendering helpers ---------- */
   const esc = U.esc;
-  function set(html) { if (SP) SP.stop(); $app.innerHTML = html; $app.classList.toggle('playing', screen.name === 'play' || screen.name === 'lesson'); syncShell(); window.scrollTo(0, 0); }
+  function set(html) { hideTip(); if (SP) SP.stop(); $app.innerHTML = html; $app.classList.toggle('playing', screen.name === 'play' || screen.name === 'lesson'); syncShell(); window.scrollTo(0, 0); }
   function on(sel, ev, fn) { const el = $app.querySelector(sel); if (el) el.addEventListener(ev, fn); }
   function onAll(sel, ev, fn) { $app.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, () => fn(el))); }
   const pips = (lvl, color) => `<span class="pips" style="--c:${color}" aria-label="Level ${lvl} of 3">${[1, 2, 3].map((i) => `<i class="pip${i <= lvl ? ' on' : ''}"></i>`).join('')}</span>`;
-  const statusPill = (id) => { const d = store.diag.skills[id]; return d ? `<span class="pill s-${d.status}" title="From the check-up">${D.STATUS[d.status].label}</span>` : ''; };
+  const statusPill = (id) => { const d = store.diag.skills[id]; return d ? `<span class="pill s-${d.status}" data-tip="From the check-up" aria-description="From the check-up">${D.STATUS[d.status].label}</span>` : ''; };
   const pillFor = (acc, n) => (n ? `<span class="pill ${acc >= 0.8 ? 'g' : acc >= 0.6 ? 'a' : 'r'}">${Math.round(acc * 100)}%</span>` : '<span class="pill n">–</span>');
 
 
@@ -174,36 +174,40 @@
   }
   function navHTML() {
     const act = activeNav(), term = currentTerm(), dueCount = Rv.due(store.skills, today()).length;
+    // Tooltips are drawn by the code below (not the browser's title): o.tip is the extra line, shown in the menu's full mode
+    // and in the icon-only mode, where the label is hidden and aria-label keeps the name for a screen reader
+    let tipN = 0;
     const item = (key, go, icon, label, o) => {
       o = o || {};
-      return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}${o.sub ? ' sub' : ''}" ${go} title="${esc(o.title || label)}"${act === key ? ' aria-current="page"' : ''}>
-        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span>${o.dot ? '<span class="ndot" title="Taught this term"></span>' : ''}${o.count ? `<span class="ncount" title="${o.count} to review">${o.count}</span>` : ''}${o.coins != null ? `<span class="ncoins" title="${o.coins} coins">${ico('coin', 13)}${o.coins}</span>` : ''}</button>`;
+      const id = 'navd' + (++tipN);
+      return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}${o.sub ? ' sub' : ''}" ${go} aria-label="${label}" data-tip-label="${label}"${o.tip ? ` data-tip="${esc(o.tip)}" aria-describedby="${id}"` : ''}${act === key ? ' aria-current="page"' : ''}>
+        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span>${o.dot ? '<span class="ndot"></span>' : ''}${o.count ? `<span class="ncount">${o.count}</span>` : ''}${o.coins != null ? `<span class="ncoins">${ico('coin', 13)}${o.coins}</span>` : ''}${o.tip ? `<span class="vh" id="${id}">${esc(o.tip)}</span>` : ''}</button>`;
     };
     const streak = RW.dayStreak(store.days, new Date());
     const nm = store.name ? esc(store.name) : 'Practising';
     return `
       <div class="sbrand"><span class="brand"><span class="logo" aria-hidden="true"><i>+</i><i>−</i><i>×</i><i>÷</i></span><span class="nlabel">Year 4 Maths</span></span>
-        <span class="sbtools">${(() => { const dark = TH.resolved() === 'dark', tip = dark ? 'Switch to light mode' : 'Switch to dark mode'; return `<button class="sbtoggle" data-act="theme" aria-label="${tip}" title="${tip}">${ico(dark ? 'sun' : 'moon', 18)}</button>`; })()}
-        <button class="sbtoggle" id="navToggle" aria-label="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}" title="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}">${ico(prefs.navCollapsed ? 'next' : 'back', 18)}</button></span></div>
+        <span class="sbtools">${(() => { const dark = TH.resolved() === 'dark', tip = dark ? 'Switch to light mode' : 'Switch to dark mode'; return `<button class="sbtoggle" data-act="theme" aria-label="${tip}" data-tip="${tip}">${ico(dark ? 'sun' : 'moon', 18)}</button>`; })()}
+        <button class="sbtoggle" id="navToggle" aria-label="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}" data-tip="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}">${ico(prefs.navCollapsed ? 'next' : 'back', 18)}</button></span></div>
       <div class="snav">
         ${item('home', 'data-go="home"', ico('home', 18), 'Home')}
         <div class="ngroup">Practise</div>
-        ${item('today', 'data-go="today"', ico('history', 18), "Today's practice", { count: dueCount, title: dueCount ? "Today's practice: " + dueCount + ' skill' + (dueCount === 1 ? '' : 's') + ' to review' : "Today's practice" })}
+        ${item('today', 'data-go="today"', ico('history', 18), "Today's practice", { count: dueCount, tip: dueCount ? dueCount + ' skill' + (dueCount === 1 ? '' : 's') + ' to review' : '' })}
         ${item('diag', 'data-go="diag"', ico('search', 18), 'Find my gaps')}
-        ${term ? item('term', 'data-go="term"', ico('pin', 18), 'This term', { title: SC.terms[term].label + ' topics' }) : ''}
+        ${term ? item('term', 'data-go="term"', ico('pin', 18), 'This term', { tip: SC.terms[term].label + ' topics' }) : ''}
         ${item('mixed', 'data-go="mixed"', ico('shuffle', 18), 'Mixed practice')}
-        ${item('weak', 'data-go="weak"', ico('target', 18), 'Weak spots', hasWeakData() ? {} : { dim: true, title: 'Weak spots (unlocks after a few rounds)' })}
+        ${item('weak', 'data-go="weak"', ico('target', 18), 'Weak spots', hasWeakData() ? {} : { dim: true, tip: 'Unlocks after a few rounds' })}
         ${item('mtc', 'data-go="mtc"', ico('clock', 18), 'Times tables check')}
         <div class="ngroup">Browse</div>
-        <button class="nitem${act && act.indexOf('topic:') === 0 && !topicsOpen ? ' on-soft' : ''}" data-act="topics" aria-expanded="${topicsOpen}" aria-controls="navTopics" title="${topicsOpen ? 'Hide the topics' : 'Show the topics'}">
-          <span class="nico">${ico('grid', 18)}</span><span class="nlabel">Topics</span>${term && !topicsOpen ? '<span class="ndot" title="Some topics are taught this term"></span>' : ''}<span class="nchev${topicsOpen ? ' open' : ''}">${ico('chev', 16)}</span></button>
-        ${topicsOpen ? `<div class="nsub" id="navTopics">${M.topics.map((t) => item('topic:' + t.id, `data-topic="${t.id}"`, t.icon, esc(t.title), { emoji: true, sub: true, color: t.color, dot: !!term && t.skills.some((k) => inTerm(k.id)) })).join('')}</div>` : ''}
+        <button class="nitem${act && act.indexOf('topic:') === 0 && !topicsOpen ? ' on-soft' : ''}" data-act="topics" aria-expanded="${topicsOpen}" aria-controls="navTopics" aria-label="Topics" data-tip-label="Topics"${term && !topicsOpen ? ' data-tip="Some are taught this term" aria-describedby="navdTopics"' : ''}>
+          <span class="nico">${ico('grid', 18)}</span><span class="nlabel">Topics</span>${term && !topicsOpen ? '<span class="ndot"></span><span class="vh" id="navdTopics">Some are taught this term</span>' : ''}<span class="nchev${topicsOpen ? ' open' : ''}">${ico('chev', 16)}</span></button>
+        ${topicsOpen ? `<div class="nsub" id="navTopics">${M.topics.map((t) => item('topic:' + t.id, `data-topic="${t.id}"`, t.icon, esc(t.title), { emoji: true, sub: true, color: t.color, dot: !!term && t.skills.some((k) => inTerm(k.id)), tip: term && t.skills.some((k) => inTerm(k.id)) ? 'Taught this term' : '' })).join('')}</div>` : ''}
       </div>
       <div class="nfoot">
-        ${item('shop', 'data-go="shop"', ico('shirt', 18), 'My character', { coins: store.coins })}
+        ${item('shop', 'data-go="shop"', ico('shirt', 18), 'My character', { coins: store.coins, tip: store.coins + (store.coins === 1 ? ' coin' : ' coins') })}
         ${item('trophies', 'data-go="trophies"', ico('trophy', 18), 'Trophies')}
         ${item('parent', 'data-go="parent"', ico('user', 18), 'Parent view')}
-        <button class="nme" data-go="profiles" title="Switch learner"><span class="avatar" aria-hidden="true">${store.name ? esc(store.name.trim().charAt(0).toUpperCase()) : ico('user', 16)}</span>
+        <button class="nme" data-go="profiles" aria-label="${nm}: switch learner" data-tip-label="${nm}" data-tip="Switch learner"><span class="avatar" aria-hidden="true">${store.name ? esc(store.name.trim().charAt(0).toUpperCase()) : ico('user', 16)}</span>
           <span class="nlabel nmeta"><b>${nm}</b><small>${store.stars} stars · ${streak} day streak</small></span></button>
       </div>`;
   }
@@ -213,6 +217,7 @@
     shellEl.classList.toggle('collapsed', !!prefs.navCollapsed);
     const html = navHTML();
     if (html === lastNav) return;
+    hideTip();
     const f = document.activeElement;
     let sel = null;
     if (f && navEl.contains(f)) {
@@ -230,6 +235,64 @@
     closeDrawer();
     renderNav();
   }
+  /* ---------- Tooltips ----------
+     The browser's own title tooltips look like the operating system, wait a second, and repeat what is already on screen.
+     This is a small themed pill instead. Put data-tip="text" on any element. On mouse hover and keyboard focus (never touch)
+     it appears beside a sidebar item and below (or above, near the bottom) anything else. A sidebar item also has a
+     data-tip-label: in the icon-only menu, where the label is hidden, the pill names it and adds the data-tip line; in the full
+     menu it only shows where there is a data-tip line. Where a tip adds something a screen reader would miss, the element also
+     has aria-description or aria-describedby. The pill lives on <body> (the menu clips its contents) and is placed from the
+     element's rectangle. */
+  const tipEl = document.createElement('div');
+  tipEl.className = 'tip'; tipEl.id = 'tip'; tipEl.setAttribute('role', 'tooltip');
+  document.body.appendChild(tipEl);
+  let tipFor = null, tipPending = null, tipTimer = 0, tipLastShown = 0;
+  const TIP_SEL = '[data-tip], [data-tip-label]';
+  const iconOnly = () => shellEl.classList.contains('collapsed') && window.matchMedia('(min-width: 900px)').matches;
+  function tipLines(el) {
+    const label = el.dataset.tipLabel, extra = el.dataset.tip || '';
+    if (label == null) return [extra, ''];        // anywhere else: just the text
+    return iconOnly() ? [label, extra] : [extra, '']; // a sidebar item
+  }
+  function hideTip() { clearTimeout(tipTimer); tipFor = tipPending = null; tipEl.classList.remove('on'); }
+  function showTip(el) {
+    const [main, sub] = tipLines(el);
+    if (!main || !el.isConnected) { hideTip(); return; }
+    tipFor = el;
+    tipEl.innerHTML = sub ? `<b>${esc(main)}</b><span>${esc(sub)}</span>` : `<b>${esc(main)}</b>`;
+    const r = el.getBoundingClientRect(), t = tipEl.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, gap = 10;
+    let side, left, top;
+    if (el.closest('#nav')) { // beside a sidebar item
+      side = 'r'; left = r.right + gap; top = Math.min(Math.max(r.top + r.height / 2 - t.height / 2, 8), vh - t.height - 8);
+    } else {                  // below it, or above if there is no room
+      side = r.bottom + gap + t.height <= vh - 8 ? 'b' : 'a';
+      left = Math.min(Math.max(r.left + r.width / 2 - t.width / 2, 8), Math.max(8, vw - t.width - 8));
+      top = side === 'b' ? r.bottom + gap : r.top - gap - t.height;
+    }
+    tipEl.className = 'tip on ' + side;
+    tipEl.style.left = Math.round(left) + 'px';
+    tipEl.style.top = Math.round(top) + 'px';
+    tipEl.style.setProperty('--ax', Math.round(Math.min(Math.max(r.left + r.width / 2 - left, 14), t.width - 14)) + 'px'); // the arrow points at the middle of the element
+    tipLastShown = Date.now();
+  }
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const el = e.target.closest ? e.target.closest(TIP_SEL) : null;
+    if (!el) { if (tipFor && !tipFor.isConnected) hideTip(); return; }
+    if (el === tipFor) return;
+    clearTimeout(tipTimer);
+    tipPending = el;
+    // the first tip waits a moment; moving along a row of them shows the next one straight away
+    tipTimer = setTimeout(() => showTip(el), Date.now() - tipLastShown < 500 ? 0 : 350);
+  });
+  document.addEventListener('pointerout', (e) => { const el = e.target.closest ? e.target.closest(TIP_SEL) : null; if (el && !el.contains(e.relatedTarget)) { hideTip(); tipLastShown = Date.now(); } });
+  document.addEventListener('focusin', (e) => { const el = e.target.closest ? e.target.closest(TIP_SEL) : null; if (el && el.matches(':focus-visible')) { clearTimeout(tipTimer); showTip(el); } });
+  document.addEventListener('focusout', hideTip);
+  document.addEventListener('click', hideTip, true);
+  // the page scrolling moves what a tip points at, except for the sidebar, which stays put; a scrolling list inside the menu does move it
+  document.addEventListener('scroll', (e) => { const cur = tipFor || tipPending; if (cur && cur.closest('#nav') && e.target === document) return; hideTip(); }, true);
+  window.addEventListener('resize', hideTip);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
   navEl.addEventListener('click', (e) => {
     const t = e.target.closest('[data-go],[data-topic],[data-act],#navToggle');
     if (!t) return;
@@ -256,17 +319,17 @@
   const padReset = () => { PAD.strokes = []; PAD.cleared = null; };
 
   /* Toggle button for the question screens */
-  const workBtn = () => `<button class="btn big ghost" id="workBtn" type="button" aria-pressed="${prefs.workings ? 'true' : 'false'}" title="Show or hide the workings pad">${ico('pencil', 18)}Workings</button>`;
+  const workBtn = () => `<button class="btn big ghost" id="workBtn" type="button" aria-pressed="${prefs.workings ? 'true' : 'false'}" data-tip="Show or hide the workings pad" aria-description="Show or hide the workings pad">${ico('pencil', 18)}Workings</button>`;
   const workingsHTML = () => `
     <aside class="workings" aria-label="Workings pad">
       <div class="wtools">
         <span class="wtitle">Workings</span>
-        <span class="wgroup" role="group" aria-label="Pen colour">${PAD_COLORS.map(([c, n]) => `<button class="swatch${PAD.tool === 'pen' && PAD.color === c ? ' on' : ''}" type="button" data-color="${c}" style="--sw:${c}" aria-label="${n} pen" title="${n} pen"></button>`).join('')}</span>
-        <button class="wbtn${PAD.tool === 'eraser' ? ' on' : ''}" type="button" id="padEraser" aria-label="Rubber" title="Rubber">${ico('eraser', 18)}</button>
-        <button class="wbtn" type="button" id="padUndo" aria-label="Undo" title="Undo">${ico('undo', 18)}</button>
-        <button class="wbtn" type="button" id="padClear" aria-label="Clear everything" title="Clear everything">${ico('trash', 18)}</button>
-        <button class="wbtn" type="button" id="padPaper" aria-label="Switch between squared and plain paper" title="Squared or plain paper">${ico('grid', 18)}</button>
-        <button class="wbtn wclose" type="button" id="padClose" aria-label="Hide workings" title="Hide workings">${ico('close', 18)}</button>
+        <span class="wgroup" role="group" aria-label="Pen colour">${PAD_COLORS.map(([c, n]) => `<button class="swatch${PAD.tool === 'pen' && PAD.color === c ? ' on' : ''}" type="button" data-color="${c}" style="--sw:${c}" aria-label="${n} pen" data-tip="${n} pen"></button>`).join('')}</span>
+        <button class="wbtn${PAD.tool === 'eraser' ? ' on' : ''}" type="button" id="padEraser" aria-label="Rubber" data-tip="Rubber">${ico('eraser', 18)}</button>
+        <button class="wbtn" type="button" id="padUndo" aria-label="Undo" data-tip="Undo">${ico('undo', 18)}</button>
+        <button class="wbtn" type="button" id="padClear" aria-label="Clear everything" data-tip="Clear everything">${ico('trash', 18)}</button>
+        <button class="wbtn" type="button" id="padPaper" aria-label="Switch between squared and plain paper" data-tip="Squared or plain paper">${ico('grid', 18)}</button>
+        <button class="wbtn wclose" type="button" id="padClose" aria-label="Hide workings" data-tip="Hide workings">${ico('close', 18)}</button>
       </div>
       <div class="wpaper ${prefs.paper === 'plain' ? 'plain' : 'grid'}"><canvas id="padCanvas" aria-label="Drawing area for your workings"></canvas></div>
       <p class="hint">Use your finger, a pen or the mouse. It clears for the next question.</p>
@@ -382,7 +445,7 @@
     ${r.fresh.map((b) => `<div class="newbadge"><span class="bi">${b.icon}</span><div><b>New badge: ${esc(b.name)}</b><br><small>${esc(b.desc)}</small></div></div>`).join('')}
     <p><button class="btn ghost small" data-shop>${ico('shirt', 16)}Spend my coins</button></p>`;
   const calendarHTML = (n) => `<div class="cal" role="img" aria-label="Days practised in the last ${n} days">${RW.recentDays(store.days, n).map((d) =>
-    `<span class="calday"><i class="${d.on ? 'on' : ''}${d.today ? ' today' : ''}" title="${d.key}"></i><small>${d.label}</small></span>`).join('')}</div>`;
+    `<span class="calday"><i class="${d.on ? 'on' : ''}${d.today ? ' today' : ''}" data-tip="${d.key}"></i><small>${d.label}</small></span>`).join('')}</div>`;
   const badgeCount = () => Object.keys(store.badges).length;
 
   function trophies() {
@@ -585,7 +648,7 @@
         ${t.skills.some((s) => inTerm(s.id)) ? `<p class="hint" style="margin:-2px 0 6px">${ico('pin', 13, 'inline')} = taught this term</p>` : ''}
         ${t.skills.map((s) => {
           const r = store.skills[s.id], lvl = r ? r.lvl : 1, acc = r ? recentAcc(r) : null;
-          return `<div class="skill"><span class="nm">${inTerm(s.id) ? `<span class="pinmark" title="Taught this term" aria-label="Taught this term">${ico('pin', 14)}</span>` : ''}${esc(s.name)}</span>${statusPill(s.id)}${pips(lvl, t.color)}
+          return `<div class="skill"><span class="nm">${inTerm(s.id) ? `<span class="pinmark" data-tip="Taught this term" aria-label="Taught this term">${ico('pin', 14)}</span>` : ''}${esc(s.name)}</span>${statusPill(s.id)}${pips(lvl, t.color)}
             <span>${pillFor(acc, r && r.n)}</span><button class="btn ghost small" data-skill="${s.id}">Practise</button></div>`;
         }).join('')}</section>`);
     on('#back', 'click', home);
@@ -880,7 +943,7 @@
       const head = `<tr class="tp"><td colspan="7">${t.icon} ${t.title}</td></tr>`;
       const body = t.skills.map((s) => {
         const r = store.skills[s.id];
-        return `<tr><td>${esc(s.name)}</td><td><select class="lvlsel" data-lvl="${s.id}" aria-label="Level for ${esc(s.name)}">${[1, 2, 3].map((l) => `<option value="${l}"${(r ? r.lvl : 1) === l ? ' selected' : ''}>Level ${l}</option>`).join('')}</select></td><td>${r && r.n ? pillFor(recentAcc(r), r.n) : pillFor(0, 0)}</td><td>${r && r.n ? Math.round((r.c / r.n) * 100) + '% of ' + r.n : '–'}</td><td title="Similar questions answered right after a worked example">${r && r.sup && r.sup.n ? r.sup.c + ' of ' + r.sup.n : '–'}</td><td>${r && r.rev ? whenText(r.rev.due) : '–'}</td><td>${statusPill(s.id) || '<span class="pill n">–</span>'}</td></tr>`;
+        return `<tr><td>${esc(s.name)}</td><td><select class="lvlsel" data-lvl="${s.id}" aria-label="Level for ${esc(s.name)}">${[1, 2, 3].map((l) => `<option value="${l}"${(r ? r.lvl : 1) === l ? ' selected' : ''}>Level ${l}</option>`).join('')}</select></td><td>${r && r.n ? pillFor(recentAcc(r), r.n) : pillFor(0, 0)}</td><td>${r && r.n ? Math.round((r.c / r.n) * 100) + '% of ' + r.n : '–'}</td><td data-tip="Similar questions answered right after a worked example" aria-description="Similar questions answered right after a worked example">${r && r.sup && r.sup.n ? r.sup.c + ' of ' + r.sup.n : '–'}</td><td>${r && r.rev ? whenText(r.rev.due) : '–'}</td><td>${statusPill(s.id) || '<span class="pill n">–</span>'}</td></tr>`;
       }).join('');
       return head + body;
     }).join('');
@@ -953,7 +1016,7 @@
   const pct = (x) => Math.round(x * 100) + '%';
   const dayText = (key) => new Date(key.replace(/-/g, '/')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
-  const earlyTag = '<span class="pill n early" title="Based on only a few questions, so it may change">early indication</span>';
+  const earlyTag = '<span class="pill n early" data-tip="Based on only a few questions, so it may change" aria-description="Based on only a few questions, so it may change">early indication</span>';
   const story = () => HX.story(store.hist, store.skills, store.diag.skills, M.topics, today());
 
   /* The evidence for the one suggested next skill (no button), shared by the Parent view card and the journey */
@@ -983,7 +1046,7 @@
   /* weekly first-try accuracy as bars: one series, so no legend; the table below gives the exact figures */
   function weeksChart(weeks, compact) {
     const label = (w) => w.n ? `Week of ${dayText(w.start)}: ${pct(w.acc)} right first time (${w.c} of ${w.n})` : `Week of ${dayText(w.start)}: no questions`;
-    const cols = weeks.map((w) => `<div class="jcol" role="listitem" title="${esc(label(w))}" aria-label="${esc(label(w))}">${w.n ? `<i class="jbar${w.n < 5 ? ' early' : ''}" style="height:${Math.max(2, Math.round(w.acc * 100))}%"></i>` : ''}</div>`).join('');
+    const cols = weeks.map((w) => `<div class="jcol" role="listitem" data-tip="${esc(label(w))}" aria-label="${esc(label(w))}">${w.n ? `<i class="jbar${w.n < 5 ? ' early' : ''}" style="height:${Math.max(2, Math.round(w.acc * 100))}%"></i>` : ''}</div>`).join('');
     const xs = weeks.map((w, i) => `<span>${(weeks.length - 1 - i) % 2 === 0 ? dayText(w.start) : ''}</span>`).join('');
     return `<div class="jchart"><div class="jy" aria-hidden="true"><span>100%</span><span>50%</span><span>0</span></div>
       <div><div class="jplot" role="list" aria-label="Right first time, week by week">${cols}</div><div class="jx" aria-hidden="true">${xs}</div></div></div>
@@ -1185,13 +1248,13 @@
 
   /* ---------- REPORT A PROBLEM WITH A QUESTION ---------- */
   const qhead = (title) => `<div class="qhead"><div class="qmeta">${title}</div>
-    <div class="qtools">${SP ? `<button class="flagbtn listenbtn" id="listenBtn" type="button" aria-pressed="false" title="Read the question aloud">${ico('speaker', 16)}<span>Listen</span></button>` : ''}
-    <button class="flagbtn" id="flagBtn" type="button" aria-expanded="false" aria-controls="flagForm" title="Report a problem with this question">${ico('flag', 15)}<span>Report</span></button></div></div>`;
+    <div class="qtools">${SP ? `<button class="flagbtn listenbtn" id="listenBtn" type="button" aria-pressed="false" data-tip="Read the question aloud" aria-description="Read the question aloud">${ico('speaker', 16)}<span>Listen</span></button>` : ''}
+    <button class="flagbtn" id="flagBtn" type="button" aria-expanded="false" aria-controls="flagForm" data-tip="Report a problem with this question" aria-description="Report a problem with this question">${ico('flag', 15)}<span>Report</span></button></div></div>`;
   /* The Listen button: reads the question aloud, and stops if pressed again. "Read every question" (Parent view) does it by itself. */
   function initListen(q) {
     const btn = $app.querySelector('#listenBtn');
     if (!btn || !SP) return;
-    const label = (on) => { btn.setAttribute('aria-pressed', String(on)); btn.title = on ? 'Stop reading' : 'Read the question aloud'; btn.querySelector('span').textContent = on ? 'Stop' : 'Listen'; };
+    const label = (on) => { btn.setAttribute('aria-pressed', String(on)); btn.dataset.tip = on ? 'Stop reading' : 'Read the question aloud'; btn.querySelector('span').textContent = on ? 'Stop' : 'Listen'; };
     const start = () => { label(true); if (!SP.speak(q.prompt, { speed: prefs.readSpeed, onend: () => { if (btn.isConnected) label(false); } })) label(false); };
     btn.addEventListener('click', () => { if (btn.getAttribute('aria-pressed') === 'true') { SP.stop(); label(false); } else start(); });
     if (prefs.readAuto === 'on') start();
@@ -1333,7 +1396,7 @@
         <div><b>${esc(f.topic)} › ${esc(f.skillName || f.skill)}</b>${f.level ? ` <small>· level ${f.level}</small>` : ''}<br>
           <span class="pill s-gap">${esc(F.REASONS[f.reason] || f.reason)}</span> ${esc(f.prompt)}<br>
           <small>Expected: <b>${esc(f.answerText || f.answer)}</b>${f.given ? ' · typed: ' + esc(f.given) : ''}${f.note ? ' · “' + esc(f.note) + '”' : ''} · ${fmtDate(f.ts)}</small></div>
-        <button class="iconbtn flagdel" data-flagdel="${esc(f.id)}" aria-label="Remove this report" title="Remove this report">${ico('close', 16)}</button></li>`).join('')}</ul>
+        <button class="iconbtn flagdel" data-flagdel="${esc(f.id)}" aria-label="Remove this report" data-tip="Remove this report">${ico('close', 16)}</button></li>`).join('')}</ul>
       ${fl.length > 10 ? `<p class="hint">Showing the latest 10 of ${fl.length}. Copying includes all of them.</p>` : ''}
       <div class="cta-row" style="margin:8px 0 0"><button class="btn" id="flagCopy">Copy for sending</button>
         <button class="btn ghost" id="flagDownload">${ico('download', 18)}Download with pictures</button><button class="btn ghost" id="flagClear">Clear all…</button></div>
@@ -1467,7 +1530,7 @@
           const when = sum.complete ? Math.max(...t.skills.map((k) => ds[k.id].ts || 0)) : 0;
           return `<div class="drow"><span class="tile" style="--c:${t.color}">${t.icon}</span>
             <div class="dtext"><div class="dhead"><b>${t.title}</b>${pin ? `<span class="badge-inline">${ico('pin', 12)}This term</span>` : ''}</div>
-              <div class="dbar" role="img" aria-label="${sum.checked} of ${sum.total} skills checked">${t.skills.map((k) => `<i class="seg ${ds[k.id] ? ds[k.id].status : 'none'}" title="${esc(k.name)}${ds[k.id] ? ': ' + D.STATUS[ds[k.id].status].label : ''}"></i>`).join('')}</div>
+              <div class="dbar" role="img" aria-label="${sum.checked} of ${sum.total} skills checked">${t.skills.map((k) => `<i class="seg ${ds[k.id] ? ds[k.id].status : 'none'}" data-tip="${esc(k.name)}${ds[k.id] ? ': ' + D.STATUS[ds[k.id].status].label : ''}"></i>`).join('')}</div>
               <small>${sum.complete ? 'Done ' + fmtDay(when) : sum.checked ? sum.checked + ' of ' + sum.total + ' skills checked' : 'Not started · about ' + Math.round(sum.total * 2.5) + ' questions'}</small></div>
             <button class="btn small${sum.complete ? ' ghost' : ''}" data-diag="${t.id}" data-mode="${sum.complete ? 'redo' : 'go'}">${sum.complete ? 'Do again' : sum.checked ? 'Continue' : 'Start'}</button></div>`;
         }).join('')}

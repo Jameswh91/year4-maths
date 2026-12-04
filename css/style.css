@@ -418,6 +418,18 @@ table.data thead th { background: var(--line-2); font-size: .8rem; text-transfor
 .nmeta { display: flex; flex-direction: column; line-height: 1.25; }
 .nmeta small { white-space: nowrap; }
 
+/* Tooltips (drawn by js/app.js): a small pill in the text colour, so dark in light mode and light in dark mode */
+.tip { position: fixed; z-index: 60; max-width: 240px; padding: 6px 11px; border-radius: 10px; background: var(--ink); color: var(--surface); font-size: .85rem; line-height: 1.3; box-shadow: var(--shadow); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .12s, transform .12s, visibility 0s .12s; }
+.tip.r { transform: translateX(-4px); } .tip.b { transform: translateY(-4px); } .tip.a { transform: translateY(4px); }
+.tip.on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.tip::before { content: ""; position: absolute; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+.tip.r::before { left: -5px; top: 50%; margin-top: -5px; }
+.tip.b::before { top: -5px; left: var(--ax, 50%); margin-left: -5px; }
+.tip.a::before { bottom: -5px; left: var(--ax, 50%); margin-left: -5px; }
+.tip b { display: block; font-weight: 700; }
+.tip b + span { display: block; opacity: .85; font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .tip, .tip.r, .tip.b, .tip.a { transition: none; transform: none; } }
+
 /* wide screens: the sidebar holds the options, so the home action tiles would just repeat them */
 @media (min-width: 900px) {
   .actions-grid { display: none; }
