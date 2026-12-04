@@ -88,11 +88,12 @@ node tests/history.test.js      # progress log, baseline, journey figures, opera
 node tests/lessons.test.js      # mini-lessons: step builders checked against plain arithmetic, every lesson well formed
 node tests/pwa.test.js          # offline and install files agree: every file the page loads is saved, icons are the size the manifest says
 node tests/keypad.test.js       # number pad: keys per kind of question, what each key does, every right answer can be tapped in
+node tests/vercel.test.js       # vercel.json: strict Content-Security-Policy, sw.js never cached, nothing in the page the policy would block
 ```
 
 `generators.test.js` also checks, for every word problem with the operation step, that the operation and bar model it names really produce the stored answer and that the picture does not print it. It generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text. `run-all.sh` repeats the date-based tests in time zones that have clock changes.
 
-**Browser tests** (`tests/browser/`, 120 of them, about two minutes) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
+**Browser tests** (`tests/browser/`, 122 of them, about three minutes) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
 
 - Every one of the 50 skills draws a question at level 1 and level 3 with no junk text (`undefined`, `NaN`), and the right answer is accepted.
 - A round start to finish: wrong answer, worked steps, similar question (recorded apart from her level), results, stopping part-way, levels moving up.
@@ -204,6 +205,16 @@ A left sidebar holds the options: Home; Practise (Find my gaps, This term, Mixed
 - **No accounts, no cookies, no ads.** The font is bundled, so there are no requests to Google either.
 - **Anonymous visit counting on the public site only.** The hosted site (on `vercel.app`) uses Vercel Web Analytics to count page views: how many visits, which country, device and referring site. It sets no cookies and never sees a learner's name, answers or progress, because the app makes no custom events. It is skipped when the browser sends Do Not Track, and it does nothing at all when the site is opened from a file, from `localhost` or from a home-network address. The code is `js/analytics.js`.
 
+## Hosting: headers and a custom domain
+
+`vercel.json` sets the headers the hosted site is served with: a strict Content-Security-Policy (scripts only from the site itself, nothing from other hosts, no framing), `nosniff`, a referrer policy, the offline worker `sw.js` always revalidated so an update reaches the tablet, and moderate caching for fonts and icons. The test server applies the same file, so every browser test runs under the real policy and a blocked script, style or font fails the test (this caught the font, which is embedded as a `data:` URL, before it shipped). `tests/vercel.test.js` also checks the page has no inline scripts or `onclick=` attributes. Anything new that loads from another site has to be added to the policy on purpose.
+
+**Moving to a custom domain** (checklist):
+1. Add the domain in Vercel (Project, Settings, Domains) and set it as production.
+2. Add the hostname to `PUBLIC` in `js/analytics.js`, or visit counting silently stops (it only counts on `*.vercel.app` today). Update the privacy tests and the Privacy section to match.
+3. Installed copies on a tablet belong to the old address, so they would need installing again, and progress (stored per address) would need a backup and restore. Do this move once, early.
+4. A custom domain is public by default, so the Vercel login in front of `vercel.app` addresses no longer applies to it.
+
 ## Design and font
 
 The look is a small token-based stylesheet (`css/style.css`, colours and sizes as CSS variables at the top). The font is [Figtree](https://github.com/erikdkennedy/figtree) (SIL Open Font License, see `fonts/Figtree-OFL.txt`), bundled and inlined in `css/font.css` so it works offline and from `file://`, with no requests to Google. To swap fonts, replace `css/font.css` and the `--font` variable.
@@ -244,7 +255,7 @@ Every feature had to serve one of these, in this order (the roadmap's table scor
 ### Quality gates
 - **Generated-question tests.** Every skill at every level, 400 questions each, checked for well-formedness, that the stored answer passes the checker, and (for core arithmetic) that it matches an independent calculation from the question text. Word problems also check that the operation and bar model they declare really produce the stored answer, and that the picture never prints it.
 - **Logic tests in six time zones**, because date arithmetic (streaks, the review schedule, weekly history) only goes wrong where clocks change.
-- **120 browser tests** driving the real site in Chromium: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
+- **122 browser tests** driving the real site in Chromium and WebKit (Safari's engine), under the same headers the hosted site sends: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
 - **CI on every pull request** runs both suites. See [Tests](#tests).
 - **Break it on purpose.** After writing tests I had the app deliberately broken (four ways for the first browser suite, five for the word-problem feature) to check the tests noticed.
 
