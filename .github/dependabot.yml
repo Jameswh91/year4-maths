@@ -1,0 +1,16 @@
+# Keeps the pinned GitHub Actions (each is pinned to a commit, so a moved tag cannot change what CI runs) and the
+# test dependency (Playwright) up to date. Each update arrives as a pull request, and the tests run on it.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3

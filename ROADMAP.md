@@ -69,6 +69,7 @@ Nothing queued. Candidates: teacher review of the 8 pilot lessons (needs a perso
 
 ## Done
 
+- Browser tests also run in WebKit (Safari's engine, as on an iPad) on every pull request, with the GitHub Actions pinned to commits and kept current by Dependabot. The first WebKit run found a real bug: the number pad did not type on a touch screen in WebKit (it cancelled the tap's click), so it would have been dead on an iPad. Fixed. One offline test is skipped in WebKit because the reload is flaky there; **check by hand on the iPad: open the site, switch on airplane mode, close and reopen it** (and try the number pad)
 - Recommended next card at the top of the Parent view: one suggestion with its evidence, early-indication tags and a Practise button, the same words as the journey's "What to do next"
 - Printable one-page report for parents' evening: from the Progress journey and the Parent view, A4, named by learner and date, capped lists with early-indication tags, and a browser test that prints it to PDF and checks it is one page
 - Number pad (tap to answer): digits plus the one extra key a question needs (decimal point, minus, fraction line, colon with am/pm, comma), automatic on touch screens with an Automatic / Always / Off setting in the Parent view, in practice, check-ups, lessons, guided practice and the times tables check (with an Enter key in the timed check, which has no Check button). A test checks that every right answer the app can ask can be tapped in. Not yet checked on a real tablet

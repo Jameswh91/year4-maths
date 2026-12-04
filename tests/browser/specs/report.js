@@ -29,7 +29,7 @@ const openReport = async (page) => {
 const pdfPages = async (page) => (((await page.pdf({ format: 'A4', printBackground: true })).toString('latin1')).match(/\/Type\s*\/Page[^s]/g) || []).length;
 
 module.exports = (test) => {
-  test('report: shows the story on one A4 page even when every list is full', async ({ open, url }) => {
+  test('report: shows the story on one A4 page even when every list is full', async ({ open, url, browserName }) => {
     const page = await open();
     await seedRich(page, url);
     await openReport(page);
@@ -48,7 +48,8 @@ module.exports = (test) => {
     await page.emulateMedia({ media: 'print' });
     assert.ok(!(await page.locator('#nav').isVisible()), 'the menu is not printed');
     assert.ok(!(await page.locator('.reportbar').isVisible()), 'the buttons are not printed');
-    assert.strictEqual(await pdfPages(page), 1, 'the report is one page');
+    // page.pdf() exists only in Chromium; the layout checks above still run in every engine
+    if (browserName === 'chromium') assert.strictEqual(await pdfPages(page), 1, 'the report is one page');
   });
 
   test('report: opens from the journey and the Parent view, prints, and is named for the learner', async ({ open, url }) => {

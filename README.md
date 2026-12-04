@@ -73,8 +73,9 @@ The site itself needs no install. The tests are the only thing that does (`npm c
 
 ```
 sh tests/run-all.sh             # logic and question tests (plain Node, nothing to install)
-npm ci && npx playwright install chromium    # once, for the browser tests
+npm ci && npx playwright install chromium webkit    # once, for the browser tests
 node tests/browser/run.js       # drives the real site in Chromium
+BROWSER=webkit node tests/browser/run.js    # the same tests in WebKit (Safari's engine, as on an iPad)
 npm test                        # both
 ```
 
@@ -104,7 +105,7 @@ node tests/keypad.test.js       # number pad: keys per kind of question, what ea
 - Number pad: appears by itself on a touch screen and not on a laptop, taps type and delete, Check and a hardware keyboard still work, the right keys for times, fractions, coordinates and the timed check, dimmed until a word problem's operation is chosen, in lessons and check-ups, the Parent view setting is remembered, and it fits a 360px phone with every key at least 44px.
 - Phone, tablet and laptop widths: nothing scrolls sideways on any main screen, the phone menu slides in and out, the sidebar folds, keyboard-only use, every control has a name a screen reader can read.
 
-Each test starts with empty storage, a fixed date (2 Dec 2026) and a seeded `Math.random`, so a failure replays. Options: `-g text` runs only tests whose name contains the text, `HEADED=1` shows the browser, `SEED=123` changes the random sequence. A failing test saves a screenshot and the page HTML to `tests/browser/artifacts/`. To read the question on screen the tests wrap each skill's generator after the page loads; the app is not changed for them.
+Each test starts with empty storage, a fixed date (2 Dec 2026) and a seeded `Math.random`, so a failure replays. Every pull request runs them in both Chromium and WebKit. A test can opt out of an engine with `skip('reason')`; skips are listed in the output. Options: `BROWSER=webkit` (or `chromium`, the default), `-g text` runs only tests whose name contains the text, `HEADED=1` shows the browser, `SEED=123` changes the random sequence. A failing test saves a screenshot and the page HTML to `tests/browser/artifacts/`. To read the question on screen the tests wrap each skill's generator after the page loads; the app is not changed for them.
 
 **On GitHub:** `.github/workflows/ci.yml` runs both on every pull request and every push to `main`, and keeps the screenshots of any failure for 14 days.
 

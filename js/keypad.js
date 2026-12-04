@@ -100,8 +100,9 @@
     const h = form.querySelector('.hint');
     if (h) h.textContent = h.textContent.replace(/^Type\b/, 'Tap');
 
-    // keep focus (and the caret) in the answer box instead of letting a tap on a key take it away
-    pad.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+    // keep focus (and the caret) in the answer box instead of letting a tap on a key take it away. This is mousedown, not
+    // pointerdown: in WebKit (iPad Safari) cancelling pointerdown also cancels the click that follows a tap, so no key would type.
+    pad.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
     pad.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-k]');
       if (!b || input.disabled) return;
