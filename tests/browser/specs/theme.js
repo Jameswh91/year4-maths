@@ -103,7 +103,16 @@ module.exports = (test) => {
     assert.ok(Math.abs(await px() / base - 1.15) < 0.02, 'Large is about 15% bigger');
     await choose(page, 'textSize', 'larger');
     assert.ok(Math.abs(await px() / base - 1.3) < 0.02, 'Larger is about 30% bigger');
-    const noSideways = async (where) => { const o = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, i: window.innerWidth })); assert.ok(o.w <= o.i, where + ' scrolls sideways at Larger text (' + o.w + ' > ' + o.i + ')'); };
+    // The page must not scroll sideways, and nothing may poke out of its own box (Safari counts that as page overflow; Chrome lets it slide)
+    const noSideways = async (where) => {
+      const o = await page.evaluate(() => ({
+        w: document.documentElement.scrollWidth, i: window.innerWidth,
+        pokes: [...document.querySelectorAll('#app *')].filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible' && !e.closest('table, .vh') && !e.matches('.qhead')) // .qhead: the Report button pulls 8px into the card's padding on purpose
+          .map((e) => e.tagName.toLowerCase() + '.' + e.className).slice(0, 5),
+      }));
+      assert.ok(o.w <= o.i, where + ' scrolls sideways at Larger text (' + o.w + ' > ' + o.i + ')');
+      assert.deepStrictEqual(o.pokes, [], where + ': content pokes out of its box at Larger text');
+    };
     await noSideways('parent view');
     await H.goNav(page, 'Home'); await noSideways('home');
     await page.click('.card[data-topic="geometry"]'); await noSideways('topic page');
@@ -123,10 +132,12 @@ module.exports = (test) => {
     assert.match(await family(), /^Figtree/);
     await openParent(page);
     await choose(page, 'font', 'readable');
-    await page.waitForFunction(() => document.fonts.check('16px "Atkinson Hyperlegible"'));
+    // fonts.check() is also true when the font is not declared yet, so wait for the stylesheet itself, then for the font
+    const loaded = () => page.evaluate(async () => { await new Promise((ok) => { const t = setInterval(() => { const l = document.getElementById('fontReadable'); if (l && l.sheet) { clearInterval(t); ok(); } }, 20); }); await Promise.all([document.fonts.load('16px "Atkinson Hyperlegible"'), document.fonts.load('700 16px "Atkinson Hyperlegible"')]); return document.fonts.check('700 16px "Atkinson Hyperlegible"'); });
+    assert.ok(await loaded(), 'the font file loads');
     assert.match(await family(), /^"?Atkinson Hyperlegible/);
     await H.reload(page);
-    await page.waitForFunction(() => document.fonts.check('700 16px "Atkinson Hyperlegible"'));
+    assert.ok(await loaded(), 'and again after a reload');
     assert.match(await family(), /^"?Atkinson Hyperlegible/, 'kept after a reload');
     await openParent(page);
     await choose(page, 'font', 'default');
