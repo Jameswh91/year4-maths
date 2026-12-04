@@ -16,14 +16,13 @@ Every feature should serve one of these. Where we are:
 |---|---|---|
 | **1. Identify** | Adaptive "Find my gaps" check-ups; Weak spots from recent accuracy; first-try answers kept apart from answers after help; skills that slip are caught by review; **for word problems, the operation and the calculation are recorded apart, so a stuck skill says why**; small samples are tagged as early indications | The *why* only exists for word problems (two skills, 10 templates). Other skills still say *which* but not *why*. Few questions per skill in a check-up |
 | **2. Build** | Adaptive levels 1 to 3; **short lessons (idea, two worked examples, your turn) before practising a weak skill, then three guided questions with a hint ladder**; worked steps and a similar question after a mistake; Today's practice with spaced review; workings pad | Lessons exist for 8 skills only, are offered only after a check-up, and have not been reviewed by a teacher. Only three levels. The guided step is only reachable from a lesson |
-| **3. Document** | Progress log (per skill per day) and a **Progress journey** page: weekly chart, what moved, what is stuck, what to do next, start vs now by topic. The first check-up is kept as the baseline. Parent view tables for the detail | Nothing printable yet. History only starts from the day this shipped (older practice is one approximate starting point). The story is about skills, not yet about *why* a skill is stuck |
+| **3. Document** | Progress log (per skill per day) and a **Progress journey** page: weekly chart, what moved, what is stuck, what to do next, start vs now by topic. The first check-up is kept as the baseline. Parent view tables for the detail | A one-page printable report for parents' evening. History only starts from the day this shipped (older practice is one approximate starting point). The story is about skills, not yet about *why* a skill is stuck |
 
-**The foundation for pillar 3 is the progress log** (a compact record per skill per day: first tries and right, after-help, level, check-up status), now built. On top of it: the progress story (built), and next a one-page report for parents' evening.
+**The foundation for pillar 3 is the progress log** (a compact record per skill per day: first tries and right, after-help, level, check-up status), now built. On top of it: the progress story and the printable one-page report (both built).
 
 ## Next up
 
-### Printable one-page report  *(pillar 3: next)*
-A single page for parents' evening built from the progress journey: where she started, what moved, what is stuck, the next step. Print-friendly and saved as a PDF from the browser. The data is already there.
+Nothing queued. Candidates: teacher review of the 8 pilot lessons (needs a person, not code), parent-set weekly focus, or celebrations. Printing a real report and using the site for a week will say which matters most.
 
 ## Learning
 
@@ -43,9 +42,8 @@ A single page for parents' evening built from the progress journey: where she st
 
 ## For the parent
 
-- **One recommendation at the top of the Parent view,** backed by evidence, e.g. "Adding across a hundred: 2 of 4 right first try, 2 right after help" with a **Practise this skill** button. Results from only a few questions labelled as an early indication.
 - **Be clear about what counts:** how stars are earned (participation), and that answers in an unfinished round already move the topic card and levels (stars only arrive when a round is finished).
-- **Weekly summary** and a printable one-page progress sheet for parents' evening.
+- **Weekly summary** (the printable one-page report exists; this would be a lighter, shorter-period version).
 - **Parent-set mission:** pin a few skills as this week's focus.
 - **Keep a few workings for wrong answers** so a parent can see the method (this would mean storing data).
 
@@ -71,6 +69,8 @@ A single page for parents' evening built from the progress journey: where she st
 
 ## Done
 
+- Recommended next card at the top of the Parent view: one suggestion with its evidence, early-indication tags and a Practise button, the same words as the journey's "What to do next"
+- Printable one-page report for parents' evening: from the Progress journey and the Parent view, A4, named by learner and date, capped lists with early-indication tags, and a browser test that prints it to PDF and checks it is one page
 - Number pad (tap to answer): digits plus the one extra key a question needs (decimal point, minus, fraction line, colon with am/pm, comma), automatic on touch screens with an Automatic / Always / Off setting in the Parent view, in practice, check-ups, lessons, guided practice and the times tables check (with an Enter key in the timed check, which has no Check button). A test checks that every right answer the app can ask can be tapped in. Not yet checked on a real tablet
 - Installable and offline: web manifest, icons and a service worker that saves the site's own files (network first, saved copy as the fallback); an "Install and keep safe" panel in the Parent view (install button where the browser offers one, Share > Add to Home Screen on iPad); the browser is asked to keep the storage after a first finished round. Chosen first because a tablet is the main device and losing progress would undo the whole progress story
 - Coins and My character: coins for finishing a round (not per answer), a character she dresses with 35 items (including trousers, shorts and skirts), and her own hairstyle, face, body shape and colours, try-before-you-buy, per learner, kept in backups, with a coins summary for the parent. Suggested after a child tried the site and said TT Rockstars has an avatar you dress with coins
@@ -85,4 +85,4 @@ A single page for parents' evening built from the progress journey: where she st
 - Choose the operation: word problems in two steps (operation, then calculation), a bar model for a wrong choice, the two parts recorded apart, and a "why" on stuck word-problem skills in the Progress journey
 - Guided step after a lesson: three questions (levels 1, 1, 2) with a hint ladder that reveals the worked steps for that question one at a time, stopping short of the answer. One attempt each, then the answer is shown. Recorded as right with no hint, right with hints, or needed the answer, apart from first tries so it never moves her level. A skill that needed the answer more often than it went right unaided shows in Weak spots for a week, and the Progress journey has a "how much help?" table
 - Progress log and progress journey: history per skill per day, the first check-up kept as the baseline, and a parent page showing the trend, what moved, what is stuck and what to do next
-- Browser tests in the repo (42, all 50 skills, phone to laptop widths) and automatic checks on every pull request. The first run found three real bugs, now fixed: the Parent view and the Progress journey scrolled sideways on phones, and the progress bar did not tell screen readers how far through she was
+- Browser tests in the repo (96, all 50 skills, phone to laptop widths) and automatic checks on every pull request. The first run found three real bugs, now fixed: the Parent view and the Progress journey scrolled sideways on phones, and the progress bar did not tell screen readers how far through she was
