@@ -36,7 +36,8 @@ A single page for parents' evening built from the progress journey: where she st
 - **A "why" for other skills.** The word-problem split is the first one. Others worth having: carrying/exchanging vs the basic fact in column methods, and which times-table facts break a written method.
 - **Hints before answering.** One step at a time, on request. Would need to be recorded (first try, with a hint, after help) so it does not inflate her level.
 - **Show the steps again** during the similar question, as an explicit hint (currently the steps are hidden so she tries it alone).
-- **More visual models:** number lines, place value charts for more skills, arrays, drag and drop or tap-to-answer input where typing is awkward.
+- **More visual models:** number lines, place value charts for more skills, arrays, drag and drop.
+- **Tap-to-answer, part two: tappable choices** for the skills whose answer is a word (shape names, triangles and quadrilaterals, angle types, Roman numerals, reading a table), which still use the device keyboard. They need a list of plausible wrong options per question. Also the foundation for Year 1.
 - **Reasoning questions:** spot the mistake, multi-step word problems, "explain why".
 - **Check-up results:** an optional "see the questions I missed" view with the answers.
 
@@ -70,6 +71,7 @@ A single page for parents' evening built from the progress journey: where she st
 
 ## Done
 
+- Number pad (tap to answer): digits plus the one extra key a question needs (decimal point, minus, fraction line, colon with am/pm, comma), automatic on touch screens with an Automatic / Always / Off setting in the Parent view, in practice, check-ups, lessons, guided practice and the times tables check (with an Enter key in the timed check, which has no Check button). A test checks that every right answer the app can ask can be tapped in. Not yet checked on a real tablet
 - Installable and offline: web manifest, icons and a service worker that saves the site's own files (network first, saved copy as the fallback); an "Install and keep safe" panel in the Parent view (install button where the browser offers one, Share > Add to Home Screen on iPad); the browser is asked to keep the storage after a first finished round. Chosen first because a tablet is the main device and losing progress would undo the whole progress story
 - Coins and My character: coins for finishing a round (not per answer), a character she dresses with 35 items (including trousers, shorts and skirts), and her own hairstyle, face, body shape and colours, try-before-you-buy, per learner, kept in backups, with a coins summary for the parent. Suggested after a child tried the site and said TT Rockstars has an avatar you dress with coins
 - Times tables check, "this term" highlighting, stars, streaks and badges

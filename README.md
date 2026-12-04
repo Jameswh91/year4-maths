@@ -15,6 +15,12 @@ Built in about a day by directing an AI coding agent (Claude Code), with me as p
 
 Progress is saved in that browser on that device (localStorage). A different browser or device starts fresh.
 
+## Number pad (tap to answer)
+
+On a tablet or phone a number pad sits under the answer box, so a child taps the answer instead of fighting the device keyboard (which also stops it covering the question). It has digits and delete, plus one extra key for the kind of answer: a decimal point (numbers and money), a minus (questions that can go below zero), `/` (fractions), `:` with `am` and `pm` when the question asks for them (times), and `,` (coordinates). The times tables check uses a digits-only pad, and the timed check, which has no Check button, gets an Enter key. It works in practice, check-ups, lessons and guided practice. A hardware keyboard still types into the box and Enter still checks.
+
+The **Parent view > Answering** setting is *Automatic* (touch screens only, so a laptop with a mouse is unchanged), *Always on* or *Off*. Questions whose answer is a word (shape names, Roman numerals, angle types, table questions) still use the device keyboard for now. `tests/keypad.test.js` generates thousands of questions for every skill and checks that each right answer can be tapped in with only the keys the pad offers, so a new kind of answer cannot be added without its key.
+
 ## Install it as an app (works offline)
 
 On the hosted site (https) it can be installed like an app and used with no connection: on Android or desktop Chrome use the browser's **Install app** (or the button in the Parent view), and on an iPad or iPhone use **Share, then Add to Home Screen**. The **Parent view** has an "Install and keep safe" panel that says which applies. Once opened or installed, the site saves its own files (`sw.js`) and then opens offline, and a new version is picked up the next time it is opened online. Nothing about a learner passes through it. Opening `index.html` from a file, or the site from a home-network address, still works but cannot be installed (browsers only allow that on https or `localhost`).
@@ -80,11 +86,12 @@ node tests/logic.test.js        # times tables check, term mapping, rewards, rev
 node tests/history.test.js      # progress log, baseline, journey figures, operation-vs-calculation, lessons, backup cleaning
 node tests/lessons.test.js      # mini-lessons: step builders checked against plain arithmetic, every lesson well formed
 node tests/pwa.test.js          # offline and install files agree: every file the page loads is saved, icons are the size the manifest says
+node tests/keypad.test.js       # number pad: keys per kind of question, what each key does, every right answer can be tapped in
 ```
 
 `generators.test.js` also checks, for every word problem with the operation step, that the operation and bar model it names really produce the stored answer and that the picture does not print it. It generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text. `run-all.sh` repeats the date-based tests in time zones that have clock changes.
 
-**Browser tests** (`tests/browser/`, 101 of them, about two minutes) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
+**Browser tests** (`tests/browser/`, 115 of them, about two minutes) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
 
 - Every one of the 50 skills draws a question at level 1 and level 3 with no junk text (`undefined`, `NaN`), and the right answer is accepted.
 - A round start to finish: wrong answer, worked steps, similar question (recorded apart from her level), results, stopping part-way, levels moving up.
@@ -94,6 +101,7 @@ node tests/pwa.test.js          # offline and install files agree: every file th
 - Parent view: levels, backup download, restore (preview, add, replace, rejecting bad files), several learners, migrating an old save, and surviving a damaged one.
 - Privacy: the visit-counting script loads only on the public `vercel.app` site, never from a file, `localhost` or a home-network address, never when Do Not Track is on, never carries a learner's name, and the site works if it is blocked.
 - Offline and install: once opened the site works with the network switched off and still remembers the learner, only the site's own files are saved (never the visit counter), the parent view explains how to install on this browser, an iPad or a file, and the browser is asked to keep the data once, after the first finished round, never on load.
+- Number pad: appears by itself on a touch screen and not on a laptop, taps type and delete, Check and a hardware keyboard still work, the right keys for times, fractions, coordinates and the timed check, dimmed until a word problem's operation is chosen, in lessons and check-ups, the Parent view setting is remembered, and it fits a 360px phone with every key at least 44px.
 - Phone, tablet and laptop widths: nothing scrolls sideways on any main screen, the phone menu slides in and out, the sidebar folds, keyboard-only use, every control has a name a screen reader can read.
 
 Each test starts with empty storage, a fixed date (2 Dec 2026) and a seeded `Math.random`, so a failure replays. Options: `-g text` runs only tests whose name contains the text, `HEADED=1` shows the browser, `SEED=123` changes the random sequence. A failing test saves a screenshot and the page HTML to `tests/browser/artifacts/`. To read the question on screen the tests wrap each skill's generator after the page loads; the app is not changed for them.
@@ -233,7 +241,7 @@ Every feature had to serve one of these, in this order (the roadmap's table scor
 ### Quality gates
 - **Generated-question tests.** Every skill at every level, 400 questions each, checked for well-formedness, that the stored answer passes the checker, and (for core arithmetic) that it matches an independent calculation from the question text. Word problems also check that the operation and bar model they declare really produce the stored answer, and that the picture never prints it.
 - **Logic tests in six time zones**, because date arithmetic (streaks, the review schedule, weekly history) only goes wrong where clocks change.
-- **101 browser tests** driving the real site in Chromium: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
+- **115 browser tests** driving the real site in Chromium: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
 - **CI on every pull request** runs both suites. See [Tests](#tests).
 - **Break it on purpose.** After writing tests I had the app deliberately broken (four ways for the first browser suite, five for the word-problem feature) to check the tests noticed.
 
@@ -271,6 +279,7 @@ See [ROADMAP.md](ROADMAP.md). Next are a printable one-page report for parents' 
 - `js/scheme.js`: skills per term (White Rose Year 4)
 - `js/rewards.js`: stars, day streak and badges
 - `js/avatar.js`: coins, the shop and the character (drawn as SVG, no image files)
+- `js/keypad.js`: the number pad (which keys a question needs, what a key does, and the code that puts it on the page)
 - `js/pwa.js`, `sw.js`, `manifest.webmanifest`, `icons/`: installing as an app, the offline worker, and asking the browser to keep the data. When you add a file the page loads, add it to `PRECACHE` in `sw.js` (`tests/pwa.test.js` fails if you forget) and bump `VERSION`
 - `js/analytics.js`: anonymous visit counting, public site only (see [Privacy](#privacy))
 - `css/style.css`, `css/font.css`: theme and bundled font

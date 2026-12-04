@@ -674,3 +674,37 @@ details.fold > summary:focus-visible { outline: 3px solid color-mix(in srgb, var
   .homeme { width: 72px; height: 72px; border-radius: 18px; }
   .shopgrid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
 }
+
+/* ---------- number pad (tap-to-answer) ---------- */
+.kpad { display: grid; gap: 8px; margin: 14px 0 6px; width: min(100%, 340px); }
+.krow { display: flex; gap: 8px; }
+.kkey {
+  flex: 1; min-height: 54px; padding: 0; border-radius: var(--radius-sm); border: 1.5px solid var(--line); background: var(--surface);
+  color: var(--ink); font: 700 1.55rem/1 var(--font); box-shadow: var(--shadow-sm); cursor: pointer;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.kkey.blank { border: 0; background: none; box-shadow: none; cursor: default; }
+.kkey:hover:not(:disabled):not(.blank) { border-color: var(--brand); }
+.kkey:active:not(:disabled):not(.blank) { background: var(--brand-soft); border-color: var(--brand); transform: translateY(1px); }
+.kkey:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.kkey.kback { font-size: 1.35rem; color: var(--ink-2); }
+.kkey.kword { font-size: 1.2rem; }
+.kkey.kenter { background: var(--brand); border-color: var(--brand); color: #fff; }
+.kkey.kenter:hover:not(:disabled) { background: var(--brand-d); border-color: var(--brand-d); }
+.kkey.kenter:active:not(:disabled) { background: var(--brand-d); }
+.kpad.off { opacity: .45; }
+.kpad.off .kkey, .kkey:disabled { cursor: default; }
+.kpad.gone { display: none; }
+@media (max-height: 720px) { .kkey { min-height: 48px; font-size: 1.4rem; } .kpad { gap: 6px; margin-top: 10px; } .krow { gap: 6px; } }
+@media (max-height: 600px) { .kkey { min-height: 44px; font-size: 1.3rem; } }
+
+/* a row of choices, one pressed (settings) */
+.choices { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.choicebtn {
+  flex: 1 1 130px; padding: 10px 14px; border-radius: var(--radius-sm); border: 1.5px solid var(--line); background: var(--surface);
+  color: var(--ink); font: 700 1rem/1.25 var(--font); cursor: pointer; text-align: center; touch-action: manipulation;
+}
+.choicebtn small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; margin-top: 2px; }
+.choicebtn:hover { border-color: var(--brand); }
+.choicebtn[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-d); }
+.choicebtn:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }

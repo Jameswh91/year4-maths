@@ -630,6 +630,10 @@
     return 'text';
   }
 
+  /* Tap-to-answer: put the number pad under the answer box where the question has one (see js/keypad.js).
+     prefs.keypad is 'auto' (touch screens), 'on' or 'off', and is set in the Parent view. */
+  function mountPad(q, sel) { return M.keypad ? M.keypad.mount($app.querySelector(sel || '#a'), q, prefs.keypad) : null; }
+
   function drawQuestion() {
     screen = { name: 'play' };
     const q = S.q, t = SK[q.skill].topic;
@@ -667,6 +671,7 @@
       ${workingsHTML()}
       </div>`);
     initPad();
+    mountPad(q);
     initFlag(() => S.q, () => ({ answered: S.answered }));
     on('#quit', 'click', () => { if (confirm('Stop this practice? Your answers so far are saved.')) { S = null; home(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); S.answered ? advance() : submitAnswer(); });
@@ -893,6 +898,7 @@
           `<tr><td>${new Date(x.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(x.label)}</td><td>${x.score}/${x.total}</td></tr>`).join('')}</tbody></table></div>` : '<p>No sessions yet.</p>'}
       </div>
       ${flagsPanel()}
+      ${keypadPanel()}
       ${installPanel()}
       ${backupPanel()}
       <details class="panel fold" id="allSkills">
@@ -1149,6 +1155,14 @@
     M.pwa.protect();
   }
 
+  const KEYPAD_CHOICES = [['auto', 'Automatic', 'on touch screens'], ['on', 'Always on', ''], ['off', 'Off', 'use the keyboard']];
+  function keypadPanel() {
+    const cur = prefs.keypad === 'on' || prefs.keypad === 'off' ? prefs.keypad : 'auto';
+    return `<div class="panel" id="keypadPanel"><h2 class="ptitle">Answering</h2>
+      <p>A number pad can sit under the answer box, so a child taps the answer instead of using the device keyboard. Automatic shows it on tablets and phones and not on a laptop with a mouse.</p>
+      <div class="choices" role="group" aria-label="Number pad">${KEYPAD_CHOICES.map(([v, t, sub]) => `<button type="button" class="choicebtn" data-keypad="${v}" aria-pressed="${cur === v ? 'true' : 'false'}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div></div>`;
+  }
+
   function installPanel() {
     const P = M.pwa;
     let how;
@@ -1211,6 +1225,7 @@
 
   function wireParentTools() {
     wireInstallPanel();
+    onAll('[data-keypad]', 'click', (el) => { prefs.keypad = el.dataset.keypad; save(); parentView(); });
     // --- reported questions
     onAll('[data-flagdel]', 'click', (el) => { db.flags = db.flags.filter((f) => f.id !== el.dataset.flagdel); save(); parentView(); });
     on('#flagClear', 'click', () => { if (confirm('Remove all ' + db.flags.length + ' reported questions?')) { db.flags = []; save(); parentView(); } });
@@ -1406,6 +1421,7 @@
       ${workingsHTML()}
       </div>`);
     initPad();
+    mountPad(q);
     initFlag(() => DG.q, () => ({ answered: false }));
     on('#quit', 'click', () => { if (confirm('Stop the check-up? Skills you have finished are saved.')) { DG = null; diagHub(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); diagAnswer(false); });
@@ -1550,6 +1566,7 @@
       act.innerHTML = '';
       on('#lHint', 'click', () => { $app.querySelector('#lHintBox').classList.remove('hide'); });
       on('#lAns', 'submit', (e) => { e.preventDefault(); lessonCheck(); });
+      mountPad(q, '#lA');
       focusIn('#lA');
     }
     function focusIn(sel) { const el = $app.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
@@ -1601,6 +1618,7 @@
       guidedResolve(M.check(q, val), 'answer');
     });
     onAll('.opbtn', 'click', (el) => guidedResolve(el.dataset.lop === q.op, 'answer', el.dataset.lop));
+    if (!card.opOnly) mountPad(q, '#lA');
     const first = $app.querySelector('#lA, .opbtn'); if (first) first.focus({ preventScroll: true });
   }
   function guidedHintLabel(card) {
@@ -1719,6 +1737,7 @@
       </div>`);
     on('#quit', 'click', () => { if (!timed || confirm('Stop the check? This attempt will not be saved.')) { stopMtc(); mtcHome(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); if (MT.answered) { mtcNext(); } else { mtcSubmit(false); } });
+    mountPad({ kind: 'whole', enter: timed }); // the timed check has no Check button, so its pad has an Enter key
     const input = $app.querySelector('#a'); if (input) input.focus();
     if (timed) MT.timer = setTimeout(() => mtcSubmit(true), TM.timing.answerMs);
   }

@@ -8,6 +8,7 @@ run() { out=$("$@") || status=1; printf '%s\n' "$out" | tail -1; }
 run node tests/generators.test.js
 run node tests/lessons.test.js
 run node tests/pwa.test.js
+run node tests/keypad.test.js
 for tz in UTC Europe/London America/New_York Australia/Sydney Pacific/Auckland America/Sao_Paulo; do
   printf '%-20s' "$tz"; TZ=$tz run node tests/logic.test.js
   printf '%-20s' "$tz"; TZ=$tz run node tests/history.test.js
