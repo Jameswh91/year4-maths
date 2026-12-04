@@ -35,7 +35,8 @@ Nothing queued. Candidates: teacher review of the 8 pilot lessons (needs a perso
 - **A "why" for other skills.** The word-problem split is the first one. Others worth having: carrying/exchanging vs the basic fact in column methods, and which times-table facts break a written method.
 - **Hints before answering.** One step at a time, on request. Would need to be recorded (first try, with a hint, after help) so it does not inflate her level.
 - **Show the steps again** during the similar question, as an explicit hint (currently the steps are hidden so she tries it alone).
-- **More visual models:** number lines, place value charts for more skills, arrays, drag and drop or tap-to-answer input where typing is awkward.
+- **More visual models:** number lines, place value charts for more skills, arrays, drag and drop.
+- **Tap-to-answer, part two: tappable choices** for the skills whose answer is a word (shape names, triangles and quadrilaterals, angle types, Roman numerals, reading a table), which still use the device keyboard. They need a list of plausible wrong options per question. Also the foundation for Year 1.
 - **Reasoning questions:** spot the mistake, multi-step word problems, "explain why".
 - **Check-up results:** an optional "see the questions I missed" view with the answers.
 
@@ -59,7 +60,6 @@ Nothing queued. Candidates: teacher review of the 8 pilot lessons (needs a perso
 - **Read-aloud** on questions (the browser's built-in voice).
 - **Readable-font and text-size options,** and a **dark mode** (the colours are already CSS variables).
 - **Alt text** for charts and clocks beyond the current labels, and a proper contrast check.
-- **Install as an app** (works offline).
 
 ## Quality
 
@@ -71,6 +71,8 @@ Nothing queued. Candidates: teacher review of the 8 pilot lessons (needs a perso
 
 - Recommended next card at the top of the Parent view: one suggestion with its evidence, early-indication tags and a Practise button, the same words as the journey's "What to do next"
 - Printable one-page report for parents' evening: from the Progress journey and the Parent view, A4, named by learner and date, capped lists with early-indication tags, and a browser test that prints it to PDF and checks it is one page
+- Number pad (tap to answer): digits plus the one extra key a question needs (decimal point, minus, fraction line, colon with am/pm, comma), automatic on touch screens with an Automatic / Always / Off setting in the Parent view, in practice, check-ups, lessons, guided practice and the times tables check (with an Enter key in the timed check, which has no Check button). A test checks that every right answer the app can ask can be tapped in. Not yet checked on a real tablet
+- Installable and offline: web manifest, icons and a service worker that saves the site's own files (network first, saved copy as the fallback); an "Install and keep safe" panel in the Parent view (install button where the browser offers one, Share > Add to Home Screen on iPad); the browser is asked to keep the storage after a first finished round. Chosen first because a tablet is the main device and losing progress would undo the whole progress story
 - Coins and My character: coins for finishing a round (not per answer), a character she dresses with 35 items (including trousers, shorts and skirts), and her own hairstyle, face, body shape and colours, try-before-you-buy, per learner, kept in backups, with a coins summary for the parent. Suggested after a child tried the site and said TT Rockstars has an avatar you dress with coins
 - Times tables check, "this term" highlighting, stars, streaks and badges
 - Modern look, a collapsible sidebar (with the topics folded away so it never scrolls)

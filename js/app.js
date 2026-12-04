@@ -630,6 +630,10 @@
     return 'text';
   }
 
+  /* Tap-to-answer: put the number pad under the answer box where the question has one (see js/keypad.js).
+     prefs.keypad is 'auto' (touch screens), 'on' or 'off', and is set in the Parent view. */
+  function mountPad(q, sel) { return M.keypad ? M.keypad.mount($app.querySelector(sel || '#a'), q, prefs.keypad) : null; }
+
   function drawQuestion() {
     screen = { name: 'play' };
     const q = S.q, t = SK[q.skill].topic;
@@ -667,6 +671,7 @@
       ${workingsHTML()}
       </div>`);
     initPad();
+    mountPad(q);
     initFlag(() => S.q, () => ({ answered: S.answered }));
     on('#quit', 'click', () => { if (confirm('Stop this practice? Your answers so far are saved.')) { S = null; home(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); S.answered ? advance() : submitAnswer(); });
@@ -818,6 +823,7 @@
     store.sessions.push({ ts: Date.now(), label: S.label, score, total: S.total });
     if (store.sessions.length > 60) store.sessions.shift();
     save();
+    askToKeepData();
     const recovered = S.supported.filter((x) => x.ok).length;
     // review schedule: only first-try answers count; an unfinished round never reaches here, so it changes nothing
     const attempts = {}; S.results.forEach((r) => { (attempts[r.skill] = attempts[r.skill] || []).push(r.ok ? 1 : 0); });
@@ -893,6 +899,8 @@
           `<tr><td>${new Date(x.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(x.label)}</td><td>${x.score}/${x.total}</td></tr>`).join('')}</tbody></table></div>` : '<p>No sessions yet.</p>'}
       </div>
       ${flagsPanel()}
+      ${keypadPanel()}
+      ${installPanel()}
       ${backupPanel()}
       <details class="panel fold" id="allSkills">
         <summary><h2 class="ptitle">All skills</h2><span class="hint">${ALL.length} skills · levels and results</span><span class="nchev">${ico('chev', 18)}</span></summary>
@@ -1216,6 +1224,47 @@
   }
   const fmtDate = (ts) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
+  /* After a first finished round, ask the browser not to clear this site's storage (once per device; Chrome and Safari decide quietly). */
+  function askToKeepData() {
+    if (prefs.persistAsked || !M.pwa) return;
+    prefs.persistAsked = true; save();
+    M.pwa.protect();
+  }
+
+  const KEYPAD_CHOICES = [['auto', 'Automatic', 'on touch screens'], ['on', 'Always on', ''], ['off', 'Off', 'use the keyboard']];
+  function keypadPanel() {
+    const cur = prefs.keypad === 'on' || prefs.keypad === 'off' ? prefs.keypad : 'auto';
+    return `<div class="panel" id="keypadPanel"><h2 class="ptitle">Answering</h2>
+      <p>A number pad can sit under the answer box, so a child taps the answer instead of using the device keyboard. Automatic shows it on tablets and phones and not on a laptop with a mouse.</p>
+      <div class="choices" role="group" aria-label="Number pad">${KEYPAD_CHOICES.map(([v, t, sub]) => `<button type="button" class="choicebtn" data-keypad="${v}" aria-pressed="${cur === v ? 'true' : 'false'}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div></div>`;
+  }
+
+  function installPanel() {
+    const P = M.pwa;
+    let how;
+    if (!P) how = '';
+    else if (P.standalone()) how = '<p><b>Installed.</b> It opens like an app and works without internet.</p>';
+    else if (P.canPrompt()) how = `<p>Put it on this device's home screen or app list, so it opens like an app and works without internet.</p>
+      <div class="cta-row" style="margin-bottom:8px"><button class="btn" id="installBtn">${ico('download', 18)}Install on this device</button></div>`;
+    else if (P.isApple()) how = '<p>To put it on the home screen: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>. It then opens like an app and works without internet.</p>';
+    else if (P.supported()) how = `<p>To install it: open the browser's menu and choose <b>Install app</b> or <b>Add to Home screen</b>. It then opens like an app and works without internet.</p>`;
+    else how = '<p>Installing needs the secure web address (https). A file on the computer, or a home-network address, can still be used in the browser.</p>';
+    return `<div class="panel" id="installPanel"><h2 class="ptitle">Install and keep safe</h2>${how}
+      <p class="hint" id="storageNote" role="status"></p></div>`;
+  }
+
+  function wireInstallPanel() {
+    on('#installBtn', 'click', () => { M.pwa.promptInstall().then(() => parentView()); });
+    const note = $app.querySelector('#storageNote');
+    if (!note || !M.pwa) return;
+    M.pwa.isProtected().then((ok) => {
+      const el = $app.querySelector('#storageNote'); if (!el) return;
+      el.textContent = ok === true ? 'This browser has agreed to keep your data unless you clear it yourself. A backup is still the safe copy.'
+        : ok === false ? "This browser may clear this site's data if the device runs short of space or the site isn't opened for a while. A backup file below is the safe copy."
+        : '';
+    });
+  }
+
   function backupPanel() {
     const hasWork = db.order.some((id) => { const pr = db.profiles[id]; return pr.sessions.length + pr.mtc.history.length >= 3; });
     return `<div class="panel" id="backupPanel"><h2 class="ptitle">Back up and restore</h2>
@@ -1251,6 +1300,8 @@
   }
 
   function wireParentTools() {
+    wireInstallPanel();
+    onAll('[data-keypad]', 'click', (el) => { prefs.keypad = el.dataset.keypad; save(); parentView(); });
     // --- reported questions
     onAll('[data-flagdel]', 'click', (el) => { db.flags = db.flags.filter((f) => f.id !== el.dataset.flagdel); save(); parentView(); });
     on('#flagClear', 'click', () => { if (confirm('Remove all ' + db.flags.length + ' reported questions?')) { db.flags = []; save(); parentView(); } });
@@ -1446,6 +1497,7 @@
       ${workingsHTML()}
       </div>`);
     initPad();
+    mountPad(q);
     initFlag(() => DG.q, () => ({ answered: false }));
     on('#quit', 'click', () => { if (confirm('Stop the check-up? Skills you have finished are saved.')) { DG = null; diagHub(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); diagAnswer(false); });
@@ -1590,6 +1642,7 @@
       act.innerHTML = '';
       on('#lHint', 'click', () => { $app.querySelector('#lHintBox').classList.remove('hide'); });
       on('#lAns', 'submit', (e) => { e.preventDefault(); lessonCheck(); });
+      mountPad(q, '#lA');
       focusIn('#lA');
     }
     function focusIn(sel) { const el = $app.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
@@ -1641,6 +1694,7 @@
       guidedResolve(M.check(q, val), 'answer');
     });
     onAll('.opbtn', 'click', (el) => guidedResolve(el.dataset.lop === q.op, 'answer', el.dataset.lop));
+    if (!card.opOnly) mountPad(q, '#lA');
     const first = $app.querySelector('#lA, .opbtn'); if (first) first.focus({ preventScroll: true });
   }
   function guidedHintLabel(card) {
@@ -1759,6 +1813,7 @@
       </div>`);
     on('#quit', 'click', () => { if (!timed || confirm('Stop the check? This attempt will not be saved.')) { stopMtc(); mtcHome(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); if (MT.answered) { mtcNext(); } else { mtcSubmit(false); } });
+    mountPad({ kind: 'whole', enter: timed }); // the timed check has no Check button, so its pad has an Enter key
     const input = $app.querySelector('#a'); if (input) input.focus();
     if (timed) MT.timer = setTimeout(() => mtcSubmit(true), TM.timing.answerMs);
   }

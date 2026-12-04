@@ -16,13 +16,18 @@ const seedScript = (seed) => `(function () {
 })();`;
 
 /* Open a fresh page in its own browser context (so each test starts with empty storage).
- * opts: viewport, storage ({ key: value } written before the app first runs), reducedMotion */
+ * opts: viewport, storage ({ key: value } written before the app first runs), reducedMotion,
+ * touch (a phone or tablet: touch screen, coarse pointer),
+ * serviceWorkers ('block' to stop the offline worker registering, for tests that pretend to be another host) */
 async function openPage(browser, opts) {
   opts = opts || {};
   const ctx = await browser.newContext({
     viewport: opts.viewport || { width: 1280, height: 800 },
     acceptDownloads: true,
     reducedMotion: opts.reducedMotion || 'no-preference',
+    serviceWorkers: opts.serviceWorkers || 'allow',
+    hasTouch: !!opts.touch,
+    isMobile: !!opts.touch,
     locale: 'en-GB',
     timezoneId: 'Europe/London',
   });

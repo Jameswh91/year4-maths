@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: 22
       - name: Every script parses
-        run: for f in js/*.js tests/*.js tests/browser/*.js tests/browser/specs/*.js; do node --check "$f" || exit 1; done
+        run: for f in js/*.js sw.js tests/*.js tests/browser/*.js tests/browser/specs/*.js; do node --check "$f" || exit 1; done
       - name: Question generators, review schedule, rewards, progress log (in 6 time zones)
         run: sh tests/run-all.sh
 
