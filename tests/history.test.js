@@ -291,5 +291,87 @@ const story = (h, skills = {}, diag = {}) => H.story(h, skills, diag, M.topics, 
   chk('sanitize: guided counts survive a backup round trip', back.days[TODAY][A].gc === 3 && back.days[TODAY][A].gs === 2);
 })();
 
+/* ---------- where a skill stands, and the start vs now counts ---------- */
+(function mastery() {
+  const S = H.state;
+  chk('state: no evidence is "not tried"', S(null, 1, null) === null && S({ n: 3, c: 3 }, 3, null) === null);
+  chk('state: a check-up speaks until there are enough answers', S({ n: 4, c: 4 }, 3, 'building') === 'building' && S(null, 1, 'gap') === 'gap');
+  chk('state: ignores an unknown status', S(null, 1, 'nonsense') === null && S(null, 1, '__proto__') === null);
+  chk('state: level 3 with 8 in 10 right is strong', S({ n: 10, c: 8 }, 3, 'secure') === 'strong');
+  chk('state: level 3 with 7 in 10 is only secure', S({ n: 10, c: 7 }, 3, null) === 'secure');
+  chk('state: level 2 with 7 in 10 is secure, 6 in 10 is getting there', S({ n: 10, c: 7 }, 2, null) === 'secure' && S({ n: 10, c: 6 }, 2, null) === 'building');
+  chk('state: level 1 never reads as secure, however accurate', S({ n: 10, c: 10 }, 1, null) === 'building');
+  chk('state: under half right is practise next, even if a check-up said secure', S({ n: 10, c: 4 }, 2, 'secure') === 'gap');
+  chk('state: five answers is enough, four is not', S({ n: 5, c: 4 }, 2, null) === 'secure' && S({ n: 4, c: 4 }, 2, null) === null);
+  chk('isSecure: secure and strong only', H.isSecure('secure') && H.isSecure('strong') && !H.isSecure('building') && !H.isSecure('gap') && !H.isSecure(null));
+
+  // a learner: A was a gap at the first check-up and is now secure from practice; Bk was secure and stays so; C untouched
+  const h = H.create(TODAY, {}, {});
+  H.checkup(h, day(-30), A, 'gap', 2, 1); H.checkup(h, day(-30), Bk, 'secure', 2, 2);
+  const skills = { [A]: { lvl: 2, n: 20, c: 15, streak: 0, recent: [1, 1, 0, 1, 1, 1, 0, 1, 1, 1] }, [Bk]: { lvl: 2, n: 2, c: 2, streak: 0, recent: [1, 1] } };
+  const diag = { [A]: { status: 'gap' }, [Bk]: { status: 'secure' } };
+  const st = story(h, skills, diag);
+  chk('story: every skill has a start and now state', Object.keys(st.states).length === ids.size);
+  chk('story: gap at the first check-up, secure from practice now', st.states[A].s0 === 'gap' && st.states[A].s1 === 'secure', JSON.stringify(st.states[A]));
+  chk('story: a skill with only a check-up keeps its check-up result', st.states[Bk].s0 === 'secure' && st.states[Bk].s1 === 'secure');
+  chk('story: an untouched skill is not tried at both ends', st.states[C].s0 === null && st.states[C].s1 === null);
+  const m = st.mastery;
+  chk('mastery: counts add up to every skill, start and now', m.total === ids.size && Object.values(m.start).reduce((a, b) => a + b, 0) === m.total && Object.values(m.now).reduce((a, b) => a + b, 0) === m.total);
+  chk('mastery: secure goes from 1 to 2', m.secure0 === 1 && m.secure1 === 2 && m.start.gap === 1 && m.now.gap === 0, JSON.stringify(m));
+  chk('mastery: topic counts add up to that topic', st.byTopic.every((t) => Object.values(t.now).reduce((a, b) => a + b, 0) === t.total && t.total > 0));
+  chk('mastery: topics add up to the overall secure count', st.byTopic.reduce((a, t) => a + t.secure1, 0) === m.secure1 && st.byTopic.reduce((a, t) => a + t.secure0, 0) === m.secure0);
+
+  // before tracking: old practice totals give an approximate start
+  const old = H.create(TODAY, { [A]: { n: 20, c: 16, lvl: 2 }, [Bk]: { n: 3, c: 3, lvl: 1 } }, {});
+  const so = story(old, {}, {});
+  chk('mastery: the old totals give a start (enough answers), too few give none', so.states[A].s0 === 'secure' && so.states[Bk].s0 === null, JSON.stringify(so.states[A]));
+  chk('mastery: nothing recorded, nothing secure', story(H.create(TODAY, {}, {}), {}, {}).mastery.secure1 === 0);
+  chk('mastery: tolerates missing skills and check-ups', (() => { try { return story(h, undefined, undefined).mastery.total === ids.size; } catch (e) { return false; } })());
+})();
+
+/* ---------- milestones ---------- */
+(function milestones() {
+  const h = H.create(TODAY, {}, {});
+  answers(h, day(-9), A, 5, 5, 1, 2);                      // moved up a level while practising
+  answers(h, day(-8), A, 5, 5, 2, 2);                      // no change
+  H.level(h, day(-7), Bk, 3);                              // by hand: not a moment
+  H.checkup(h, day(-6), C, 'gap', 2, 1);                   // the baseline: not a moment
+  H.checkup(h, day(-3), C, 'building', 1, 1);              // better than before
+  H.checkup(h, day(-2), C, 'gap', 1, 1);                   // worse: nothing
+  H.checkup(h, day(-1), C, 'secure', 1, 2);                // better than the last one
+  H.lesson(h, day(-4), Bk, 1);
+  const ms = H.milestones(h);
+  const kinds = ms.map((x) => x.kind + ':' + x.id + ':' + x.day);
+  chk('milestones: newest first', ms.every((x, i) => i === 0 || ms[i - 1].day >= x.day), kinds.join());
+  chk('milestones: a level-up while practising', ms.some((x) => x.kind === 'level' && x.id === A && x.day === day(-9) && x.from === 1 && x.to === 2));
+  chk('milestones: a day with no change is not one', !ms.some((x) => x.day === day(-8)));
+  chk('milestones: a level set by hand is not one', !ms.some((x) => x.id === Bk && x.kind === 'level'));
+  chk('milestones: the first check-up is the baseline, not a moment', !ms.some((x) => x.kind === 'status' && x.day === day(-6)));
+  chk('milestones: a later, better check-up is one', ms.some((x) => x.kind === 'status' && x.id === C && x.day === day(-3) && x.from === 'gap' && x.to === 'building'));
+  chk('milestones: a worse check-up is not, and a rise after it is measured from it', !ms.some((x) => x.day === day(-2)) && ms.some((x) => x.kind === 'status' && x.day === day(-1) && x.from === 'gap' && x.to === 'secure'));
+  chk('milestones: a finished lesson is one', ms.some((x) => x.kind === 'lesson' && x.id === Bk && x.day === day(-4)));
+  chk('milestones: exactly those four', ms.length === 4, kinds.join());
+  chk('milestones: story carries them', story(h).milestones.length === 4);
+  // a check-up from before tracking began counts as the thing to beat
+  const pre = H.create(TODAY, {}, { [A]: { status: 'building', lvl: 1, ts: new Date(2026, 0, 5, 12).getTime() } });
+  H.checkup(pre, day(-1), A, 'secure', 1, 2);
+  chk('milestones: beats a check-up from before tracking', H.milestones(pre).length === 1 && H.milestones(pre)[0].from === 'building');
+  chk('milestones: empty history has none', H.milestones(H.create(TODAY, {}, {})).length === 0);
+})();
+
+/* ---------- one skill on its own ---------- */
+(function skillStory() {
+  const h = H.create(TODAY, {}, {});
+  answers(h, day(-1), A, 10, 7); answers(h, day(-30), A, 4, 1); answers(h, day(-1), Bk, 5, 5);
+  H.operation(h, day(-1), A, true, false);
+  const s = H.skillStory(h, A, TODAY);
+  chk('skillStory: only this skill', s.all.n === 14 && s.all.c === 8, JSON.stringify(s.all));
+  chk('skillStory: last 3 weeks only', s.w21.n === 10 && s.w21.c === 7);
+  chk('skillStory: days newest first', s.days.length === 2 && s.days[0].day === day(-1) && s.days[1].day === day(-30));
+  chk('skillStory: 12 weekly buckets that add up', s.weeks.length === 12 && s.weeks.reduce((a, w) => a + w.n, 0) === 14);
+  chk('skillStory: early indication under 10 first tries on the skill', H.skillStory(h, Bk, TODAY).early === true && s.early === false);
+  chk('skillStory: a skill with no history is quiet', (() => { const q = H.skillStory(h, C, TODAY); return q.all.n === 0 && q.days.length === 0 && q.why === null; })());
+})();
+
 console.log(failures ? failures + ' FAILED' : 'history tests passed');
 process.exit(failures ? 1 : 0);

@@ -36,6 +36,7 @@
   H.WHY_MIN = 3;         // operation-step questions needed before we say whether it is the operation or the calculation
   H.WHY_RATE = 0.4;      // a part "goes wrong" when at least this share of its attempts did
   H.HELP_DAYS = 7;       // a skill is flagged as "needed help" from guided practice for this many days
+  H.STATE_MIN = 5;       // recent first tries needed before practice (not just a check-up) can say where a skill stands
 
   const STATUSES = ['strong', 'secure', 'building', 'gap'];
   const RANK = { gap: 0, building: 1, secure: 2, strong: 3 };
@@ -161,10 +162,33 @@
     return h;
   };
 
+  /* ---------- where a skill stands ---------- */
+  /* One word per skill, in the check-up's own words, so "start" and "now" can be counted the same way.
+       recent  {n, c}: her latest first tries on the skill (or null)   lvl: her level on it   status: the latest check-up result (or null)
+     Practice speaks once there are STATE_MIN answers behind it: working at level 3 with 8 in 10 right is Strong, level 2 or 3
+     with 7 in 10 is Secure, half right is Getting there ('building'), less is Practise next ('gap'). Otherwise the check-up says,
+     and with neither the skill is not tried yet (null). */
+  H.state = function (recent, lvl, status) {
+    if (recent && recent.n >= H.STATE_MIN) {
+      const a = recent.c / recent.n;
+      if (lvl >= 3 && a >= 0.8) return 'strong';
+      if (lvl >= 2 && a >= 0.7) return 'secure';
+      return a >= 0.5 ? 'building' : 'gap';
+    }
+    return own(RANK, status) ? status : null;
+  };
+  H.isSecure = (st) => st === 'secure' || st === 'strong';
+
   /* ---------- the story ---------- */
   const weekStart = (key) => {
     const [y, m, d] = key.split('-').map(Number), dow = new Date(y, m - 1, d, 12).getDay();
     return R().addDays(key, -((dow + 6) % 7)); // weeks start on Monday
+  };
+  /* The last WEEKS Mondays up to this week, empty, oldest first */
+  const makeWeeks = (today) => {
+    const thisWeek = weekStart(today), weeks = [];
+    for (let i = H.WEEKS - 1; i >= 0; i--) weeks.push({ start: R().addDays(thisWeek, -7 * i), n: 0, c: 0, acc: null });
+    return weeks;
   };
   const acc = (n, c) => (n ? c / n : null);
   const blankSum = () => ({ n: 0, c: 0, sn: 0, sc: 0, on: 0, ow: 0, cw: 0, gc: 0, gh: 0, gs: 0, days: 0 });
@@ -189,9 +213,7 @@
     const w14 = [Rv.addDays(today, -13), today], p14 = [Rv.addDays(today, -27), Rv.addDays(today, -14)], w21 = [Rv.addDays(today, -20), today];
     const inR = (d, r) => d >= r[0] && d <= r[1];
     const per = {}, all = blankSum(), recent = blankSum(), prior = blankSum();
-    const thisWeek = weekStart(today);
-    const weeks = [];
-    for (let i = H.WEEKS - 1; i >= 0; i--) weeks.push({ start: Rv.addDays(thisWeek, -7 * i), n: 0, c: 0, acc: null });
+    const weeks = makeWeeks(today);
     let activeDays = 0;
     days.forEach((d) => {
       let any = false;
@@ -235,11 +257,29 @@
     moved.sort((a, b) => ((b.now - b.start) || 0) - ((a.now - a.start) || 0) || (a.id < b.id ? -1 : 1));
     stuck.sort((a, b) => a.w21.c / a.w21.n - b.w21.c / b.w21.n || b.w21.n - a.w21.n || (a.id < b.id ? -1 : 1));
 
+    /* where every skill stood at the start and stands now (see H.state), counted overall and per topic */
+    const sumRecent = (r) => (r && r.recent && r.recent.length ? { n: r.recent.length, c: r.recent.reduce((a, b) => a + b, 0) } : null);
+    const states = {};
+    topics.forEach((t) => t.skills.forEach((s) => {
+      const r = skills && skills[s.id], d = diag && diag[s.id], b = h.base[s.id], sd = h.seed[s.id];
+      states[s.id] = {
+        s0: b ? b.status : sd ? H.state({ n: sd.n, c: sd.c }, sd.lvl, null) : null,
+        s1: H.state(sumRecent(r), r ? r.lvl : 1, d ? d.status : null),
+      };
+    }));
+    const counts = (ids, k) => { const c = { strong: 0, secure: 0, building: 0, gap: 0, new: 0 }; ids.forEach((id) => { c[states[id][k] || 'new']++; }); return c; };
+    const secureOf = (c) => c.strong + c.secure;
+    const allIds = Object.keys(states);
+    const mastery = { total: allIds.length, start: counts(allIds, 's0'), now: counts(allIds, 's1') };
+    mastery.secure0 = secureOf(mastery.start); mastery.secure1 = secureOf(mastery.now);
+
     /* by topic: average level, then and now, for skills where the start is known */
     const byTopic = topics.map((t) => {
       const xs = t.skills.map((s) => info[s.id]).filter((x) => x && x.start != null && x.now != null);
       const avg = (k) => (xs.length ? xs.reduce((a, x) => a + x[k], 0) / xs.length : null);
-      return { id: t.id, title: t.title, icon: t.icon, known: xs.length, from: avg('start'), to: avg('now'), up: moved.filter((x) => t.skills.some((s) => s.id === x.id)).length };
+      const ids = t.skills.map((s) => s.id), c0 = counts(ids, 's0'), c1 = counts(ids, 's1');
+      return { id: t.id, title: t.title, icon: t.icon, known: xs.length, from: avg('start'), to: avg('now'), up: moved.filter((x) => t.skills.some((s) => s.id === x.id)).length,
+        total: ids.length, start: c0, now: c1, secure0: secureOf(c0), secure1: secureOf(c1) };
     });
 
     /* one thing to do next: the stuck skill with the weakest figures, else a gap from a check-up she has not touched since */
@@ -270,7 +310,43 @@
       .map((id) => ({ id, clean: per[id].all.gc, hinted: per[id].all.gh, shown: per[id].all.gs, early: per[id].all.gc + per[id].all.gh + per[id].all.gs < H.EARLY_GUIDED }));
 
     const seedSkills = Object.keys(h.seed), seedN = seedSkills.reduce((a, id) => a + h.seed[id].n, 0);
-    return { since: h.start, activeDays, all, recent, prior, weeks, info, moved, stuck, byTopic, next, ops, lessons, guided,
+    return { since: h.start, activeDays, all, recent, prior, weeks, info, moved, stuck, byTopic, next, ops, lessons, guided, mastery, states, milestones: H.milestones(h),
       seed: { skills: seedSkills.length, n: seedN }, earlyAll: all.n < H.EARLY_ALL, earlyRecent: recent.n < H.EARLY_ALL || prior.n < H.EARLY_ALL };
+  };
+  /* ---------- moments worth a mention ---------- */
+  /* Newest first. {day, id, kind}:
+       'level'   she moved up a level while practising ({from, to}); a level set by hand is not one, and neither is a check-up
+       'status'  a later check-up beat the one before it ({from, to}); the first check-up is the baseline, not a moment
+       'lesson'  she finished a mini-lesson on the skill */
+  H.milestones = function (h) {
+    const out = [], last = {};
+    Object.keys(h.base).forEach((id) => { if (h.base[id].approx) last[id] = h.base[id].status; }); // a check-up from before tracking began
+    Object.keys(h.days).sort().forEach((day) => {
+      Object.keys(h.days[day]).sort().forEach((id) => {
+        const e = h.days[day][id];
+        if (e.n > 0 && e.l > e.l0) out.push({ day, id, kind: 'level', from: e.l0, to: e.l });
+        if (e.st) {
+          if (last[id] && RANK[e.st] > RANK[last[id]]) out.push({ day, id, kind: 'status', from: last[id], to: e.st });
+          last[id] = e.st;
+        }
+        if (e.ls) out.push({ day, id, kind: 'lesson' });
+      });
+    });
+    return out.reverse();
+  };
+
+  /* One skill on its own: weekly first-try figures (same shape as story().weeks), totals, the last 3 weeks, and its days newest first */
+  H.skillStory = function (h, id, today) {
+    const Rv = R(), weeks = makeWeeks(today), w21 = [Rv.addDays(today, -20), today], all = blankSum(), recent = blankSum(), days = [];
+    Object.keys(h.days).sort().forEach((d) => {
+      const e = h.days[d][id];
+      if (!e) return;
+      add(all, e); if (d >= w21[0] && d <= w21[1]) add(recent, e);
+      days.push(Object.assign({ day: d }, e));
+      const k = Math.floor(Rv.daysBetween(weeks[0].start, d) / 7);
+      if (k >= 0 && k < H.WEEKS) { weeks[k].n += e.n; weeks[k].c += e.c; }
+    });
+    weeks.forEach((w) => { w.acc = acc(w.n, w.c); });
+    return { all, w21: recent, weeks, days: days.reverse(), why: H.why(all), whyRecent: H.why(recent), early: all.n < H.EARLY_SKILL };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

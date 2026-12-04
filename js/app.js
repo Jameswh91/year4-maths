@@ -1108,11 +1108,120 @@
       <p class="hint">First tries only. A calculation after a wrong operation is not counted, because the operation had been shown by then.</p></div>`;
   }
 
+  /* ---------- Skills secure: where every skill started and where it stands now ---------- */
+  const STATE_KEYS = ['strong', 'secure', 'building', 'gap', 'new'];
+  const stateLabel = (k) => (k === 'new' ? 'Not tried yet' : D.STATUS[k].label);
+  const stateChip = (k) => (k ? `<span class="pill s-${k}">${D.STATUS[k].label}</span>` : '<span class="pill n">Not tried yet</span>');
+  /* One bar for a set of skills: a segment per state, in order, with a small gap between. The legend table has the numbers. */
+  function stateBar(c, name) {
+    const ks = STATE_KEYS.filter((k) => c[k]);
+    return `<div class="sbar" role="img" aria-label="${esc(name)}: ${esc(ks.map((k) => c[k] + ' ' + stateLabel(k)).join(', '))}">${ks.map((k) => `<i class="sg sg-${k}" style="flex-grow:${c[k]}"></i>`).join('')}</div>`;
+  }
+  /* "19 of 50 skills secure, up from 6": m is story().mastery or one of story().byTopic. Secure counts Strong too. */
+  function masteryBlock(m, o) {
+    o = o || {};
+    const d = m.secure1 - m.secure0;
+    const trend = d > 0 ? `<span class="pill up">${ico('trend', 14)} +${d}</span> up from <b>${m.secure0}</b> at the start`
+      : d < 0 ? `<span class="pill a">${d}</span> down from <b>${m.secure0}</b> at the start` : m.secure1 ? 'the same as at the start' : '';
+    const row = (lab, c, n) => `<div class="srow"><span class="slab">${lab}</span><span class="snum"><b>${n}</b> secure</span>${stateBar(c, lab)}</div>`;
+    return `<p class="jbig"><b>${m.secure1}</b> of ${m.total} ${o.noun || 'skills'} secure</p>
+      ${trend ? `<p class="jtrend">${trend}</p>` : ''}
+      ${row('At the start', m.start, m.secure0)}${row('Now', m.now, m.secure1)}
+      ${o.table === false ? '' : `<div class="tablewrap"><table class="stats sstats"><thead><tr><th>Where each skill stands</th><th>At the start</th><th>Now</th></tr></thead><tbody>${STATE_KEYS.map((k) =>
+        `<tr><td><i class="sg sg-${k} sw"></i>${stateLabel(k)}</td><td>${m.start[k]}</td><td>${m.now[k]}</td></tr>`).join('')}</tbody></table></div>`}`;
+  }
+  const masteryHint = '<p class="hint">Secure counts Strong too. Where she has answered at least 5 questions first time on a skill, practice decides (working at Level 2 or 3 with about 7 in 10 right is Secure); otherwise the check-up result is used. "At the start" is her first check-up, or what she had done before tracking began. A skill with neither is "Not tried yet".</p>';
+
+  /* Moments worth a cheer: level-ups, a better check-up, a finished lesson. link: skill names open that skill's page. */
+  const skillLink = (id) => `<button class="jlink" data-jskill="${id}">${esc(SK[id].skill.name)}</button>`;
+  function milestoneItem(x, link) {
+    const nm = link ? skillLink(x.id) : '';
+    const text = x.kind === 'level' ? `Moved up to <b>Level ${x.to}</b>${link ? ' in ' + nm : ''}`
+      : x.kind === 'status' ? `${link ? nm + ': ' : ''}<b>${stateLabel(x.from)} <span class="arrow" aria-hidden="true">→</span><span class="vh"> to </span> ${stateLabel(x.to)}</b> in a check-up`
+        : `Finished a lesson${link ? ' on ' + nm : ''}`;
+    return `<li><span class="mark y">${ico(x.kind === 'lesson' ? 'play' : 'check', 14)}</span><div>${text} <small>· ${dayText(x.day)}</small></div></li>`;
+  }
+  const MILESTONES_SHOWN = 5, MILESTONES_MAX = 60;
+  function milestonesPanel(list, o) {
+    o = o || {};
+    const items = list.slice(0, MILESTONES_MAX), head = items.slice(0, MILESTONES_SHOWN), rest = items.slice(MILESTONES_SHOWN);
+    const ul = (xs) => `<ul class="review">${xs.map((x) => milestoneItem(x, o.link)).join('')}</ul>`;
+    return `<div class="panel" id="${o.id || 'winsPanel'}"><h2 class="ptitle">${o.title || 'Milestones'}</h2>${list.length
+      ? `${ul(head)}${rest.length ? `<details class="jtable"><summary>Show ${rest.length} more${list.length > MILESTONES_MAX ? ' (newest ' + MILESTONES_MAX + ' of ' + list.length + ')' : ''}</summary>${ul(rest)}</details>` : ''}`
+      : `<p>${o.empty || 'Nothing yet. A level-up in practice, a better check-up result or a finished lesson shows up here.'}</p>`}</div>`;
+  }
+  const wireJourneyLinks = (topicId) => onAll('[data-jskill]', 'click', (el) => journeySkill(el.dataset.jskill, topicId));
+
+  /* A topic: its skills, each with where it started, where it is now, and how practice is going */
+  function journeyTopic(id) {
+    stopMtc();
+    screen = { name: 'jtopic', id };
+    const t = M.topics.find((x) => x.id === id), st = story(), bt = st.byTopic.find((x) => x.id === id);
+    const stuckIds = new Set(st.stuck.map((x) => x.id));
+    const lvlTxt = (x) => (x == null ? '–' : x.toFixed(1));
+    const rows = t.skills.map((s) => {
+      const z = st.states[s.id], x = st.info[s.id], r = store.skills[s.id], n = x ? x.n : 0;
+      const chips = z.s0 !== z.s1 ? `${stateChip(z.s0)}<span class="arrow" aria-hidden="true">→</span><span class="vh"> to </span>${stateChip(z.s1)}` : stateChip(z.s1);
+      return `<li><button class="jrow" data-jskill="${s.id}"><span class="jname">${esc(s.name)}${stuckIds.has(s.id) ? ' <span class="pill a">stuck</span>' : ''}</span>
+        <span class="jstate">${chips}</span>
+        <span class="jmeta">${r && r.n ? pips(r.lvl, t.color) : ''} ${n ? pct(x.c / x.n) + ' right first time (' + plural(n, 'question') + ')' : 'no practice recorded yet'}</span>${ico('arrow', 16)}</button></li>`;
+    }).join('');
+    set(`
+      ${backBtn('Progress journey')}
+      ${pageHead(t.icon, esc(t.title), 'Progress by skill: tap one for its story', t.color)}
+      <div class="panel" id="topicHero">${masteryBlock(bt, { table: false })}
+        ${bt.known ? `<p class="hint">Average level across the skills where the start is known: ${lvlTxt(bt.from)} <span aria-hidden="true">→</span><span class="vh"> to </span> ${lvlTxt(bt.to)}. Levels run from 1 to 3.</p>` : ''}</div>
+      <div class="panel" id="topicSkills"><h2 class="ptitle">Skills</h2><ul class="jlist">${rows}</ul></div>
+      ${milestonesPanel(st.milestones.filter((x) => SK[x.id].topic.id === id), { link: true, id: 'topicWins', title: 'Milestones in this topic' })}`);
+    on('#back', 'click', journey);
+    wireJourneyLinks(id);
+  }
+
+  /* One skill: where it started and stands, how practice went week by week, why it is stuck, lessons, and its milestones */
+  function journeySkill(id, topicId) {
+    stopMtc();
+    screen = { name: 'jskill', id };
+    const sk = SK[id], st = story(), z = st.states[id], x = st.info[id] || {}, ss = HX.skillStory(store.hist, id, today());
+    const stuck = st.stuck.find((y) => y.id === id), op = st.ops.find((y) => y.id === id), les = st.lessons.find((y) => y.id === id), gd = st.guided.find((y) => y.id === id);
+    const lvlOf = (v) => (v == null ? '–' : 'Level ' + v);
+    const early = ss.early ? ' ' + earlyTag : '';
+    const stat = `<div class="jstatus"><div><small>At the start</small>${stateChip(z.s0)}</div><span class="arrow" aria-hidden="true">→</span><span class="vh"> to </span><div><small>Now</small>${stateChip(z.s1)}</div>
+      <div class="jlevel"><small>Level</small>${lvlOf(x.start)} <span class="arrow" aria-hidden="true">→</span><span class="vh"> to </span> ${lvlOf(x.now)}</div></div>`;
+    const lines = [];
+    if (ss.all.n) {
+      lines.push(`<p><b>${ss.all.c} of ${ss.all.n}</b> right first time since tracking began (${pct(ss.all.c / ss.all.n)}).${early}</p>`);
+      lines.push(ss.w21.n ? `<p>Last 3 weeks: <b>${ss.w21.c} of ${ss.w21.n}</b> (${pct(ss.w21.c / ss.w21.n)}).</p>` : '<p>Not practised in the last 3 weeks.</p>');
+      if (ss.all.sn) lines.push(`<p>After a worked example: ${ss.all.sc} of ${ss.all.sn} right.</p>`);
+    } else {
+      lines.push(`<p>No practice on this skill has been recorded since tracking began on ${dayText(st.since)}.${z.s1 ? ' Its status comes from ' + (store.diag.skills[id] ? 'her check-up.' : 'what she had done before.') : ''}</p>`);
+    }
+    if (stuck) lines.push(`<p><span class="pill a">stuck</span> Under ${Math.round(HX.STUCK_ACC * 100)}% right first time over the last 3 weeks.</p>`);
+    const why = ss.why ? `<p>${whyHTML(ss.why).replace(/^<br>/, '')}</p>${whyTip(ss.why)}` : '';
+    const opLine = op ? `<p class="hint">Word problem steps: chose the right operation ${op.on - op.ow} of ${op.on} times${op.on - op.ow ? `; the calculation was right ${op.on - op.ow - op.cw} of those ${op.on - op.ow}` : ''}.</p>` : '';
+    const help = [];
+    if (les) {
+      const b = les.before, a = les.after;
+      help.push(`<p>Lesson on ${dayText(les.day)}: ${b.n ? `${b.c} of ${b.n} right first time before` : 'no practice before'}, ${a.n ? `${a.c} of ${a.n} since` : 'not practised since'}.${les.early && a.n ? ' ' + earlyTag : ''}</p>`);
+    }
+    if (gd) help.push(`<p>Guided practice after the lesson: <b>${gd.clean}</b> right with no hint, <b>${gd.hinted}</b> right with hints, <b>${gd.shown}</b> needed the answer.${gd.early ? ' ' + earlyTag : ''}</p>`);
+    const dayRows = ss.days.slice(0, 14).map((d) => `<tr><td>${dayText(d.day)}</td><td>${d.n ? d.c + ' of ' + d.n : '–'}</td><td>${d.l0 === d.l ? 'Level ' + d.l : 'Level ' + d.l0 + ' → ' + d.l}</td><td>${[d.st ? 'check-up: ' + D.STATUS[d.st].label : '', d.ls ? 'lesson' : '', d.gc || d.gh || d.gs ? 'guided practice' : ''].filter(Boolean).join(', ') || '–'}</td></tr>`).join('');
+    set(`
+      ${backBtn(topicId ? esc(SK[id].topic.title) : 'Progress journey')}
+      ${pageHead(sk.topic.icon, esc(sk.skill.name), esc(sk.topic.title), sk.topic.color)}
+      <div class="panel" id="skillHead"><h2 class="ptitle">Where it stands</h2>${stat}
+        <div class="cta-row" style="margin:12px 0 0"><button class="btn" id="jsPractise">${ico('target', 18)}Practise this skill</button></div></div>
+      <div class="panel" id="skillPractice"><h2 class="ptitle">How practice is going</h2>${lines.join('')}${why}${opLine}${ss.all.n ? weeksChart(ss.weeks) : ''}</div>
+      ${help.length ? `<div class="panel" id="skillHelp"><h2 class="ptitle">Lesson and help</h2>${help.join('')}<p class="hint">This shows what followed a lesson, not that the lesson caused it.</p></div>` : ''}
+      ${milestonesPanel(st.milestones.filter((m) => m.id === id), { link: false, id: 'skillWins', title: 'Milestones on this skill' })}
+      ${dayRows ? `<details class="panel jtable" id="skillDays"><summary>Day by day</summary><div class="tablewrap"><table class="stats"><thead><tr><th>Day</th><th>Right first time</th><th>Level</th><th>Also</th></tr></thead><tbody>${dayRows}</tbody></table></div>${ss.days.length > 14 ? `<p class="hint">Showing the latest 14 of ${ss.days.length} days.</p>` : ''}</details>` : ''}`);
+    on('#back', 'click', () => (topicId ? journeyTopic(topicId) : journey()));
+    on('#jsPractise', 'click', () => start(sk.skill.name, [id]));
+  }
+
   function journey() {
     stopMtc();
     screen = { name: 'journey' };
     const st = story(), nm = esc(store.name || 'She');
-    const lvlTxt = (x) => x == null ? '–' : x.toFixed(1);
     let head;
     if (!st.all.n) {
       head = `<p>No practice has been recorded since tracking began on <b>${dayText(st.since)}</b>. This page fills in as ${nm === 'She' ? 'she' : nm} practises.</p>`;
@@ -1123,21 +1232,29 @@
       head = `<p>Since <b>${dayText(st.since)}</b> ${nm === 'She' ? 'she has' : nm + ' has'} practised on <b>${plural(st.activeDays, 'day')}</b> and answered <b>${plural(st.all.n, 'question')}</b> first time, <b>${pct(st.all.acc)}</b> right.</p>
         ${st.recent.n ? `<p>In the last 2 weeks: <b>${pct(st.recent.acc)}</b> right first time (${plural(st.recent.n, 'question')}).${cmp} ${st.earlyRecent ? earlyTag : ''}</p>` : '<p>Nothing practised in the last 2 weeks.</p>'}`;
     }
-    const seedNote = st.seed.n ? `<p class="hint">Before tracking began she had already answered ${st.seed.n} questions across ${plural(st.seed.skills, 'skill')}. Those set her starting levels below, but they are not in the figures above because nothing was recorded day by day.</p>` : '';
+    const seedNote = st.seed.n ? `<p class="hint">Before tracking began she had already answered ${st.seed.n} questions across ${plural(st.seed.skills, 'skill')}. Those set her starting point, but they are not in the figures above because nothing was recorded day by day.</p>` : '';
 
-    const topicRows = st.byTopic.map((t) => `<tr><td>${t.icon} ${esc(t.title)}</td><td>${t.known ? t.up : '–'}</td><td>${t.known ? lvlTxt(t.from) + ' <span class="arrow" aria-hidden="true">→</span><span class="vh"> to </span> ' + lvlTxt(t.to) : '–'}</td></tr>`).join('');
+    const m = st.mastery, color = (id) => M.topics.find((t) => t.id === id).color;
+    const wins14 = st.milestones.filter((x) => x.day >= Rv.addDays(today(), -13)).length;
+    const hero = `<div class="panel" id="journeyHero"><h2 class="ptitle">How many skills are secure</h2>${masteryBlock(m)}
+      ${wins14 ? `<p class="jwins">${ico('star', 16)}<span><b>${plural(wins14, 'milestone')}</b> in the last 2 weeks: see below.</span></p>` : ''}${masteryHint}</div>`;
+    const topicCards = `<div class="panel" id="topicsPanel"><h2 class="ptitle">By topic: tap one to look closer</h2><div class="jtopics">${st.byTopic.map((t) => {
+      const d = t.secure1 - t.secure0;
+      return `<button class="jtopic" data-jtopic="${t.id}" style="--c:${color(t.id)}"><span class="jthead"><span class="tile">${t.icon}</span><b>${esc(t.title)}</b>${ico('arrow', 16)}</span>
+        <span class="jtcount"><b>${t.secure1}</b> of ${t.total} secure${d > 0 ? ` <span class="pill up">+${d}</span>` : d < 0 ? ` <span class="pill a">${d}</span>` : ''}</span>${stateBar(t.now, t.title)}</button>`;
+    }).join('')}</div></div>`;
 
     const lvl = (x) => x == null ? '' : 'Level ' + x;
     const movedList = st.moved.length ? `<ul class="review">${st.moved.slice(0, 10).map((x) => {
       const bits = [];
       if (x.start != null && x.now != null && x.now > x.start && x.n > 0) bits.push(`${lvl(x.start)} → ${lvl(x.now)}`);
       if (x.statusFrom && x.statusTo && x.statusFrom !== x.statusTo && D.STATUS[x.statusTo].rank > D.STATUS[x.statusFrom].rank) bits.push(`check-up: ${D.STATUS[x.statusFrom].label} → ${D.STATUS[x.statusTo].label}`);
-      return `<li><span class="mark y">${ico('check', 16)}</span><div>${esc(SK[x.id].skill.name)} <small>· ${bits.join(' · ')}${x.n ? ' · ' + pct(x.c / x.n) + ' right first time (' + x.n + ' questions)' : ''}</small> ${x.early ? earlyTag : ''}</div></li>`;
+      return `<li><span class="mark y">${ico('check', 16)}</span><div>${skillLink(x.id)} <small>· ${bits.join(' · ')}${x.n ? ' · ' + pct(x.c / x.n) + ' right first time (' + x.n + ' questions)' : ''}</small> ${x.early ? earlyTag : ''}</div></li>`;
     }).join('')}</ul>${st.moved.length > 10 ? `<p class="hint">Showing 10 of ${st.moved.length}.</p>` : ''}`
       : '<p>Nothing has moved up yet. A skill shows here when its level goes up after practice, or a later check-up result is better than her first.</p>';
 
     const stuckList = st.stuck.length ? `<ul class="review">${st.stuck.slice(0, 8).map((x) =>
-      `<li><span class="mark a">~</span><div>${esc(SK[x.id].skill.name)} <small>· ${x.w21.c} of ${x.w21.n} right first time in the last 3 weeks (${pct(x.w21.c / x.w21.n)})${x.sn ? ' · after a worked example: ' + x.sc + ' of ' + x.sn : ''}</small> ${x.w21.n < HX.EARLY_SKILL ? earlyTag : ''}${whyHTML(HX.why(x.w21))}</div></li>`).join('')}</ul>`
+      `<li><span class="mark a">~</span><div>${skillLink(x.id)} <small>· ${x.w21.c} of ${x.w21.n} right first time in the last 3 weeks (${pct(x.w21.c / x.w21.n)})${x.sn ? ' · after a worked example: ' + x.sc + ' of ' + x.sn : ''}</small> ${x.w21.n < HX.EARLY_SKILL ? earlyTag : ''}${whyHTML(HX.why(x.w21))}</div></li>`).join('')}</ul>`
       : `<p>Nothing is stuck. A skill shows here when, over the last 3 weeks, she has had at least ${HX.STUCK_MIN} first-try questions on it across ${HX.STUCK_DAYS} or more days and got under ${Math.round(HX.STUCK_ACC * 100)}% right.</p>`;
 
     let nextBox;
@@ -1152,7 +1269,10 @@
     set(`
       <button class="back" id="back">${ico('back', 18)}<span>Parent view</span></button>
       ${pageHead(ico('trend', 26), 'Progress journey', esc(store.name || 'This learner') + ': where she started, what has moved and what to do next', '#12a35e')}
-      <div class="panel" id="journeyHead"><h2 class="ptitle">How it is going</h2>${head}${st.all.n ? weeksChart(st.weeks) : ''}${seedNote}
+      ${hero}
+      ${topicCards}
+      ${milestonesPanel(st.milestones, { link: true })}
+      <div class="panel" id="journeyHead"><h2 class="ptitle">How practice is going</h2>${head}${st.all.n ? weeksChart(st.weeks) : ''}${seedNote}
         ${st.all.n ? `<div class="cta-row" style="margin:8px 0 0"><button class="btn ghost" id="jReport">${ico('download', 18)}Printable report for parents' evening</button></div>` : ''}</div>
       <div class="panel"><h2 class="ptitle">What to do next</h2>${nextBox}</div>
       <div class="panel"><h2 class="ptitle">What has moved</h2>${movedList}</div>
@@ -1160,14 +1280,13 @@
       ${opsPanel(st)}
       ${lessonsPanel(st)}
       ${guidedPanel(st)}
-      <div class="panel"><h2 class="ptitle">By topic: where she started, and now</h2>
-        <div class="tablewrap"><table class="stats"><thead><tr><th>Topic</th><th>Skills moved up</th><th>Average level, start → now</th></tr></thead><tbody>${topicRows}</tbody></table></div>
-        <p class="hint">"Start" is her first check-up result for the skill. Without one it is her level when tracking began, or when she first practised it. Levels set by hand in the Parent view do not count as moving up. Figures count first-try answers only. Check-up questions and similar questions after a mistake are kept separate.</p></div>
       <p class="hint">History is kept per skill per day on this device, for about a year, and is included in backups. Resetting a learner's progress clears it.</p>`);
     on('#back', 'click', parentView);
     on('#jPractise', 'click', () => start(SK[nx.id].skill.name, [nx.id]));
     on('#pvToday2', 'click', goToday);
     on('#jReport', 'click', report);
+    onAll('[data-jtopic]', 'click', (el) => journeyTopic(el.dataset.jtopic));
+    wireJourneyLinks(null);
   }
 
 
@@ -1192,7 +1311,12 @@
       summary = `<p>Since <b>${longDay(st.since)}</b>, ${who} has practised on <b>${plural(st.activeDays, 'day')}</b> and answered <b>${plural(st.all.n, 'question')}</b> first time, <b>${pct(st.all.acc)}</b> right.${st.earlyAll ? ' ' + earlyTag : ''}</p>
         <p>${st.recent.n ? `In the last 2 weeks: <b>${pct(st.recent.acc)}</b> right first time (${plural(st.recent.n, 'question')}).${cmp}${st.earlyRecent ? ' ' + earlyTag : ''}` : 'Nothing practised in the last 2 weeks.'}</p>`;
     }
-    const topicRows = st.byTopic.filter((t) => t.known).map((t) => `<tr><td>${t.icon} ${esc(t.title)}</td><td>${lvlTxt(t.from)} <span aria-hidden="true">→</span><span class="vh"> to </span> ${lvlTxt(t.to)}</td><td>${t.up}</td></tr>`).join('');
+    const mm = st.mastery, dm = mm.secure1 - mm.secure0;
+    const rrow = (lab, c, n) => `<div class="srow"><span class="slab">${lab}</span><span class="snum"><b>${n}</b> secure</span>${stateBar(c, lab)}</div>`;
+    const headline = `<section class="rmastery"><p class="jbig"><b>${mm.secure1}</b> of ${mm.total} skills secure${dm > 0 ? `, <span class="rtrend">up from <b>${mm.secure0}</b> at the start</span>` : dm < 0 ? `, <span class="rtrend">down from <b>${mm.secure0}</b> at the start</span>` : mm.secure1 ? ', the same as at the start' : ''}</p>
+      ${rrow('At the start', mm.start, mm.secure0)}${rrow('Now', mm.now, mm.secure1)}
+      <p class="rkey">${STATE_KEYS.map((k) => `<span><i class="sg sg-${k} sw"></i>${stateLabel(k)} ${mm.now[k]}</span>`).join('')}</p></section>`;
+    const topicRows = st.byTopic.map((t) => `<tr><td>${t.icon} ${esc(t.title)}</td><td>${t.secure0} <span aria-hidden="true">→</span><span class="vh"> to </span> ${t.secure1} of ${t.total}</td><td class="rbar">${stateBar(t.now, t.title)}</td></tr>`).join('');
     const MAXM = 5, MAXS = 4;
     const moved = st.moved.length ? `<ul class="review">${st.moved.slice(0, MAXM).map((x) => {
       const bits = [];
@@ -1217,13 +1341,14 @@
       <p class="hint noprint">This is how the page will look on paper (A4). In the print window choose "Save as PDF" to keep a copy.</p>
       <article class="report" id="report" aria-label="Progress report">
         <header class="rhead"><div><h1>Year 4 maths: progress report</h1><p class="rwho"><b>${who}</b></p></div><p class="rdate">${longDay(today())}</p></header>
+        ${headline}
         <section>${summary}${st.all.n ? weeksChart(st.weeks, true) : ''}</section>
-        ${topicRows ? `<section><h2>Where it started, and now</h2>
-          <table class="stats"><thead><tr><th>Topic</th><th>Average level, start → now</th><th>Skills moved up</th></tr></thead><tbody>${topicRows}</tbody></table>
-          <p class="hint">Levels run from 1 to 3; a higher level means harder questions. "Start" is the first check-up result for a skill, or the level when practice began.</p></section>` : ''}
+        <section><h2>By topic: skills secure, at the start and now</h2>
+          <table class="stats"><thead><tr><th>Topic</th><th>Secure, start → now</th><th>All skills in the topic, now</th></tr></thead><tbody>${topicRows}</tbody></table>
+          <p class="hint">Secure includes Strong. "At the start" is the first check-up, or what she had done before tracking began.</p></section>
         <div class="rcols"><section><h2>What has moved</h2>${moved}</section><section><h2>What is stuck</h2>${stuck}</section></div>
         <section><h2>Suggested next step</h2>${next}</section>
-        <footer class="rfoot">First-try answers only. "Early indication" means fewer questions than we would want for a firm conclusion. Recorded from ${longDay(st.since)} on one device; this is practice, not an assessment.</footer>
+        <footer class="rfoot">First-try answers only. "Early indication" means fewer questions than we would want for a firm conclusion. Paler bars in the chart are weeks with fewer than 5 questions. Recorded from ${longDay(st.since)} on one device; this is practice, not an assessment.</footer>
       </article>`);
     on('#back', 'click', journey);
     on('#rPrint', 'click', () => window.print());
