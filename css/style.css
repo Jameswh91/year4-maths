@@ -399,6 +399,7 @@ table.data thead th { background: var(--line-2); font-size: .8rem; text-transfor
 .sidebar { position: sticky; top: 0; height: 100vh; overflow: hidden; background: var(--surface); border-right: 1px solid var(--line); padding: 14px 12px 10px; display: flex; flex-direction: column; gap: 0; z-index: 40; }
 .snav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 2px; margin: 0 -6px; padding: 0 6px; scrollbar-width: thin; }
 .sbrand { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 6px 10px; }
+.sbtools { display: inline-flex; gap: 2px; }
 .sbtoggle { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; border: 0; background: none; color: var(--muted); }
 .sbtoggle:hover { background: var(--line-2); color: var(--ink); }
 .ngroup { font-size: .7rem; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 12px 10px 4px; }
@@ -423,6 +424,7 @@ table.data thead th { background: var(--line-2); font-size: .8rem; text-transfor
   .shell.collapsed .nlabel, .shell.collapsed .ngroup, .shell.collapsed .ndot { display: none; }
   .shell.collapsed .sidebar { padding-left: 10px; padding-right: 10px; }
   .shell.collapsed .sbrand { flex-direction: column; gap: 10px; padding-bottom: 12px; }
+  .shell.collapsed .sbtools { flex-direction: column; }
   .shell.collapsed .nitem { justify-content: center; padding: 7px 0; }
   .shell.collapsed .nme { justify-content: center; padding-left: 0; padding-right: 0; }
   .shell.collapsed .nfoot { align-items: stretch; }
@@ -434,7 +436,7 @@ table.data thead th { background: var(--line-2); font-size: .8rem; text-transfor
   .sidebar { position: fixed; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); height: auto; transform: translateX(-104%); transition: transform .22s ease; box-shadow: none; }
   .shell.open .sidebar { transform: none; box-shadow: 0 0 40px rgba(16, 24, 40, .25); }
   .shell.open .scrim { display: block; position: fixed; inset: 0; background: rgba(16, 24, 40, .4); z-index: 30; }
-  .sbtoggle { display: none; }
+  #navToggle { display: none; }
 }
 
 /* ---------- Find my gaps (check-ups) ---------- */

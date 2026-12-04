@@ -181,7 +181,8 @@
     const nm = store.name ? esc(store.name) : 'Practising';
     return `
       <div class="sbrand"><span class="brand"><span class="logo" aria-hidden="true"><i>+</i><i>−</i><i>×</i><i>÷</i></span><span class="nlabel">Year 4 Maths</span></span>
-        <button class="sbtoggle" id="navToggle" aria-label="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}" title="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}">${ico(prefs.navCollapsed ? 'next' : 'back', 18)}</button></div>
+        <span class="sbtools">${(() => { const dark = TH.resolved() === 'dark', tip = dark ? 'Switch to light mode' : 'Switch to dark mode'; return `<button class="sbtoggle" data-act="theme" aria-label="${tip}" title="${tip}">${ico(dark ? 'sun' : 'moon', 18)}</button>`; })()}
+        <button class="sbtoggle" id="navToggle" aria-label="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}" title="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}">${ico(prefs.navCollapsed ? 'next' : 'back', 18)}</button></span></div>
       <div class="snav">
         ${item('home', 'data-go="home"', ico('home', 18), 'Home')}
         <div class="ngroup">Practise</div>
@@ -200,7 +201,6 @@
         ${item('shop', 'data-go="shop"', ico('shirt', 18), 'My character', { coins: store.coins })}
         ${item('trophies', 'data-go="trophies"', ico('trophy', 18), 'Trophies')}
         ${item('parent', 'data-go="parent"', ico('user', 18), 'Parent view')}
-        ${(() => { const dark = TH.resolved() === 'dark'; return item('theme', 'data-act="theme"', ico(dark ? 'sun' : 'moon', 18), dark ? 'Light mode' : 'Dark mode', { title: dark ? 'Switch to light mode' : 'Switch to dark mode' }); })()}
         <button class="nme" data-go="profiles" title="Switch learner"><span class="avatar" aria-hidden="true">${store.name ? esc(store.name.trim().charAt(0).toUpperCase()) : ico('user', 16)}</span>
           <span class="nlabel nmeta"><b>${nm}</b><small>${store.stars} stars · ${streak} day streak</small></span></button>
       </div>`;

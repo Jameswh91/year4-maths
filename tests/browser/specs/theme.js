@@ -19,6 +19,7 @@ module.exports = (test) => {
     assert.strictEqual(await bodyBg(page), 'rgb(14, 19, 34)');
     assert.strictEqual(await barColour(page), '#0e1322', 'the browser toolbar colour follows too');
     await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, { timeout: 5000 }).catch(() => {});
     assert.strictEqual(await theme(page), 'light', 'switches live when the device does');
     assert.strictEqual(await barColour(page), '#4263eb');
     assert.strictEqual(await bodyBg(page), 'rgb(246, 247, 251)');
@@ -49,10 +50,11 @@ module.exports = (test) => {
     const page = await open({ colorScheme: 'light', viewport: { width: 1280, height: 800 } });
     await H.load(page, url);
     await H.nameIs(page, 'Mia');
-    assert.strictEqual(await H.text(page, '#nav [data-act="theme"]'), 'Dark mode');
+    const tip = () => page.getAttribute('#nav [data-act="theme"]', 'aria-label');
+    assert.strictEqual(await tip(), 'Switch to dark mode');
     await page.click('#nav [data-act="theme"]');
     assert.strictEqual(await theme(page), 'dark');
-    assert.strictEqual(await H.text(page, '#nav [data-act="theme"]'), 'Light mode');
+    assert.strictEqual(await tip(), 'Switch to light mode');
     await openParent(page);
     assert.strictEqual(await pressed(page, 'theme', 'dark'), 'true', 'the Parent view shows the toggle’s choice');
     await page.click('#nav [data-act="theme"]');
@@ -103,7 +105,6 @@ module.exports = (test) => {
     assert.ok(Math.abs(await px() / base - 1.3) < 0.02, 'Larger is about 30% bigger');
     const noSideways = async (where) => { const o = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, i: window.innerWidth })); assert.ok(o.w <= o.i, where + ' scrolls sideways at Larger text (' + o.w + ' > ' + o.i + ')'); };
     await noSideways('parent view');
-    await page.evaluate(() => document.querySelector('#nav [data-go="home"]')?.click() || document.getElementById('menuBtn').click());
     await H.goNav(page, 'Home'); await noSideways('home');
     await page.click('.card[data-topic="measurement"]'); await noSideways('topic page');
     await page.click('#go'); await noSideways('question');
