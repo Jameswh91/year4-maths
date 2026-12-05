@@ -51,7 +51,7 @@ CI: a smoke test of the live site after each deploy (needs a Vercel protection-b
 
 - **Celebrations, next:** a cheer during practice at the moment of a level-up (today it comes on the results screen).
 - **A friendly mascot** (a tiger was suggested) that cheers and encourages, e.g. after a bounce-back. The art should be swappable.
-- **Shop: more to buy.** Pets and a room (each needs new art, so show it before building). A goal that unlocks after a streak. More seasonal items (only 2 per theme so far).
+- **Shop: more to buy.** A room (needs new art, so show it before building). A goal that unlocks after a streak. More seasonal items (only 2 per theme so far), more pets, and named pets.
 
 ## Reach and accessibility
 
@@ -66,6 +66,7 @@ CI: a smoke test of the live site after each deploy (needs a Vercel protection-b
 
 ## Done
 
+- Pets: a Pets tab with six (Hamster, Duckling, Bunny, Kitten, Puppy, Baby dragon, 40 to 90 coins), one at a time beside her right foot, drawn 1.25 times the size. Bought, swapped, sent home and saved for like clothes, and in backups. Decoration only: they do not react to practice (a pet that gets sad when she misses a day was rejected). **Not built:** naming a pet, a pet that moves, pets on the home screen outside the character picture
 - Seasonal items: a Seasonal tab in the shop with 14 items (two each for Spring, Easter, Summer, Autumn, Halloween, Winter, Christmas), for sale all year with the seasons that are on now listed first and labelled "In season now". Owned ones also show in their slot tab for swapping. Uses the existing slots (hat, glasses, top, background), plus a small `motif` option for pictures on tops. **Not built:** limited-time availability (decided against: no missing out), a nudge on the home screen when a season starts, seasonal items for shoes and trousers
 - Saving goal: pick one item in the shop to save up for. A bar shows in the shop, on home (tap to open the shop on it), under the coins on results (with "You have enough" and a Buy it button) and in the Parent view. A reminder only: no coins are set aside, buying clears it, and it is kept in backups. **Not built:** a goal set from the home screen without opening the shop, a cheer when the goal is reached, and several goals at once
 - Ranks (the named levels): ten ranks from Spark to Legend, worked out from coins earned in total (so shopping never lowers it and guessing earns nothing), shown on home with a bar to the next, in the menu, as the whole ladder on Trophies, in the Parent view, the weekly summary and the report, and cheered once with the big confetti when a round crosses a line. Called ranks so they are not confused with a skill's Level 1 to 3. **Not built:** rank-linked unlocks in the shop, a different cheer per rank, and the mascot reacting to a new rank

@@ -527,6 +527,20 @@ if (M.rewards) (function rewards() {
   chk('bottoms: every one draws on every body shape', A.itemsFor('bottoms').every((it) => A.BODIES.every((n, b) => { const av = A.blank(); av.look.body = b; av.worn.bottoms = it.id; return !/undefined|NaN/.test(A.render(av)); })));
   chk('bottoms: they can be bought, worn and swapped, but not taken off', (() => { const p = A.fix({ stars: 0, coins: 100, earned: 100 }); return A.buy(p, 'bt-denim').ok && p.avatar.worn.bottoms === 'bt-denim' && p.coins === 60 && A.wear(p, 'bt-jeans') && p.avatar.worn.bottoms === 'bt-jeans' && !A.takeOff(p, 'bottoms') && p.avatar.worn.bottoms === 'bt-jeans'; })());
   chk('bottoms: a save from before them is wearing jeans, and the label names what is worn', A.sanitize({ worn: { top: 'top-blue' } }).worn.bottoms === 'bt-jeans' && /wearing Tartan skirt/.test(A.render(Object.assign(A.blank(), { worn: Object.assign(A.blank().worn, { bottoms: 'bt-tartan' }) }))));
+  // pets: one at a time, beside her right foot
+  (() => {
+    const pets = A.itemsFor('pet');
+    chk('pets: six, all for sale, cheapest 40 and dearest 90', pets.length === 6 && pets.every((i) => i.price >= 40 && i.price <= 90 && i.slot === 'pet') && Math.min(...pets.map((i) => i.price)) === 40 && Math.max(...pets.map((i) => i.price)) === 90, pets.map((i) => i.name));
+    chk('pets: a pet slot that can be emptied, and a new learner has none', A.slot('pet').optional === true && A.blank().worn.pet === null && A.SLOTS.some((s) => s.id === 'pet'));
+    chk('pets: buying one has her bring it along, and a second replaces the first', (() => { const p = A.fix({ stars: 0, coins: 500, earned: 500 }); return A.buy(p, 'pet-puppy').ok && p.avatar.worn.pet === 'pet-puppy' && A.buy(p, 'pet-bunny').ok && p.avatar.worn.pet === 'pet-bunny' && p.avatar.owned.includes('pet-puppy') && A.wear(p, 'pet-puppy') && p.avatar.worn.pet === 'pet-puppy'; })());
+    chk('pets: they can be sent home', (() => { const p = A.fix({ stars: 0, coins: 500, earned: 500 }); A.buy(p, 'pet-kitten'); return A.takeOff(p, 'pet') !== false && p.avatar.worn.pet === null && p.avatar.owned.includes('pet-kitten'); })());
+    chk('pets: she cannot bring one she does not own (a saved or imported file cannot give one away)', A.sanitize({ worn: { pet: 'pet-dragon' } }).worn.pet === null && A.sanitize({ owned: ['pet-dragon'], worn: { pet: 'pet-dragon' } }).worn.pet === 'pet-dragon' && A.sanitize({ owned: ['pet-dragon'], worn: { hat: 'pet-dragon' } }).worn.hat === null);
+    chk('pets: a save from before pets has none', A.fix({ stars: 0, avatar: { look: {}, owned: [], worn: { hat: null } } }).avatar.worn.pet === null);
+    chk('pets: they draw, with the pet named in the picture description', pets.every((it) => { const av = A.blank(); av.owned = [it.id]; av.worn.pet = it.id; const svg = A.render(av); return /^<svg[\s\S]*<\/svg>$/.test(svg) && !/undefined|NaN|\[object/.test(svg) && svg.includes('with a ' + it.name.toLowerCase()); }));
+    chk('pets: they draw on every body shape and beside every kind of clothes, and show in their own thumbnail', pets.every((it) => A.BODIES.every((n, b) => { const av = A.blank(); av.look.body = b; av.worn.pet = it.id; av.worn.bottoms = 'bt-denim'; return !/undefined|NaN|\[object/.test(A.render(av)) && /viewBox="100 168 100 110"/.test(A.render(av, { crop: 'pet' })); })));
+    chk('pets: the description lists clothes then the pet', (() => { const av = A.blank(); av.worn.hat = 'hat-crown'; av.worn.pet = 'pet-hamster'; return /wearing Golden crown and with a hamster/.test(A.render(av)); })());
+    chk('pets: they can be a saving goal', (() => { const p = A.fix({ stars: 0, coins: 5, earned: 5 }); return A.setGoal(p, 'pet-dragon').ok && A.goalInfo(p).item.name === 'Baby dragon' && A.tabFor(A.item('pet-dragon')) === 'pet'; })());
+  })();
   // seasonal items: for sale all year in their own tab, highlighted in their months
   (() => {
     const seasonal = A.seasonal(), ids = A.SEASONS.map((x) => x.id);

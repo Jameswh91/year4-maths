@@ -576,10 +576,10 @@
       const it = AV.item(shopUI.pick);
       if (t.id === 'shopBuy' && it) {
         const r = AV.buy(store, it.id);
-        shopUI.msg = r.ok ? `Bought! You are now wearing the ${it.name}.` : r.reason === 'short' ? `You need ${r.need} more coins for that.` : '';
+        shopUI.msg = r.ok ? (it.slot === 'pet' ? `Bought! ${it.name} is now with you.` : `Bought! You are now wearing the ${it.name}.`) : r.reason === 'short' ? `You need ${r.need} more coins for that.` : '';
         shopUI.pick = null; save(); renderNav(); paintShop(`[data-item="${it.id}"]`);
       } else if (t.id === 'shopWear' && it) {
-        AV.wear(store, it.id); shopUI.msg = `You are wearing the ${it.name}.`; shopUI.pick = null; save(); paintShop(`[data-item="${it.id}"]`);
+        AV.wear(store, it.id); shopUI.msg = it.slot === 'pet' ? `${it.name} is with you.` : `You are wearing the ${it.name}.`; shopUI.pick = null; save(); paintShop(`[data-item="${it.id}"]`);
       } else if (t.id === 'shopGoal' && it) {
         AV.setGoal(store, it.id); shopUI.msg = `Saving up for the ${it.name}.`; shopUI.pick = null; save(); paintShop(`[data-item="${it.id}"]`);
       } else if (t.id === 'shopGoalStop') {
@@ -587,7 +587,7 @@
       } else if (t.id === 'goalSee') {
         const g = AV.goalInfo(store); if (g) { shopUI.tab = AV.tabFor(g.item); shopUI.pick = g.item.id; shopUI.msg = ''; paintShop(`[data-item="${g.item.id}"]`); }
       } else if (t.id === 'shopOff') {
-        const slot = it ? it.slot : shopUI.tab; AV.takeOff(store, slot); shopUI.msg = 'Taken off.'; shopUI.pick = null; save(); paintShop(`[data-tab="${slot}"]`);
+        const slot = it ? it.slot : shopUI.tab; AV.takeOff(store, slot); shopUI.msg = slot === 'pet' ? 'Your pet has gone home for now.' : 'Taken off.'; shopUI.pick = null; save(); paintShop(`[data-tab="${slot}"]`);
       }
     });
     paintShop();
@@ -605,8 +605,8 @@
     if (pick) {
       const owned = AV.owns(av, pick.id), on = av.worn[pick.slot] === pick.id, need = pick.price - store.coins;
       act = `<p><b>${esc(pick.name)}</b>${owned ? '' : ' · ' + coinAmt(pick.price)}</p>` + (on
-        ? `<p class="muted">You are wearing this.</p>${AV.slot(pick.slot).optional ? '<button class="btn ghost" id="shopOff">Take it off</button>' : ''}`
-        : owned ? '<button class="btn good" id="shopWear">Wear it</button>'
+        ? `<p class="muted">${pick.slot === 'pet' ? 'This pet is with you.' : 'You are wearing this.'}</p>${AV.slot(pick.slot).optional ? `<button class="btn ghost" id="shopOff">${pick.slot === 'pet' ? 'Send it home' : 'Take it off'}</button>` : ''}`
+        : owned ? `<button class="btn good" id="shopWear">${pick.slot === 'pet' ? 'Bring it along' : 'Wear it'}</button>`
         : need <= 0 ? `<p class="muted">Just trying it on. Happy with it?</p><button class="btn good" id="shopBuy">Buy for ${pick.price} coins</button>`
         : av.goal === pick.id ? `<p class="muted">You are saving up for this. You need <b>${need}</b> more coin${need === 1 ? '' : 's'}.</p><button class="link" id="shopGoalStop">Stop saving for this</button>`
         : `<p class="muted">Just trying it on. You need <b>${need}</b> more coin${need === 1 ? '' : 's'}: finish a round to earn some.</p><button class="btn ghost" id="shopGoal">${ico('target', 18)}Save up for this</button>`);
@@ -635,7 +635,7 @@
         const thumb = copy(av); thumb.worn[it.slot] = it.id;
         return `<button class="shopitem${wearing ? ' wearing' : owned ? ' owned' : ''}${trying ? ' trying' : ''}" data-item="${it.id}" aria-pressed="${trying}">
           <span class="thumb">${AV.render(thumb, { crop: it.slot, hidden: true })}</span><b>${esc(it.name)}</b>
-          <small>${wearing ? '✓ Wearing' : owned ? 'Yours' : coinAmt(it.price)}</small></button>`;
+          <small>${wearing ? (it.slot === 'pet' ? '✓ With you' : '✓ Wearing') : owned ? 'Yours' : coinAmt(it.price)}</small></button>`;
       };
       if (tab === 'season') {
         // everything is for sale all year; the seasons that are on now come first, with a label
@@ -647,7 +647,7 @@
     root.innerHTML = `
       <section class="panel shop">
         <div class="shoptop">
-          <div class="shopview">${AV.render(view, pick ? { label: 'Your character, trying on the ' + pick.name } : {})}</div>
+          <div class="shopview">${AV.render(view, pick ? { label: pick.slot === 'pet' ? 'Your character, with a ' + pick.name.toLowerCase() + ' to try' : 'Your character, trying on the ' + pick.name } : {})}</div>
           <div class="shopside">
             ${shopUI.first ? '' : `<p class="bank">${ico('coin', 22)}<b>${store.coins}</b> coin${store.coins === 1 ? '' : 's'}</p>`}
             <div class="shopact" aria-live="polite">${act}</div>
