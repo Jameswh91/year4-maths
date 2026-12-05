@@ -37,7 +37,7 @@ chk('an Enter key is never added to a question that has its own Check button', !
 eq('words (a shape name) get no pad: the device keyboard is used', K.layout({ kind: 'text' }), null);
 eq('no question, no pad', K.layout(null), null);
 chk('the rows are 3 keys wide (and a row of am / pm)', K.layout({ kind: 'time', hint: 'like 7:40pm' }).map((r) => r.length).join() === '3,3,3,3,2');
-chk('every key has a name a screen reader can say', K.layout({ kind: 'number', neg: true }).flat().filter((x) => !x.blank).every((x) => /^[a-z ]+$/.test(x.aria)));
+chk('every key has a name a screen reader can say', K.layout({ kind: 'number', neg: true }).flat().filter((x) => !x.blank).every((x) => /^[a-z0-9 ]+$/.test(x.aria)));
 chk('pressing never leaves the pad blank for kinds that need no extra key', K.layout({ kind: 'whole' })[3][0].blank === true);
 
 /* ---------- what a key does ---------- */

@@ -58,6 +58,8 @@
     s = s.replace(/(number is )([IVXLCDM]+)\b/g, (m, a, r) => a + r.split('').join(' '));
     s = s.replace(/×/g, ' times ').replace(/÷/g, ' divided by ').replace(/\+/g, ' plus ').replace(/−/g, ' minus ');
     s = s.replace(/(^|\s)-(?=\d)/g, '$1 minus ').replace(/(\d)\s+-\s+(\d)/g, '$1 minus $2').replace(/\s-\s/g, ' minus ');
+    s = s.replace(/(\d)\s*→\s*(?=[\d£−-])/g, '$1 becomes ').replace(/\s*→\s*/g, ', '); // "749 → 750" is "749 becomes 750"; "14 → write 4" just pauses
+    s = s.replace(/½/g, ' one half ').replace(/¼/g, ' one quarter ').replace(/¾/g, ' 3 quarters ');
     s = s.replace(/≠/g, ' is not equal to ').replace(/=/g, ' equals ');
 
     // an unknown: "= ?" , "35, 42, ?" and "? m" all mean "what"; a "?" ending a sentence stays a question mark
@@ -82,6 +84,18 @@
 
   S.stop = function () { const y = synth(); current = null; if (y) { try { y.cancel(); } catch (e) { /* ignore */ } } };
   S.speaking = () => !!current;
+
+  /* Text that is already on the page (the explanation after a wrong answer, a lesson card), as HTML ready for speak().
+     Pictures, charts, answer boxes, buttons and anything hidden are left out (a chart is the thing being shown, and reading it
+     could give the answer away). A pause goes between blocks so a heading is not run into the sentence after it. */
+  const LEAVE_OUT = 'svg, canvas, form, button, input, select, textarea, .visual, .lvisual, .lpic, .pvc, .fbicon, .stepno, .opbtns, .hide, [hidden], [aria-hidden="true"], .wk-step > :not(.wk-text)';
+  S.readable = function (el) {
+    if (!el || !el.cloneNode) return '';
+    const c = el.cloneNode(true);
+    c.querySelectorAll(LEAVE_OUT).forEach((n) => n.remove());
+    c.querySelectorAll('p, li, div, h1, h2, h3, h4, tr').forEach((n) => n.insertAdjacentHTML('afterend', '<br>'));
+    return c.innerHTML;
+  };
 
   /* Speak a question's HTML. opts: speed ('normal' | 'slow'), onend (called when it finishes or is stopped). Returns false if it cannot. */
   S.speak = function (html, opts) {

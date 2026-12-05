@@ -49,7 +49,7 @@ After a learner's first finished round the browser is asked to keep this site's 
 - **Colour:** Automatic (follows the device, and switches live when it does), Light or Dark. A sun/moon button at the top of the menu flips it. Print and the printed report stay light. `js/theme.js` runs in `<head>`, before the page paints, so a dark device never flashes white.
 - **Text size:** Normal, Large (+15%) or Larger (+30%). Everything is in `rem`, so it also follows the browser's own text-size setting.
 - **Font:** Standard (Figtree) or **Easy-read** ([Atkinson Hyperlegible](https://github.com/googlefonts/atkinson-hyperlegible), SIL Open Font License, `fonts/AtkinsonHyperlegible-OFL.txt`), bundled in `css/font-readable.css` and only downloaded when switched on.
-- **Read aloud:** a **Listen** button on practice and check-up questions reads the question with the device's own voice (nothing is sent anywhere); press it again to stop. Switch on *Read every question aloud* to have each one read as it appears, and *Slower* to slow the voice. There is a *Hear a sample* button. Only the words are read, never the picture (a clock or chart is the thing being asked about, so describing it would give the answer away). It is not offered in the times tables check or lessons, or on a device with no voice. `js/speech.js` first turns the question into words a voice says well (`3 × 4 = ?` becomes "3 times 4 equals what", `1/2` "one half", `£2.50` "2 pounds 50", an empty box "blank", `XIV` "X I V"); `tests/speech.test.js` runs that over every question the app can ask.
+- **Read aloud:** a **Listen** button on practice and check-up questions reads the question with the device's own voice (nothing is sent anywhere); press it again to stop. Switch on *Read every question aloud* to have each one read as it appears, and *Slower* to slow the voice. There is a *Hear a sample* button. Only the words are read, never the picture (a clock or chart is the thing being asked about, so describing it would give the answer away). **Listen also reads the explanation after a wrong answer** (the answer and the worked steps, in words, without the picture) **and each page of a lesson** (the idea, or the example with the steps shown so far, or the "your turn" and any hint). These are read only when she taps Listen: *Read every question aloud* still does the questions only. It is not offered in the times tables check, or on a device with no voice. `js/speech.js` first turns the question into words a voice says well (`3 × 4 = ?` becomes "3 times 4 equals what", `1/2` "one half", `£2.50` "2 pounds 50", an empty box "blank", `XIV` "X I V"); `tests/speech.test.js` runs that over every question the app can ask, and over every explanation, worked step and lesson card.
 
 ## Parent view tabs
 
@@ -108,7 +108,7 @@ The checker (`M.mark` in `js/core.js`) is generous about *how* an answer is writ
 
 ## Tests
 
-The site itself needs no install. The tests are the only thing that does (`npm ci` fetches Playwright, the browser driver).
+The site itself needs no install. The tests are the only thing that does (`npm ci` fetches Playwright, the browser driver, and axe-core, the accessibility checker).
 
 ```
 sh tests/run-all.sh             # logic and question tests (plain Node, nothing to install)
@@ -128,7 +128,8 @@ node tests/lessons.test.js      # mini-lessons: step builders checked against pl
 node tests/pwa.test.js          # offline and install files agree: every file the page loads is saved, icons are the size the manifest says
 node tests/keypad.test.js       # number pad: keys per kind of question, what each key does, every right answer can be tapped in
 node tests/celebrate.test.js    # celebrations: which moments get confetti and how big, and none under reduced motion
-node tests/speech.test.js       # read aloud: the spoken wording of awkward questions, and no symbol or tag left in any generated question
+node tests/summary.test.js      # the GitHub job summary the browser tests write
+node tests/speech.test.js       # read aloud: the spoken wording of awkward questions, and no symbol or tag left in any generated question, explanation, worked step or lesson card
 node tests/vercel.test.js       # vercel.json: strict Content-Security-Policy, sw.js never cached, nothing in the page the policy would block
 ```
 
@@ -145,11 +146,12 @@ node tests/vercel.test.js       # vercel.json: strict Content-Security-Policy, s
 - Privacy: the visit-counting script loads only on the public `vercel.app` site, never from a file, `localhost` or a home-network address, never when Do Not Track is on, never carries a learner's name, and the site works if it is blocked.
 - Offline and install: once opened the site works with the network switched off and still remembers the learner, only the site's own files are saved (never the visit counter), the parent view explains how to install on this browser, an iPad or a file, and the browser is asked to keep the data once, after the first finished round, never on load.
 - Number pad: appears by itself on a touch screen and not on a laptop, taps type and delete, Check and a hardware keyboard still work, the right keys for times, fractions, coordinates and the timed check, dimmed until a word problem's operation is chosen, in lessons and check-ups, the Parent view setting is remembered, and it fits a 360px phone with every key at least 44px.
+- **Accessibility (axe-core):** every main screen is scanned against WCAG 2.x levels A and AA (names, roles, labels, contrast, landmarks), in light and dark, on a laptop and on a phone, plus a lesson page, a check-up question and the results. Anything axe finds fails the test and names the rule, the element and the screen. `KNOWN` in `tests/browser/specs/a11y.js` is where an exception would go, with its reason; it is empty. A guard test checks that axe really does flag a picture with no description and a button with no name. The first run found: progress bars with no name, the learner and My character buttons whose names left out words shown on them, dimmed menu items too faint to read, and number pad keys named "seven" while showing "7" (voice control says what it sees).
 - Phone, tablet and laptop widths: nothing scrolls sideways on any main screen, the phone menu slides in and out, the sidebar folds, keyboard-only use, every control has a name a screen reader can read.
 
 Each test starts with empty storage, a fixed date (2 Dec 2026) and a seeded `Math.random`, so a failure replays. Every pull request runs them in both Chromium and WebKit. A test can opt out of an engine with `skip('reason')`; skips are listed in the output. Options: `BROWSER=webkit` (or `chromium`, the default), `-g text` runs only tests whose name contains the text, `HEADED=1` shows the browser, `SEED=123` changes the random sequence. A failing test saves a screenshot and the page HTML to `tests/browser/artifacts/`. To read the question on screen the tests wrap each skill's generator after the page loads; the app is not changed for them.
 
-**On GitHub:** `.github/workflows/ci.yml` runs both on every pull request and every push to `main`, and keeps the screenshots of any failure for 14 days.
+**On GitHub:** `.github/workflows/ci.yml` runs both on every pull request and every push to `main`. The browser tests run with `RETRIES=1`: a test that fails and then passes on a second go is called **flaky**. The job stays green, but the test is named in a warning, in the run's **job summary** (totals, flaky tests with how they failed, failures, slowest tests) and its first failure is kept; a test that fails twice fails the job. Screenshots and page HTML of any failure or first-failure are kept for 14 days. Locally `RETRIES` is 0, so a flaky test shows up straight away.
 
 ## Today's practice (spaced review)
 

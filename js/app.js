@@ -196,8 +196,11 @@
     const item = (key, go, icon, label, o) => {
       o = o || {};
       const id = 'navd' + (++tipN);
-      return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}${o.sub ? ' sub' : ''}" ${go} aria-label="${label}" data-tip-label="${label}"${o.tip ? ` data-tip="${esc(o.tip)}" aria-describedby="${id}"` : ''}${act === key ? ' aria-current="page"' : ''}>
-        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span>${o.dot ? '<span class="ndot"></span>' : ''}${o.count ? `<span class="ncount">${o.count}</span>` : ''}${o.coins != null ? `<span class="ncoins">${ico('coin', 13)}${o.coins}</span>` : ''}${o.tip ? `<span class="vh" id="${id}">${esc(o.tip)}</span>` : ''}</button>`;
+      // a count or a coin balance sits beside the label, so its description joins the accessible name (which must contain every
+      // word shown) instead of being a hidden extra that would repeat the number
+      const named = !!o.count || o.coins != null;
+      return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}${o.sub ? ' sub' : ''}" ${go} aria-label="${named ? `${label}, ${esc(o.tip || (o.count != null ? o.count : o.coins))}` : label}" data-tip-label="${label}"${o.tip ? ` data-tip="${esc(o.tip)}"${named ? '' : ` aria-describedby="${id}"`}` : ''}${act === key ? ' aria-current="page"' : ''}>
+        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span> ${o.dot ? '<span class="ndot"></span>' : ''}${o.count ? `<span class="ncount">${o.count}</span>` : ''}${o.coins != null ? `<span class="ncoins">${ico('coin', 13)}${o.coins}</span>` : ''}${o.tip && !named ? `<span class="vh" id="${id}">${esc(o.tip)}</span>` : ''}</button>`;
     };
     const streak = RW.dayStreak(store.days, new Date());
     const nm = store.name ? esc(store.name) : 'Practising';
@@ -223,8 +226,8 @@
         ${item('shop', 'data-go="shop"', ico('shirt', 18), 'My character', { coins: store.coins, tip: store.coins + (store.coins === 1 ? ' coin' : ' coins') })}
         ${item('trophies', 'data-go="trophies"', ico('trophy', 18), 'Trophies')}
         ${item('parent', 'data-go="parent"', ico('user', 18), 'Parent view')}
-        <button class="nme" data-go="profiles" aria-label="${nm}: switch learner" data-tip-label="${nm}" data-tip="Switch learner"><span class="avatar" aria-hidden="true">${store.name ? esc(store.name.trim().charAt(0).toUpperCase()) : ico('user', 16)}</span>
-          <span class="nlabel nmeta"><b>${nm}</b><small>${plural(store.stars, 'star')} · ${streak} day streak</small></span></button>
+        <button class="nme" data-go="profiles" aria-label="${nm}, ${plural(store.stars, 'star')}, ${streak} day streak. Switch learner" data-tip-label="${nm}" data-tip="Switch learner"><span class="avatar" aria-hidden="true"${store.name ? ` data-i="${esc(store.name.trim().charAt(0).toUpperCase())}"` : ''}>${store.name ? '' : ico('user', 16)}</span>
+          <span class="nlabel nmeta"><b>${nm}</b> <small>${plural(store.stars, 'star')} <span class="sep"></span>${streak} day streak</small></span></button>
       </div>`;
   }
   function closeDrawer() { shellEl.classList.remove('open'); const b = document.getElementById('menuBtn'); if (b) b.setAttribute('aria-expanded', 'false'); }
@@ -747,7 +750,7 @@
     set(`
       <div class="playbar">
         <button class="iconbtn" id="quit" aria-label="Stop practising">${ico('close', 20)}</button>
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${S.total}" aria-valuenow="${S.i}"><i style="width:${pct}%"></i></div>
+        <div class="progress" role="progressbar" aria-label="Questions answered in this round" aria-valuemin="0" aria-valuemax="${S.total}" aria-valuenow="${S.i}"><i style="width:${pct}%"></i></div>
         <div class="counter">${S.isTwin ? 'Similar question' : `<b>${S.i + 1}</b>/${S.total}`}</div>
         <div class="streak">${streakHTML(S.streak)}</div>
       </div>
@@ -883,9 +886,11 @@
       <strong class="t">${headline}</strong>${opNote}
       ${ok ? '' : `<div>The answer is <b>${M.answerHTML(q)}</b>.</div>`}
       ${worked ? `<div class="worked"><p class="wk-title">Let's look at it step by step</p>${worked.html}${worked.keepExplain ? `<div class="why">${q.explain || ''}</div>` : ''}</div>` : `<div class="why">${ok ? '' : (q.explain || '')}</div>`}
-      ${ok && twin ? '<div class="why">That is the same idea as the one you just missed, and you did it by yourself.</div>' : ''}</div></div>
+      ${ok && twin ? '<div class="why">That is the same idea as the one you just missed, and you did it by yourself.</div>' : ''}
+      ${SP && !ok ? `<div class="fbtools">${listenHTML('fbListen', 'the explanation')}</div>` : ''}</div></div>
       <div class="actions">${S.offerTwin ? `<button class="btn big" id="twinBtn" type="button">Try a similar one${ico('arrow', 18)}</button>` : ''}
         <button class="btn big${S.offerTwin ? ' ghost' : ''}" id="next" type="button">${last ? 'See my results' : S.offerTwin ? 'Skip' : 'Next'}${S.offerTwin ? '' : ico('arrow', 18)}</button></div>`;
+    wireListen($app.querySelector('#fbListen'), () => SP.readable($app.querySelector('#fb .fb > div')), 'the explanation');
     const chk = $app.querySelector('#check'); if (chk) chk.classList.add('hide');
     const next = $app.querySelector('#next'), twinBtn = $app.querySelector('#twinBtn');
     next.addEventListener('click', () => { S.offerTwin = false; nextQuestion(); });
@@ -1619,17 +1624,24 @@
   }
 
   /* ---------- REPORT A PROBLEM WITH A QUESTION ---------- */
+  /* A Listen button (only on a device that can speak). what: the words for the tip, e.g. "the question". */
+  const listenHTML = (id, what) => `<button class="flagbtn listenbtn" id="${id}" type="button" aria-pressed="false" data-tip="Read ${what} aloud" aria-description="Read ${what} aloud">${ico('speaker', 16)}<span>Listen</span></button>`;
   const qhead = (title) => `<div class="qhead"><div class="qmeta">${title}</div>
-    <div class="qtools">${SP ? `<button class="flagbtn listenbtn" id="listenBtn" type="button" aria-pressed="false" data-tip="Read the question aloud" aria-description="Read the question aloud">${ico('speaker', 16)}<span>Listen</span></button>` : ''}
+    <div class="qtools">${SP ? listenHTML('listenBtn', 'the question') : ''}
     <button class="flagbtn" id="flagBtn" type="button" aria-expanded="false" aria-controls="flagForm" data-tip="Report a problem with this question" aria-description="Report a problem with this question">${ico('flag', 15)}<span>Report</span></button></div></div>`;
   /* The Listen button: reads the question aloud, and stops if pressed again. "Read every question" (Parent view) does it by itself. */
   function initListen(q) {
-    const btn = $app.querySelector('#listenBtn');
-    if (!btn || !SP) return;
-    const label = (on) => { btn.setAttribute('aria-pressed', String(on)); btn.dataset.tip = on ? 'Stop reading' : 'Read the question aloud'; btn.querySelector('span').textContent = on ? 'Stop' : 'Listen'; };
-    const start = () => { label(true); if (!SP.speak(q.prompt, { speed: prefs.readSpeed, onend: () => { if (btn.isConnected) label(false); } })) label(false); };
+    const start = wireListen($app.querySelector('#listenBtn'), () => q.prompt, 'the question');
+    if (start && prefs.readAuto === 'on') start();
+  }
+  /* Make a Listen button read aloud, and stop if pressed again. what() gives the HTML to read and is looked at when the button is
+     pressed, so a lesson step revealed since is read too. Returns the function that starts reading (or null with no button). */
+  function wireListen(btn, what, noun) {
+    if (!btn || !SP) return null;
+    const label = (on) => { btn.setAttribute('aria-pressed', String(on)); btn.dataset.tip = on ? 'Stop reading' : 'Read ' + noun + ' aloud'; btn.querySelector('span').textContent = on ? 'Stop' : 'Listen'; };
+    const start = () => { label(true); if (!SP.speak(what(), { speed: prefs.readSpeed, onend: () => { if (btn.isConnected) label(false); } })) label(false); };
     btn.addEventListener('click', () => { if (btn.getAttribute('aria-pressed') === 'true') { SP.stop(); label(false); } else start(); });
-    if (prefs.readAuto === 'on') start();
+    return start;
   }
   const flagPanel = () => `
     <form class="flagpanel hide" id="flagForm" autocomplete="off">
@@ -1709,7 +1721,7 @@
     return `<div class="panel" id="readAloudPanel"><h2 class="ptitle">Read aloud</h2>
       ${choiceRows(APPEARANCE.filter((r) => r[4] === 'speech'))}
       <p class="plabel">Try the voice</p><div class="cta-row"><button type="button" class="btn ghost small" id="speechTest">${ico('speaker', 16)}Hear a sample</button></div>
-      ${how("<p>It uses this device's own voice, so it sounds different on a tablet, phone or laptop. Only the words of a question are read, never the picture.</p>")}
+      ${how("<p>It uses this device's own voice, so it sounds different on a tablet, phone or laptop. Listen reads the question, the explanation after a wrong answer, and each page of a lesson, but only ever the words, never the picture. <i>Read every question</i> does the questions by itself; the rest is read when she taps Listen.</p>")}
     </div>`;
   }
   // keep the buttons and the menu in step with the setting, whoever changed it (this panel, the menu toggle, or the device)
@@ -1878,7 +1890,7 @@
       ${pageHead(ico('user', 26), "Who's practising?", 'Each learner has their own levels, stars and check-up results on this device.', '#4263eb')}
       <section class="panel"><div class="learners">${db.order.map((id) => {
         const pr = db.profiles[id];
-        return `<button class="learner${id === db.current ? ' on' : ''}" data-learner="${id}"><span class="avatar" aria-hidden="true">${pr.name ? esc(pr.name.trim().charAt(0).toUpperCase()) : '?'}</span>
+        return `<button class="learner${id === db.current ? ' on' : ''}" data-learner="${id}"><span class="avatar" aria-hidden="true" data-i="${pr.name ? esc(pr.name.trim().charAt(0).toUpperCase()) : '?'}"></span>
           <span class="lmeta"><b>${esc(pr.name || 'New learner')}</b><small>${plural(pr.stars, 'star')}</small></span>${id === db.current ? '<span class="chip">Current</span>' : ''}</button>`;
       }).join('')}
         <button class="learner add" id="addLearner"><span class="avatar plus" aria-hidden="true">+</span><span class="lmeta"><b>Add a learner</b><small>For a friend or sibling</small></span></button></div></section>`);
@@ -1967,7 +1979,7 @@
     set(`
       <div class="playbar">
         <button class="iconbtn" id="quit" aria-label="Stop the check-up">${ico('close', 20)}</button>
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${DG.idx}"><i style="width:${pct}%"></i></div>
+        <div class="progress" role="progressbar" aria-label="Questions answered in this check-up" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${DG.idx}"><i style="width:${pct}%"></i></div>
         <div class="counter">Skill <b>${DG.idx + 1}</b>/${n}</div>
       </div>
       <div class="qwrap${prefs.workings ? ' open' : ''}">
@@ -2082,11 +2094,11 @@
     set(`
       <div class="playbar">
         <button class="iconbtn" id="quit" aria-label="Stop the lesson">${ico('close', 20)}</button>
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${LS.c + 1}"><i style="width:${Math.round(((LS.c + 1) / total) * 100)}%"></i></div>
+        <div class="progress" role="progressbar" aria-label="Pages in this lesson" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${LS.c + 1}"><i style="width:${Math.round(((LS.c + 1) / total) * 100)}%"></i></div>
         <div class="counter">Lesson <b>${LS.i + 1}</b>/${LS.ids.length}</div>
       </div>
       <div class="qcard lesson">
-        <div class="qmeta">Lesson: ${esc(sk.skill.name)}</div>
+        <div class="qhead"><div class="qmeta">Lesson: ${esc(sk.skill.name)}</div>${SP ? `<div class="qtools">${listenHTML('lListen', 'this page')}</div>` : ''}</div>
         <div id="lBody"></div>
         <div class="actions" id="lActions"></div>
         <div class="lfoot">${LS.c && LS.cards[LS.c].type !== 'guided' ? '<button class="link" id="lBack" type="button">Back</button>' : ''}<button class="link" id="lSkip" type="button">Skip, go to practice</button></div>
@@ -2094,6 +2106,7 @@
     on('#quit', 'click', () => { if (confirm('Stop the lesson? You can practise instead.')) { LS = null; diagHub(); } });
     on('#lBack', 'click', () => { LS.c--; LS.shown = 0; lessonDraw(); });
     on('#lSkip', 'click', lessonToPractice);
+    wireListen($app.querySelector('#lListen'), () => SP.readable($app.querySelector('#lBody')), 'this page');
     lessonFill();
   }
 
@@ -2420,7 +2433,7 @@
     set(`
       <div class="playbar">
         <button class="iconbtn" id="quit" aria-label="Stop">${ico('close', 20)}</button>
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${MT.i}"><i style="width:${Math.round((MT.i / n) * 100)}%"></i></div>
+        <div class="progress" role="progressbar" aria-label="Questions answered in the times tables check" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${MT.i}"><i style="width:${Math.round((MT.i / n) * 100)}%"></i></div>
         <div class="counter"><b>${MT.i + 1}</b>/${n}</div>
       </div>
       <div class="qcard mtc">
