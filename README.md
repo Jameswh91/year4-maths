@@ -59,7 +59,7 @@ The **Parent view** has three tabs, and always opens on **Progress**:
 - **Skills**: all skills (levels and results), check-up results and the review schedule.
 - **Settings**: learner, school term, appearance, read aloud, answering (number pad), install, back up and restore, reported questions, and **Reset** last, in a panel of its own.
 
-Longer explanations sit behind **How does this work?** toggles. The tabs are a standard tab strip (`role="tablist"`): Left and Right arrows (and Home and End) move between them, only the chosen tab is in the Tab order, and they sit side by side on a 320px phone (wrapping only at the largest text size). Which tab is showing is not saved: nothing about the tabs is in the browser's storage, so saved progress is exactly as before.
+Longer explanations sit behind **How does this work?** toggles. The tabs are a standard tab strip (`role="tablist"`): Left and Right arrows (and Home and End) move between them, only the chosen tab is in the Tab order, and they sit side by side on a 320px phone (wrapping only at the largest text size). The strip is sticky: it stays in view while the page scrolls (under the phone's top bar, or at the very top on a laptop), and choosing a tab from down the page starts that tab at its top. On a phone held on its side, where height is short, it scrolls away instead. Which tab is showing is not saved: nothing about the tabs is in the browser's storage, so saved progress is exactly as before.
 
 ## This week (Parent view)
 

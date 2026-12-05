@@ -324,6 +324,10 @@
     document.getElementById('menuBtn').setAttribute('aria-expanded', String(open));
   });
   document.getElementById('scrim').addEventListener('click', closeDrawer);
+  /* How tall the phone's top bar is right now (0 on a laptop, where it is hidden), so anything that sticks under it knows where to sit.
+     It is measured because the text-size setting changes it. */
+  { const tb = document.querySelector('.topbar'), setH = () => document.documentElement.style.setProperty('--topbar-h', (tb ? tb.offsetHeight : 0) + 'px');
+    setH(); if (tb && window.ResizeObserver) new ResizeObserver(setH).observe(tb); }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 
 
@@ -999,7 +1003,7 @@
       ${backBtn('Back')}
       ${pageHead(ico('user', 26), 'Parent view', 'Progress is saved in this browser on this device only.', '#4263eb')}
       ${noticeHTML()}
-      <div class="ptabs" role="tablist" aria-label="Parent view sections">${tabs}</div>
+      <div class="ptabsbar"><div class="ptabs" role="tablist" aria-label="Parent view sections">${tabs}</div></div>
       <div class="ppanels" aria-live="off">
         ${panel('progress', progressTab())}
         ${panel('skills', skillsTab())}
@@ -1029,11 +1033,16 @@
   function wireParentTabs() {
     const list = $app.querySelector('.ptabs');
     if (!list) return;
-    const tabs = [...list.querySelectorAll('[role=tab]')];
+    const tabs = [...list.querySelectorAll('[role=tab]')], bar = list.parentNode;
+    // the strip stays in view while the page scrolls; panels keep clear of it when something inside them takes focus
+    if (window.ResizeObserver) new ResizeObserver(() => $app.style.setProperty('--ptabs-h', bar.offsetHeight + 'px')).observe(bar);
     const select = (id, focus) => {
+      const stuck = bar.getBoundingClientRect().top <= (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topbar-h')) || 0) + 1 && window.scrollY > 0;
       parentTab = id;
-      tabs.forEach((t) => { const on = t.dataset.ptab === id; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
+      tabs.forEach((t) => { const on = t.dataset.ptab === id; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus({ preventScroll: true }); });
       $app.querySelectorAll('[data-ppanel]').forEach((p) => { p.hidden = p.dataset.ppanel !== id; });
+      // scrolled down: start the new tab at its top, just under the strip, not part-way down
+      if (stuck) window.scrollBy(0, $app.querySelector('#ppanel-' + id).getBoundingClientRect().top - bar.getBoundingClientRect().bottom);
     };
     tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.ptab)));
     list.addEventListener('keydown', (e) => {

@@ -61,6 +61,58 @@ module.exports = (test) => {
     });
   }
 
+  /* where the tab strip and the phone's top bar are, in pixels from the top of the screen */
+  const stickyBox = (page) => page.evaluate(() => {
+    const bar = document.querySelector('.ptabsbar').getBoundingClientRect(), tb = document.querySelector('.topbar'), t = tb && getComputedStyle(tb).display !== 'none' ? tb.getBoundingClientRect() : null;
+    return { barTop: bar.top, barBottom: bar.bottom, topbarBottom: t ? t.bottom : 0 };
+  });
+
+  test('Parent view tabs stay in view while scrolling: under the top bar on a phone, at the very top on a laptop', async ({ open, url }) => {
+    for (const [label, viewport] of [['phone', SIZES['phone (375)']], ['laptop', SIZES['laptop (1280)']]]) {
+      const page = await open({ viewport });
+      await H.load(page, url);
+      await H.nameIs(page, 'Mia');
+      await H.goParent(page, 'skills');
+      await page.evaluate(() => window.scrollTo(0, 1500));
+      const b = await stickyBox(page);
+      assert.ok(Math.abs(b.barTop - b.topbarBottom) <= 1, label + ': the strip sits right under the top bar (strip ' + b.barTop + ', bar ' + b.topbarBottom + ')');
+      assert.ok(await page.locator('#ptab-settings').isVisible());
+      const hit = await page.evaluate(() => { const r = document.getElementById('ptab-settings').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e && e.closest('#ptab-settings') ? 'tab' : (e ? e.className || e.tagName : 'nothing'); });
+      assert.strictEqual(hit, 'tab', label + ': nothing covers the tabs, saw ' + hit);
+      const o = await overflow(page);
+      assert.ok(o.scrollW <= o.innerW, label + ': no sideways scroll while stuck');
+      // choosing another tab from down the page starts it at the top, under the strip, rather than part-way down
+      await page.click('#ptab-settings');
+      const gap = await page.evaluate(() => document.getElementById('ppanel-settings').getBoundingClientRect().top - document.querySelector('.ptabsbar').getBoundingClientRect().bottom);
+      assert.ok(Math.abs(gap) <= 3, label + ': the new tab starts just under the strip (gap ' + gap + 'px)');
+      // a control that takes focus is not left hidden behind the strip
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await page.focus('#nm');
+      const top = await page.evaluate(() => document.getElementById('nm').getBoundingClientRect().top - document.querySelector('.ptabsbar').getBoundingClientRect().bottom);
+      assert.ok(top >= -1, label + ': the focused field is below the strip (' + top + 'px)');
+      await page.click('#ptab-progress');
+      assert.ok(await page.locator('#needsPanel').isVisible());
+    }
+  });
+
+  test('Parent view tabs: the strip is not sticky on a phone on its side, and the text size does not break it', async ({ open, url }) => {
+    const page = await open({ viewport: { width: 700, height: 360 } });
+    await H.load(page, url);
+    await H.nameIs(page, 'Mia');
+    await H.goParent(page, 'skills');
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    assert.ok((await stickyBox(page)).barBottom < 0, 'it scrolls away: no height to spare');
+    // larger text makes the top bar taller; the strip still sits right under it
+    const big = await open({ viewport: SIZES['small phone (320)'] });
+    await H.load(big, url);
+    await H.nameIs(big, 'Mia');
+    await H.goParent(big, 'settings');
+    await big.click('[data-appearance="textSize"][data-value="larger"]');
+    await big.evaluate(() => window.scrollTo(0, 1500));
+    const b = await stickyBox(big);
+    assert.ok(Math.abs(b.barTop - b.topbarBottom) <= 1, 'under the top bar at Larger text (strip ' + b.barTop + ', bar ' + b.topbarBottom + ')');
+  });
+
   test('every question picture fits its card on a small phone', async ({ open, url }) => {
     const probe = await open();
     await H.load(probe, url);

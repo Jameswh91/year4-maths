@@ -942,7 +942,11 @@ details.panel > summary { cursor: pointer; font-weight: 700; color: var(--brand-
 @media print { .wkidea { background: none; border: 1px solid #b8c0d6; } }
 
 /* ---------- Parent view: tabs, "How does this work?" toggles and the reset panel ---------- */
-.ptabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 0 0 14px; background: var(--line-2); border: 1px solid var(--line); border-radius: 14px; }
+/* The strip sticks under the phone's top bar (--topbar-h, measured; 0 on a laptop). The box-shadows paint the page colour into the page's side padding so nothing shows round it. */
+.ptabsbar { position: sticky; top: var(--topbar-h, 0px); z-index: 10; padding: 6px 0; margin-bottom: 8px; background: var(--bg); box-shadow: -20px 0 0 var(--bg), 20px 0 0 var(--bg); }
+@media (max-height: 500px) { .ptabsbar { position: static; } } /* a phone on its side has no height to spare */
+.ptabpanel :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-top: calc(var(--topbar-h, 0px) + var(--ptabs-h, 66px) + 12px); }
+.ptabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 0; background: var(--line-2); border: 1px solid var(--line); border-radius: 14px; }
 /* equal widths, but never narrower than the word: at the largest text size on a small phone they wrap onto a second row rather than clip */
 .ptab { flex: 1 1 0; min-width: max-content; min-height: 44px; padding: .4em .6em; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
 .ptab:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); }
