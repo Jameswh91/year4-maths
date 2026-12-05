@@ -27,6 +27,12 @@ CI: a smoke test of the live site after each deploy (needs a Vercel protection-b
 ## Learning
 
 - **Lessons: teacher review, then the rest.** A teacher reads the 8 pilot lessons (wording, method, examples) and the format is adjusted before more are written. Then lessons for the other skills, in the order children struggle most.
+- **Mock papers: work your way up to an NFER-style test.** Decided with the parent, not built. The aim is that a full Year 4 practice paper (the shape of the NFER Year 4 maths tests: an **arithmetic paper** of quick calculations and a **reasoning paper** of word problems and multi-step questions) is the top of a ladder she climbs, not a cold start.
+  - **Ladder.** A few steps, each opening when the one before went well (a threshold such as 80% on the last paper, so it never locks her out for long): short and untimed (10 questions, help available), a longer untimed paper, a timed half paper, then a full paper at the real length and time. Arithmetic and reasoning are separate ladders because they train different things.
+  - **Questions.** Original, drawn from the 50 skills the app already generates, balanced across topics the way a real paper is. NFER's own questions are copyrighted and must not be copied or closely imitated. The name in the app should say "practice paper" and not imply it is an NFER product.
+  - **On screen only**, like everything else: typed answers, auto-marked, a timer on the timed steps, no hints or worked steps during a paper and the full explanations afterwards. Printing a paper is a possible later step.
+  - **After a paper.** Marks by topic, the skills that cost the most marks, a "fix these first" list that feeds Today's practice, and the same history in the Parent view and the printed report, so the parent sees her climbing.
+  - **Open questions.** The exact marks per paper and timings (to be checked against a real paper by the parent), how to say "ready" without making her anxious (no pass or fail wording, only marks and a next step), and whether Quick facts best times feed the arithmetic paper's readiness.
 - **Lessons on demand.** A "Show me how" button on topic pages and during practice, once the content has been reviewed.
 - **Guided step: next.** Hand-written, per-skill hints (the first release reuses the worked steps), questions that fade the support (most steps filled in, then fewer, then none), a calculation step for word problems (only the operation is asked), and a way in from weak skills outside a lesson.
 
