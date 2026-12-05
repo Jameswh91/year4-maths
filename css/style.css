@@ -1014,3 +1014,8 @@ details.how[open] > summary::after { margin-top: 3px; transform: rotate(-135deg)
 .goalcard .meter, .goalbar .meter { --c: var(--gold-ico); background: var(--surface); }
 .goalline { margin: 2px 0 8px; color: var(--ink-2); }
 .goalline .ico { color: var(--gold-ico); vertical-align: -2px; }
+
+/* Seasonal tab in the shop: everything for sale all year, the seasons that are on now first */
+.melabel.season { margin-top: 16px; }
+.seasonhint { margin: 0 0 4px; }
+.seasonnow { display: inline-block; margin-left: 6px; padding: 1px 9px; border-radius: 999px; background: var(--gold-bg); color: var(--gold-ink); border: 1px solid var(--gold-line); font-size: .8rem; font-weight: 700; vertical-align: 1px; }
