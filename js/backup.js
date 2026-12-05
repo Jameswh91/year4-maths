@@ -86,6 +86,23 @@
       if (isObj(fl.level)) ['add', 'sub'].forEach((op) => { p.fluency.level[op] = int(fl.level[op], 1, 3, 1); });
       if (['normal', 'missing', 'both'].indexOf(fl.style) !== -1) p.fluency.style = fl.style;
     }
+    // Practice papers: how far up each ladder she is. Only written when the backup has them.
+    if (isObj(raw.papers)) {
+      p.papers = { arith: { steps: {}, history: [] }, reason: { steps: {}, history: [] } };
+      ['arith', 'reason'].forEach((t) => {
+        const r = raw.papers[t]; if (!own(raw.papers, t) || !isObj(r)) return;
+        if (isObj(r.steps)) [1, 2, 3, 4].forEach((n) => {
+          const x = r.steps[n]; if (!own(r.steps, n) || !isObj(x)) return;
+          const total = int(x.total, 1, 100, 1), tries = int(x.tries, 1, 100000, 1);
+          p.papers[t].steps[n] = { best: Math.min(total, int(x.best, 0, 100, 0)), total, tries, passed: x.passed === true };
+        });
+        if (Array.isArray(r.history)) r.history.slice(-60).forEach((h) => {
+          if (!isObj(h) || [1, 2, 3, 4].indexOf(Number(h.step)) === -1) return;
+          const total = int(h.total, 0, 100, 0);
+          p.papers[t].history.push({ ts: int(h.ts, 0, 4102444800000, 0), type: t, step: Number(h.step), score: Math.min(total, int(h.score, 0, 100, 0)), total, ms: int(h.ms, 0, 36000000, 0) });
+        });
+      });
+    }
     p.term = TERMS.indexOf(raw.term) !== -1 ? raw.term : 'auto';
     p.stars = int(raw.stars, 0, 1000000, 0);
     // coins and the character; a backup from before the shop gets starting coins for the stars it already has
