@@ -940,3 +940,26 @@ details.panel > summary { cursor: pointer; font-weight: 700; color: var(--brand-
 .wktext { display: block; width: 100%; margin-top: 8px; font: inherit; padding: 10px; border: 1.5px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
 .week .review { margin-top: 0; }
 @media print { .wkidea { background: none; border: 1px solid #b8c0d6; } }
+
+/* ---------- Parent view: tabs, "How does this work?" toggles and the reset panel ---------- */
+.ptabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 0 0 14px; background: var(--line-2); border: 1px solid var(--line); border-radius: 14px; }
+/* equal widths, but never narrower than the word: at the largest text size on a small phone they wrap onto a second row rather than clip */
+.ptab { flex: 1 1 0; min-width: max-content; min-height: 44px; padding: .4em .6em; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
+.ptab:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.ptab[aria-selected="true"] { background: var(--surface); color: var(--brand-d); box-shadow: var(--shadow-sm), inset 0 -3px 0 var(--brand); } /* the bar means selected is not shown by colour alone */
+.ptab:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.ptabpanel[hidden] { display: none; }
+.ptabpanel:focus { outline: none; } /* focusable so a keyboard can scroll it; only a keyboard user sees the ring below */
+.ptabpanel:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 45%, var(--tint)); outline-offset: 4px; border-radius: var(--radius); }
+
+details.how { margin: 10px 0 0; }
+details.how > summary { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; padding: 9px 4px; color: var(--brand-d); font-weight: 700; font-size: .93rem; }
+details.how > summary::-webkit-details-marker { display: none; }
+details.how > summary::after { content: ''; width: 7px; height: 7px; margin-top: -3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s; }
+details.how[open] > summary::after { margin-top: 3px; transform: rotate(-135deg); }
+.howbody { padding: 2px 4px 4px; color: var(--ink-2); font-size: .93rem; }
+.howbody p { margin: 6px 0 0; }
+@media (prefers-reduced-motion: reduce) { details.how > summary::after { transition: none; } }
+
+.panel.danger { margin-top: 28px; border-color: var(--bad-line); }
+.panel.danger .ptitle { color: var(--bad-ink); }

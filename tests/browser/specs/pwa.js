@@ -73,7 +73,7 @@ module.exports = (test) => {
     const m = await res.json();
     for (const i of m.icons) assert.strictEqual((await page.request.get(new URL(i.src, url).href)).status(), 200, i.src);
     assert.strictEqual(await page.evaluate(() => window.Maths.pwa.supported()), true, 'localhost counts as secure');
-    await H.goNav(page, 'Parent view');
+    await H.goParent(page, 'settings');
     const panel = await H.text(page, '#installPanel');
     assert.match(panel, /Install and keep safe/);
     assert.match(panel, /Install app|Add to Home|Install on this device/, 'tells a parent how to install: ' + panel);
@@ -85,7 +85,7 @@ module.exports = (test) => {
     assert.strictEqual(await page.evaluate(() => window.Maths.pwa.supported()), false);
     assert.strictEqual(await page.evaluate(() => navigator.serviceWorker ? navigator.serviceWorker.controller : null), null, 'no worker from a file');
     await H.nameIs(page, 'Mia');
-    await H.goNav(page, 'Parent view');
+    await H.goParent(page, 'settings');
     assert.match(await H.text(page, '#installPanel'), /needs the secure web address/);
   });
 
@@ -93,7 +93,7 @@ module.exports = (test) => {
     const page = await open();
     await page.context().addInitScript(() => Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1' }));
     await H.load(page, url);
-    await H.goNav(page, 'Parent view');
+    await H.goParent(page, 'settings');
     assert.match(await H.text(page, '#installPanel'), /Share.*Add to Home Screen/);
   });
 
@@ -107,7 +107,7 @@ module.exports = (test) => {
       e.userChoice = Promise.resolve({ outcome: 'accepted' });
       window.dispatchEvent(e);
     });
-    await H.goNav(page, 'Parent view');
+    await H.goParent(page, 'settings');
     await page.click('#installBtn');
     await page.waitForFunction(() => window.__prompted === 1);
   });
@@ -128,7 +128,7 @@ module.exports = (test) => {
     await H.playRound(page, [true, true, true, true, true, true, true, true, true, true]);
     assert.strictEqual(await page.evaluate(() => window.__persistCalls), 1, 'not asked again');
     await H.reload(page);
-    await H.goNav(page, 'Parent view');
+    await H.goParent(page, 'settings');
     await page.waitForFunction(() => /agreed to keep/.test(document.getElementById('storageNote').textContent));
   });
 
@@ -136,7 +136,7 @@ module.exports = (test) => {
     const page = await open();
     await stubStorage(page, false);
     await H.load(page, url);
-    await H.goNav(page, 'Parent view');
+    await H.goParent(page, 'settings');
     await page.waitForFunction(() => /may clear this site/.test(document.getElementById('storageNote').textContent));
     assert.match(await H.text(page, '#storageNote'), /backup/);
   });
@@ -149,14 +149,14 @@ module.exports = (test) => {
     await page.click('.card[data-topic="place"]');
     await page.click('#go');
     await H.playRound(page, [true, true, true, true, true, true, true, true, true, true]);
-    await H.goNav(page, 'Parent view');
+    await H.goParent(page, 'settings');
     assert.strictEqual(await H.text(page, '#storageNote'), '', 'says nothing it cannot know');
   });
 
   test('install: the parent view panel fits a 320px phone without sideways scrolling', async ({ open, url }) => {
     const page = await open({ viewport: { width: 320, height: 640 } });
     await H.load(page, url);
-    await H.goNav(page, 'Parent view');
+    await H.goParent(page, 'settings');
     await page.waitForSelector('#installPanel');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(overflow <= 0, 'page scrolls sideways by ' + overflow + 'px');

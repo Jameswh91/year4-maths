@@ -35,8 +35,29 @@ module.exports = (test) => {
       await H.goNav(page, 'My character'); await check('my character');
       await page.click('[data-tab="top"]'); await check('my character, tops');
       await page.click('[data-tab="me"]'); await check('my character, me');
-      await H.goNav(page, 'Parent view'); await check('parent view');
+      await H.goNav(page, 'Parent view'); await check('parent view, Progress tab');
+      await H.parentTab(page, 'skills'); await check('parent view, Skills tab');
+      await H.parentTab(page, 'settings'); await check('parent view, Settings tab');
+      await H.parentTab(page, 'progress');
       await page.click('#pvJourney'); await check('progress journey');
+    });
+  }
+
+  for (const size of ['small phone (320)', 'phone (375)']) {
+    test('Parent view tabs fit a ' + size + ': three side by side, easy to tap, no sideways scroll on any tab', async ({ open, url }) => {
+      const page = await open({ viewport: SIZES[size], touch: true });
+      await H.load(page, url);
+      await H.nameIs(page, 'Mia');
+      await H.goNav(page, 'Parent view');
+      const boxes = await page.$$eval('[role=tab]', (t) => t.map((x) => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, w: r.width, h: r.height, clipped: x.scrollWidth > x.clientWidth }; }));
+      assert.strictEqual(boxes.length, 3);
+      boxes.forEach((b, i) => { assert.ok(b.l >= 0 && b.r <= SIZES[size].width, 'tab ' + i + ' is on screen'); assert.ok(b.h >= 44, 'tab ' + i + ' is at least 44px tall (' + b.h + ')'); assert.ok(!b.clipped, 'tab ' + i + ' text is not clipped'); });
+      assert.ok(boxes.every((b) => Math.abs(b.t - boxes[0].t) < 1), 'all on one row');
+      for (const tab of ['progress', 'skills', 'settings']) {
+        await H.parentTab(page, tab);
+        const o = await overflow(page);
+        assert.ok(o.scrollW <= o.innerW, tab + ' scrolls sideways (' + o.scrollW + ' > ' + o.innerW + ')');
+      }
     });
   }
 
@@ -76,7 +97,7 @@ module.exports = (test) => {
     await page.click('#menuBtn');
     await page.waitForTimeout(400);
     await page.click('#nav [data-go="parent"]');
-    await page.waitForSelector('#backupPanel');
+    await page.waitForSelector('#ptab-progress');
     await page.waitForTimeout(400);
     assert.ok(!(await H.navShown(page)), 'choosing an item closes it');
   });
@@ -135,6 +156,8 @@ module.exports = (test) => {
     await H.answer(page, false); await scan('feedback');
     await page.click('#quit');
     for (const label of ['Find my gaps', 'Times tables', 'Trophies', 'My character', 'Parent view']) { await H.goNav(page, label); await scan(label); }
+    // the Parent view is three tabs and only the one showing is on screen, so look at each
+    for (const tab of ['skills', 'settings']) { await H.parentTab(page, tab); await scan('Parent view, ' + tab); }
     assert.deepStrictEqual(problems, [], 'unnamed controls');
   });
 

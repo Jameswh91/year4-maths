@@ -189,19 +189,20 @@ module.exports = (test) => {
     assert.strictEqual(p.avatar.worn.hat, null);
   });
 
-  test('parent view: coins earned, spent and saved, and what was bought, with the reason coins are fair', async ({ open, url }) => {
+  test('parent view: one line of coins earned, spent and saved, with the reason coins are fair behind a toggle', async ({ open, url }) => {
     const page = await open({ storage: seed({ stars: 0, coins: 90, earned: 90 }) });
     await H.load(page, url);
     await H.goNav(page, 'My character');
     await page.click('[data-item="hat-cap"]');
     await page.click('#shopBuy');
     await H.goNav(page, 'Parent view');
-    const panel = await H.text(page, '.panel:has(h2:has-text("Coins and character"))');
+    const panel = await H.text(page, '#coinsPanel');
     assert.match(panel, /90 coins earned/);
     assert.match(panel, /30 spent/);
     assert.match(panel, /60 saved/);
-    assert.match(panel, /Baseball cap/);
-    assert.match(panel, /never per answer/);
+    assert.ok(!/never per answer/.test(panel), 'the reasoning is folded away until asked for');
+    await page.click('#coinsPanel summary');
+    assert.match(await H.text(page, '#coinsPanel'), /never per answer/);
   });
 
   test('backup keeps coins and the character', async ({ open, url }) => {
@@ -211,7 +212,7 @@ module.exports = (test) => {
     await H.goNav(page, 'My character');
     await page.click('[data-item="hat-cap"]');
     await page.click('#shopBuy');
-    await H.goNav(page, 'Parent view');
+    await H.goParent(page, 'settings');
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bkAll')]);
     const text = fs.readFileSync(await dl.path(), 'utf8');
     const learner = JSON.parse(text).learners[0];

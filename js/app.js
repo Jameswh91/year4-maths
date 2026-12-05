@@ -149,6 +149,8 @@
     : `<svg class="ico ${cls || ''}" width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
   const backBtn = (label) => `<button class="back" id="back">${ico('back', 18)}<span>${label}</span></button>`;
   const pageHead = (tile, title, sub, color) => `<header class="pagehead" style="--c:${color}"><span class="tile big">${tile}</span><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></header>`;
+  /* A long explanation folded away behind a "How does this work?" toggle (a native <details>, so the keyboard and screen readers get it for free) */
+  const how = (html) => `<details class="how"><summary>How does this work?</summary><div class="howbody">${html}</div></details>`;
   /* progress ring used on the results screens */
   const ring = (score, total) => {
     const C = 2 * Math.PI * 52, p = total ? score / total : 0;
@@ -583,13 +585,11 @@
       ${shopUI.first ? '' : '<p class="hint">Finish a round to earn coins.</p>'}`;
     if (focusSel) { const f = root.querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
   }
-  /* The parent's view of coins: what was earned, spent, and bought */
-  function coinsPanel() {
-    const av = store.avatar, spent = AV.spent(av), bought = av.owned.map((id) => AV.item(id)).filter(Boolean);
-    return `<div class="panel"><h2 class="ptitle">Coins and character</h2>
-      <p><b>${store.earned}</b> coins earned · <b>${spent}</b> spent in the shop · <b>${store.coins}</b> saved</p>
-      <p>${bought.length ? bought.map((it) => `<span class="chip">${AV.slot(it.slot).icon} ${esc(it.name)}</span>`).join('') : 'Nothing bought yet.'}</p>
-      <p class="hint">Coins are earned for finishing a round (more for more stars, plus small bonuses for a new badge, bouncing back and practising days in a row), never per answer, so rushing or guessing earns nothing extra. They never change the questions or her level.</p></div>`;
+  /* The parent's view of coins: one line (earned, spent, saved), with the reasoning behind a toggle */
+  function coinsLine() {
+    return `<div class="panel" id="coinsPanel"><h2 class="ptitle">Coins</h2>
+      <p><b>${store.earned}</b> coins earned · <b>${AV.spent(store.avatar)}</b> spent in the shop · <b>${store.coins}</b> saved</p>
+      ${how('<p>Coins are earned for finishing a round (more for more stars, plus small bonuses for a new badge, bouncing back and practising days in a row), never per answer, so rushing or guessing earns nothing extra. They never change the questions or her level.</p>')}</div>`;
   }
 
   /* ---------- HOME ---------- */
@@ -655,7 +655,7 @@
     on('#todayTile', 'click', goToday);
     on('#diagTile', 'click', diagHub);
     on('#term', 'click', goTerm);
-    on('#termChange', 'click', parentView);
+    on('#termChange', 'click', () => parentView('settings'));
     onAll('.card', 'click', (el) => topicView(el.dataset.topic));
   }
 
@@ -982,67 +982,34 @@
   }
 
   /* ---------- PARENT VIEW ---------- */
-  function parentView() {
+  /* Three tabs: Progress (opens first), Skills and Settings. Which tab is showing is only remembered while the page is open;
+     it is not part of what is saved, so saved progress is exactly as it was. */
+  const PARENT_TABS = [['progress', 'Progress'], ['skills', 'Skills'], ['settings', 'Settings']];
+  let parentTab = 'progress';
+  const refreshParent = () => parentView(parentTab); // after a change on a tab: draw the same tab again (parentView() alone opens Progress)
+
+  function parentView(tab) {
     stopMtc();
     screen = { name: 'parent' };
-    const rows = M.topics.map((t) => {
-      const head = `<tr class="tp"><td colspan="7">${t.icon} ${t.title}</td></tr>`;
-      const body = t.skills.map((s) => {
-        const r = store.skills[s.id];
-        return `<tr><td>${esc(s.name)}</td><td><select class="lvlsel" data-lvl="${s.id}" aria-label="Level for ${esc(s.name)}">${[1, 2, 3].map((l) => `<option value="${l}"${(r ? r.lvl : 1) === l ? ' selected' : ''}>Level ${l}</option>`).join('')}</select></td><td>${r && r.n ? pillFor(recentAcc(r), r.n) : pillFor(0, 0)}</td><td>${r && r.n ? Math.round((r.c / r.n) * 100) + '% of ' + r.n : '–'}</td><td data-tip="Similar questions answered right after a worked example" aria-description="Similar questions answered right after a worked example">${r && r.sup && r.sup.n ? r.sup.c + ' of ' + r.sup.n : '–'}</td><td>${r && r.rev ? whenText(r.rev.due) : '–'}</td><td>${statusPill(s.id) || '<span class="pill n">–</span>'}</td></tr>`;
-      }).join('');
-      return head + body;
-    }).join('');
-    const weak = weakPool();
-    const sessions = store.sessions.slice(-10).reverse();
+    // a click handler hands over an Event as the first argument, so anything that is not a tab name means Progress
+    parentTab = PARENT_TABS.some(([id]) => id === tab) ? tab : 'progress';
+    const tabs = PARENT_TABS.map(([id, label]) => `<button type="button" class="ptab" role="tab" id="ptab-${id}" data-ptab="${id}" aria-controls="ppanel-${id}" aria-selected="${id === parentTab}" tabindex="${id === parentTab ? 0 : -1}">${label}</button>`).join('');
+    const panel = (id, html) => `<section class="ptabpanel" role="tabpanel" id="ppanel-${id}" data-ppanel="${id}" aria-labelledby="ptab-${id}" tabindex="0"${id === parentTab ? '' : ' hidden'}>${html}</section>`;
     set(`
       ${backBtn('Back')}
       ${pageHead(ico('user', 26), 'Parent view', 'Progress is saved in this browser on this device only.', '#4263eb')}
       ${noticeHTML()}
-      ${recoCard()}
-      ${weekCard()}
-      ${journeyTeaser()}
-      <div class="panel"><h2 class="ptitle">Needs most practice</h2>
-        ${weak.length ? `<p>${weak.slice(0, 6).map((id) => `<span class="chip">${esc(SK[id].skill.name)} · ${store.skills[id] && store.skills[id].n >= 2 ? Math.round(recentAcc(store.skills[id]) * 100) + '%' : 'needed help in a lesson'}</span>`).join('')}</p>
-          <button class="btn alt" id="weak">${ico('target', 18)}Practise weak spots</button>`
-          : '<p>Nothing flagged yet. A skill shows here once it has been tried 2+ times with recent accuracy under 75%, or when she needed the answer shown in the guided questions after a lesson.</p>'}
-      </div>
-      ${diagParentPanel()}
-      ${reviewPanel()}
-      <div class="panel"><h2 class="ptitle">Practice days</h2>${calendarHTML(14)}
-        <p>Practised on <b>${RW.recentDays(store.days, 14).filter((d) => d.on).length}</b> of the last 14 days · ${plural(store.stars, 'star')} · ${plural(badgeCount(), 'badge')}</p></div>
-      ${coinsPanel()}
-      ${mtcParentPanel()}
-      <div class="panel"><h2 class="ptitle">Recent sessions</h2>
-        ${sessions.length ? `<div class="tablewrap"><table class="stats"><thead><tr><th>When</th><th>What</th><th>Score</th></tr></thead><tbody>${sessions.map((x) =>
-          `<tr><td>${new Date(x.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(x.label)}</td><td>${x.score}/${x.total}</td></tr>`).join('')}</tbody></table></div>` : '<p>No sessions yet.</p>'}
-      </div>
-      ${flagsPanel()}
-      ${appearancePanel()}
-      ${keypadPanel()}
-      ${installPanel()}
-      ${backupPanel()}
-      <details class="panel fold" id="allSkills">
-        <summary><h2 class="ptitle">All skills</h2><span class="hint">${ALL.length} skills · levels and results</span><span class="nchev">${ico('chev', 18)}</span></summary>
-        <p><small>Levels adjust automatically (up after 4 right in a row, down after 2 wrong in the last 3), or set a starting level yourself. "Recent" is the last 10 answers.</small></p>
-        <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Level</th><th>Recent</th><th>Overall</th><th>After help</th><th>Next review</th><th>Check-up</th></tr></thead><tbody>${rows}</tbody></table></div>
-      </details>
-      <div class="panel"><h2 class="ptitle">Settings</h2>
-        <div class="name-form inline"><span><b>Learner:</b> ${esc(store.name || 'Not named yet')}${db.order.length > 1 ? ` · ${db.order.length} learners on this device` : ''}</span><button class="btn ghost small" id="switchLearner">Switch or add a learner</button></div>
-        <div class="name-form inline"><label for="nm"><b>Name:</b></label>
-          <input id="nm" maxlength="30" value="${esc(store.name || '')}"><button class="btn ghost" id="saveName">Save name</button></div>
-        <div class="name-form inline"><label for="termSel"><b>Class is on:</b></label>
-          <select id="termSel" class="lvlsel">
-            <option value="auto"${(store.term || 'auto') === 'auto' ? ' selected' : ''}>Automatic (${SC.terms[SC.termForDate(new Date())].label}, from today's date)</option>
-            ${Object.keys(SC.terms).map((k) => `<option value="${k}"${store.term === k ? ' selected' : ''}>${SC.terms[k].label}</option>`).join('')}
-            <option value="off"${store.term === 'off' ? ' selected' : ''}>Don't highlight a term</option></select></div>
-        <p class="hint">${esc(SC.note)}</p>
-        <div class="cta-row" style="margin:0"><button class="btn ghost" id="reset">Reset ${esc(store.name || 'this learner')}'s progress…</button>
-          ${db.order.length > 1 ? '<button class="btn ghost" id="delLearner">Remove this learner…</button>' : ''}</div></div>`);
+      <div class="ptabs" role="tablist" aria-label="Parent view sections">${tabs}</div>
+      <div class="ppanels" aria-live="off">
+        ${panel('progress', progressTab())}
+        ${panel('skills', skillsTab())}
+        ${panel('settings', settingsTab())}
+      </div>`);
+    wireParentTabs();
     wireParentTools();
     on('#switchLearner', 'click', profilesView);
     on('#delLearner', 'click', () => { if (confirm('Remove ' + (store.name || 'this learner') + ' and all their progress from this device? This cannot be undone.')) { deleteProfile(db.current); home(); } });
-    onAll('#termSel', 'change', (el) => { store.term = el.value; save(); parentView(); });
+    onAll('#termSel', 'change', (el) => { store.term = el.value; save(); refreshParent(); });
     on('#back', 'click', home);
     on('#pvDiag', 'click', diagHub);
     on('#pvToday', 'click', goToday);
@@ -1053,12 +1020,127 @@
     on('#pvReport', 'click', report);
     onAll('.lvlsel', 'change', (el) => { if (!el.dataset.lvl) return; /* the term picker shares this class */ const r = rec(el.dataset.lvl); r.lvl = Number(el.value); r.streak = 0; HX.level(store.hist, today(), el.dataset.lvl, r.lvl); save(); });
     on('#weak', 'click', () => start('Weak spots', weakPool()));
-    on('#saveName', 'click', () => { store.name = $app.querySelector('#nm').value.trim(); save(); parentView(); });
+    on('#saveName', 'click', () => { store.name = $app.querySelector('#nm').value.trim(); save(); refreshParent(); });
     on('#reset', 'click', () => { if (confirm('Delete all of ' + (store.name || 'this learner') + "'s saved progress? This cannot be undone.")) { const nm = store.name; store = db.profiles[db.current] = blank(); store.name = nm; save(); home(); } });
   }
 
+  /* The tab strip: the tabs and panels are all drawn once and the inactive panels are hidden, so switching is instant, nothing is
+     redrawn, and what a parent has typed or opened stays put. Arrow keys move between tabs (Home and End jump), as in a native tab bar. */
+  function wireParentTabs() {
+    const list = $app.querySelector('.ptabs');
+    if (!list) return;
+    const tabs = [...list.querySelectorAll('[role=tab]')];
+    const select = (id, focus) => {
+      parentTab = id;
+      tabs.forEach((t) => { const on = t.dataset.ptab === id; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
+      $app.querySelectorAll('[data-ppanel]').forEach((p) => { p.hidden = p.dataset.ppanel !== id; });
+    };
+    tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.ptab)));
+    list.addEventListener('keydown', (e) => {
+      const i = tabs.indexOf(document.activeElement);
+      if (i < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
+      const to = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      select(tabs[to].dataset.ptab, true);
+    });
+  }
 
+  /* ----- Progress ----- */
+  function progressTab() {
+    return `${needsPanel()}
+      ${recoCard()}
+      ${weekCard()}
+      ${daysPanel()}
+      ${mtcParentPanel()}
+      ${sessionsPanel()}
+      ${journeyTeaser()}
+      ${reportPanel()}
+      ${coinsLine()}`;
+  }
+  function needsPanel() {
+    const weak = weakPool();
+    return `<div class="panel" id="needsPanel"><h2 class="ptitle">Needs most practice</h2>
+      ${weak.length ? `<p>${weak.slice(0, 6).map((id) => `<span class="chip">${esc(SK[id].skill.name)} · ${store.skills[id] && store.skills[id].n >= 2 ? Math.round(recentAcc(store.skills[id]) * 100) + '%' : 'needed help in a lesson'}</span>`).join('')}</p>
+        <button class="btn alt" id="weak">${ico('target', 18)}Practise weak spots</button>`
+        : '<p>Nothing flagged yet.</p>'}
+      ${how('<p>A skill shows here once it has been tried 2+ times with recent accuracy under 75%, or when she needed the answer shown in the guided questions after a lesson.</p>')}
+    </div>`;
+  }
+  function daysPanel() {
+    return `<div class="panel" id="daysPanel"><h2 class="ptitle">Practice days</h2>${calendarHTML(14)}
+      <p>Practised on <b>${RW.recentDays(store.days, 14).filter((d) => d.on).length}</b> of the last 14 days · ${plural(store.stars, 'star')} · ${plural(badgeCount(), 'badge')}</p></div>`;
+  }
+  function sessionsPanel() {
+    const sessions = store.sessions.slice(-10).reverse();
+    return `<div class="panel" id="sessionsPanel"><h2 class="ptitle">Recent sessions</h2>
+      ${sessions.length ? `<div class="tablewrap"><table class="stats"><thead><tr><th>When</th><th>What</th><th>Score</th></tr></thead><tbody>${sessions.map((x) =>
+        `<tr><td>${new Date(x.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(x.label)}</td><td>${x.score}/${x.total}</td></tr>`).join('')}</tbody></table></div>` : '<p>No sessions yet.</p>'}
+    </div>`;
+  }
+  /* The printable one-page report for parents' evening (only once there is something to report) */
+  function reportPanel() {
+    if (!story().all.n) return '';
+    return `<div class="panel" id="reportPanel"><h2 class="ptitle">Printable report</h2><p>One page for parents' evening.</p>
+      <div class="cta-row" style="margin:8px 0 0"><button class="btn ghost" id="pvReport">${ico('download', 18)}Open the printable report</button></div></div>`;
+  }
 
+  /* ----- Skills ----- */
+  function skillsTab() {
+    const rows = M.topics.map((t) => {
+      const head = `<tr class="tp"><td colspan="7">${t.icon} ${t.title}</td></tr>`;
+      const body = t.skills.map((s) => {
+        const r = store.skills[s.id];
+        return `<tr><td>${esc(s.name)}</td><td><select class="lvlsel" data-lvl="${s.id}" aria-label="Level for ${esc(s.name)}">${[1, 2, 3].map((l) => `<option value="${l}"${(r ? r.lvl : 1) === l ? ' selected' : ''}>Level ${l}</option>`).join('')}</select></td><td>${r && r.n ? pillFor(recentAcc(r), r.n) : pillFor(0, 0)}</td><td>${r && r.n ? Math.round((r.c / r.n) * 100) + '% of ' + r.n : '–'}</td><td data-tip="Similar questions answered right after a worked example" aria-description="Similar questions answered right after a worked example">${r && r.sup && r.sup.n ? r.sup.c + ' of ' + r.sup.n : '–'}</td><td>${r && r.rev ? whenText(r.rev.due) : '–'}</td><td>${statusPill(s.id) || '<span class="pill n">–</span>'}</td></tr>`;
+      }).join('');
+      return head + body;
+    }).join('');
+    return `<details class="panel fold" id="allSkills" open>
+        <summary><h2 class="ptitle">All skills</h2><span class="hint">${ALL.length} skills · levels and results</span><span class="nchev">${ico('chev', 18)}</span></summary>
+        <p>Set a starting level for any skill, or leave it and it adjusts by itself.</p>
+        <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Level</th><th>Recent</th><th>Overall</th><th>After help</th><th>Next review</th><th>Check-up</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${how('<p>Levels adjust automatically: up after 4 right in a row, down after 2 wrong in the last 3. You can also set a starting level yourself. "Recent" is the last 10 answers.</p>')}
+      </details>
+      ${diagParentPanel()}
+      ${reviewPanel()}`;
+  }
+
+  /* ----- Settings ----- */
+  function settingsTab() {
+    return `${learnerPanel()}
+      ${termPanel()}
+      ${appearancePanel()}
+      ${readAloudPanel()}
+      ${keypadPanel()}
+      ${installPanel()}
+      ${backupPanel()}
+      ${flagsPanel()}
+      ${resetPanel()}`;
+  }
+  function learnerPanel() {
+    return `<div class="panel" id="learnerPanel"><h2 class="ptitle">Learner</h2>
+      <div class="name-form inline"><span><b>${esc(store.name || 'Not named yet')}</b>${db.order.length > 1 ? ` · ${db.order.length} learners on this device` : ''}</span><button class="btn ghost small" id="switchLearner">Switch or add a learner</button></div>
+      <div class="name-form inline" style="margin-bottom:0"><label for="nm"><b>Name:</b></label>
+        <input id="nm" maxlength="30" value="${esc(store.name || '')}"><button class="btn ghost" id="saveName">Save name</button></div>
+    </div>`;
+  }
+  function termPanel() {
+    return `<div class="panel" id="termPanel"><h2 class="ptitle">School term</h2>
+      <div class="name-form inline" style="margin-bottom:0"><label for="termSel"><b>Class is on:</b></label>
+        <select id="termSel" class="lvlsel">
+          <option value="auto"${(store.term || 'auto') === 'auto' ? ' selected' : ''}>Automatic (${SC.terms[SC.termForDate(new Date())].label}, from today's date)</option>
+          ${Object.keys(SC.terms).map((k) => `<option value="${k}"${store.term === k ? ' selected' : ''}>${SC.terms[k].label}</option>`).join('')}
+          <option value="off"${store.term === 'off' ? ' selected' : ''}>Don't highlight a term</option></select></div>
+      ${how(`<p>${esc(SC.note)}</p>`)}
+    </div>`;
+  }
+  /* Reset is the last thing on the Settings tab, in a panel of its own, away from the everyday settings */
+  function resetPanel() {
+    return `<div class="panel danger" id="resetPanel"><h2 class="ptitle">Reset</h2>
+      <p>These cannot be undone. You are asked to confirm first.</p>
+      <div class="cta-row" style="margin:0"><button class="btn ghost" id="reset">Reset ${esc(store.name || 'this learner')}'s progress…</button>
+        ${db.order.length > 1 ? '<button class="btn ghost" id="delLearner">Remove this learner…</button>' : ''}</div></div>`;
+  }
 
 
   /* ---------- PROGRESS JOURNEY (parent view) ---------- */
@@ -1177,7 +1259,7 @@
         <section>${weekBody(m)}</section>
         <footer class="rfoot">First-try answers only. "Early indication" means fewer questions than we would want for a firm conclusion. This is practice on one device, not an assessment.</footer>
       </article>`);
-    on('#back', 'click', parentView);
+    on('#back', 'click', () => parentView('progress'));
     on('#wkDoPrint', 'click', () => window.print());
   }
 
@@ -1187,7 +1269,7 @@
       ? 'History starts filling in as she practises: where she started, what has moved, what is stuck and what to do next.'
       : `Practised on <b>${st.activeDays}</b> day${st.activeDays === 1 ? '' : 's'} since ${dayText(st.since)} · <b>${st.moved.length}</b> skill${st.moved.length === 1 ? '' : 's'} moved up · <b>${st.stuck.length}</b> stuck.`;
     return `<div class="panel" id="journeyPanel"><h2 class="ptitle">Progress journey</h2><p>${line}</p>
-      <div class="cta-row" style="margin:8px 0 0"><button class="btn" id="pvJourney">${ico('trend', 18)}Open the journey</button>${st.all.n ? `<button class="btn ghost" id="pvReport">${ico('download', 18)}Printable report</button>` : ''}</div></div>`;
+      <div class="cta-row" style="margin:8px 0 0"><button class="btn" id="pvJourney">${ico('trend', 18)}Open the journey</button></div></div>`;
   }
 
   /* weekly first-try accuracy as bars: one series, so no legend; the table below gives the exact figures */
@@ -1428,7 +1510,7 @@
       ${lessonsPanel(st)}
       ${guidedPanel(st)}
       <p class="hint">History is kept per skill per day on this device, for about a year, and is included in backups. Resetting a learner's progress clears it.</p>`);
-    on('#back', 'click', parentView);
+    on('#back', 'click', () => parentView('progress'));
     on('#jPractise', 'click', () => start(SK[nx.id].skill.name, [nx.id]));
     on('#pvToday2', 'click', goToday);
     on('#jReport', 'click', report);
@@ -1506,16 +1588,16 @@
   const STAGE = ['1st review', '2nd review', '3rd review', '4th review'];
   function reviewPanel() {
     const t = today(), sm = Rv.summary(store.skills, t), due = Rv.due(store.skills, t), up = Rv.upcoming(store.skills, t);
-    const how = 'Skills come back about 1 day, 1 week, 2 weeks and 2 months after she last got them right. A good review pushes the next one further away and a poor one brings it back sooner. Only first-try answers count, and a round that is not finished changes nothing.';
-    if (!sm.scheduled) return `<div class="panel" id="reviewPanel"><h2 class="ptitle">Review schedule</h2><p>Nothing is scheduled yet. A skill joins the schedule when she gets at least 2 first-try answers in a round and 75% of them right. ${how}</p></div>`;
+    const why = how('<p>Skills come back about 1 day, 1 week, 2 weeks and 2 months after she last got them right. A good review pushes the next one further away and a poor one brings it back sooner. Only first-try answers count, and a round that is not finished changes nothing.</p>');
+    if (!sm.scheduled) return `<div class="panel" id="reviewPanel"><h2 class="ptitle">Review schedule</h2><p>Nothing is scheduled yet.</p>${how('<p>A skill joins the schedule when she gets at least 2 first-try answers in a round and 75% of them right.</p>') + why}</div>`;
     const rows = due.slice(0, 8).map((d) => ({ id: d.id, box: d.box, text: d.overdue > 0 ? 'overdue by ' + d.overdue + ' day' + (d.overdue === 1 ? '' : 's') : 'due today' }))
       .concat(up.slice(0, Math.max(0, 8 - due.length)).map((u) => ({ id: u.id, box: u.box, text: whenText(u.due) })));
-    return `<div class="panel" id="reviewPanel"><h2 class="ptitle">Review schedule</h2><p>${how}</p>
+    return `<div class="panel" id="reviewPanel"><h2 class="ptitle">Review schedule</h2>
       <p><span class="chip">${sm.dueNow} due now</span><span class="chip">${sm.thisWeek} in the next 7 days</span><span class="chip">${sm.scheduled} in the schedule</span></p>
       <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Next review</th><th>Stage</th></tr></thead><tbody>${rows.map((r) =>
         `<tr><td>${esc(SK[r.id].skill.name)}</td><td>${r.text}</td><td>${r.box < STAGE.length ? STAGE[r.box] : 'Long-term'}</td></tr>`).join('')}</tbody></table></div>
       ${sm.scheduled > rows.length ? `<p class="hint">Showing the next ${rows.length} of ${sm.scheduled}. The full list is in the All skills table.</p>` : ''}
-      <div class="cta-row" style="margin:8px 0 0"><button class="btn" id="pvToday">${ico('history', 18)}Start today's practice</button></div></div>`;
+      <div class="cta-row" style="margin:8px 0 0"><button class="btn" id="pvToday">${ico('history', 18)}Start today's practice</button></div>${why}</div>`;
   }
 
   /* ---------- REPORT A PROBLEM WITH A QUESTION ---------- */
@@ -1594,13 +1676,21 @@
     ['readAuto', 'off', 'Read every question aloud', [['off', 'Off', 'tap Listen to hear one'], ['on', 'On', 'as each question appears']], 'speech'],
     ['readSpeed', 'normal', 'Speaking speed', [['normal', 'Normal', ''], ['slow', 'Slower', '']], 'speech'],
   ].filter((r) => r[4] !== 'speech' || SP);
+  const choiceRows = (rows) => rows.map(([key, dflt, label, opts]) => `<p class="plabel" id="ap-${key}">${label}</p>
+      <div class="choices" role="group" aria-labelledby="ap-${key}">${opts.map(([v, t, sub]) => `<button type="button" class="choicebtn" data-appearance="${key}" data-value="${v}" aria-pressed="${(prefs[key] || dflt) === v ? 'true' : 'false'}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`).join('');
   function appearancePanel() {
     return `<div class="panel" id="appearancePanel"><h2 class="ptitle">Appearance</h2>
-      <p>These are saved on this device and apply to every learner on it. Automatic switches to dark when the device does.</p>
-      ${APPEARANCE.map(([key, dflt, label, opts]) => `<p class="plabel" id="ap-${key}">${label}</p>
-      <div class="choices" role="group" aria-labelledby="ap-${key}">${opts.map(([v, t, sub]) => `<button type="button" class="choicebtn" data-appearance="${key}" data-value="${v}" aria-pressed="${(prefs[key] || dflt) === v ? 'true' : 'false'}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`).join('')}
-      ${SP ? `<p class="plabel">Try the voice</p><div class="cta-row"><button type="button" class="btn ghost small" id="speechTest">${ico('speaker', 16)}Hear a sample</button></div>
-      <p class="hint">It uses this device's own voice, so it sounds different on a tablet, phone or laptop. Only the words of a question are read, never the picture.</p>` : ''}
+      <p>Saved on this device, for every learner on it.</p>
+      ${choiceRows(APPEARANCE.filter((r) => r[4] !== 'speech'))}
+    </div>`;
+  }
+  /* Only on a device that can speak; otherwise there is nothing to set */
+  function readAloudPanel() {
+    if (!SP) return '';
+    return `<div class="panel" id="readAloudPanel"><h2 class="ptitle">Read aloud</h2>
+      ${choiceRows(APPEARANCE.filter((r) => r[4] === 'speech'))}
+      <p class="plabel">Try the voice</p><div class="cta-row"><button type="button" class="btn ghost small" id="speechTest">${ico('speaker', 16)}Hear a sample</button></div>
+      ${how("<p>It uses this device's own voice, so it sounds different on a tablet, phone or laptop. Only the words of a question are read, never the picture.</p>")}
     </div>`;
   }
   // keep the buttons and the menu in step with the setting, whoever changed it (this panel, the menu toggle, or the device)
@@ -1615,8 +1705,9 @@
   function keypadPanel() {
     const cur = prefs.keypad === 'on' || prefs.keypad === 'off' ? prefs.keypad : 'auto';
     return `<div class="panel" id="keypadPanel"><h2 class="ptitle">Answering</h2>
-      <p>A number pad can sit under the answer box, so a child taps the answer instead of using the device keyboard. Automatic shows it on tablets and phones and not on a laptop with a mouse.</p>
-      <div class="choices" role="group" aria-label="Number pad">${KEYPAD_CHOICES.map(([v, t, sub]) => `<button type="button" class="choicebtn" data-keypad="${v}" aria-pressed="${cur === v ? 'true' : 'false'}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div></div>`;
+      <p>Number pad under the answer box</p>
+      <div class="choices" role="group" aria-label="Number pad">${KEYPAD_CHOICES.map(([v, t, sub]) => `<button type="button" class="choicebtn" data-keypad="${v}" aria-pressed="${cur === v ? 'true' : 'false'}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>
+      ${how('<p>A number pad can sit under the answer box, so a child taps the answer instead of using the device keyboard. Automatic shows it on tablets and phones and not on a laptop with a mouse.</p>')}</div>`;
   }
 
   function installPanel() {
@@ -1634,7 +1725,7 @@
   }
 
   function wireInstallPanel() {
-    on('#installBtn', 'click', () => { M.pwa.promptInstall().then(() => parentView()); });
+    on('#installBtn', 'click', () => { M.pwa.promptInstall().then(refreshParent); });
     const note = $app.querySelector('#storageNote');
     if (!note || !M.pwa) return;
     M.pwa.isProtected().then((ok) => {
@@ -1648,7 +1739,6 @@
   function backupPanel() {
     const hasWork = db.order.some((id) => { const pr = db.profiles[id]; return pr.sessions.length + pr.mtc.history.length >= 3; });
     return `<div class="panel" id="backupPanel"><h2 class="ptitle">Back up and restore</h2>
-      <p>Everything is stored in this browser only, so clearing the browser's data would lose it. A backup file is a safe copy, and also a way to move a learner to another device.</p>
       <p class="hint" style="margin-top:-2px">${prefs.lastBackup ? 'Last backup: ' + fmtDate(prefs.lastBackup) + '.' : 'No backup yet.'}${hasWork && (!prefs.lastBackup || Date.now() - prefs.lastBackup > 14 * 864e5) ? ' <b>It is worth making one.</b>' : ''}</p>
       <div class="cta-row" style="margin-bottom:8px">
         <button class="btn" id="bkAll">${ico('download', 18)}Download backup (${db.order.length > 1 ? 'all ' + db.order.length + ' learners' : 'everything'})</button>
@@ -1656,12 +1746,13 @@
         <button class="btn ghost" id="restoreBtn">${ico('upload', 18)}Restore from a file…</button>
         <input type="file" id="restoreFile" accept=".json,application/json" class="vh" aria-label="Choose a backup file" tabindex="-1">
       </div>
-      <div id="restoreOut" role="status"></div></div>`;
+      <div id="restoreOut" role="status"></div>
+      ${how("<p>Everything is stored in this browser only, so clearing the browser's data would lose it. A backup file is a safe copy, and also a way to move a learner to another device.</p>")}</div>`;
   }
 
   function flagsPanel() {
     const fl = db.flags.slice().reverse();
-    if (!fl.length) return `<div class="panel"><h2 class="ptitle">Reported questions</h2><p>None yet. If a question looks wrong or confusing, the <b>Report</b> button on it saves it here so it can be fixed.</p></div>`;
+    if (!fl.length) return `<div class="panel" id="flagsPanel"><h2 class="ptitle">Reported questions</h2><p>None yet.</p>${how('<p>If a question looks wrong or confusing, the <b>Report</b> button on it saves it here so it can be fixed.</p>')}</div>`;
     return `<div class="panel" id="flagsPanel"><h2 class="ptitle">Reported questions <span class="chip">${fl.length}</span></h2>
       <p class="hint" style="margin-top:-2px">Copy these and send them to whoever looks after the site, so the questions can be fixed.</p>
       <ul class="review flaglist">${fl.slice(0, 10).map((f) => `<li><span class="mark a">${ico('flag', 14)}</span>
@@ -1683,10 +1774,11 @@
     wireInstallPanel();
     onAll('[data-appearance]', 'click', (el) => { prefs[el.dataset.appearance] = el.dataset.value; save(); TH.apply(prefs); });
     on('#speechTest', 'click', () => { if (SP) SP.speak('3 × 4 = ?', { speed: prefs.readSpeed }); });
-    onAll('[data-keypad]', 'click', (el) => { prefs.keypad = el.dataset.keypad; save(); parentView(); });
+    // the buttons change in place (no redraw), so keyboard focus stays where it was
+    onAll('[data-keypad]', 'click', (el) => { prefs.keypad = el.dataset.keypad; save(); $app.querySelectorAll('[data-keypad]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.keypad === prefs.keypad))); });
     // --- reported questions
-    onAll('[data-flagdel]', 'click', (el) => { db.flags = db.flags.filter((f) => f.id !== el.dataset.flagdel); save(); parentView(); });
-    on('#flagClear', 'click', () => { if (confirm('Remove all ' + db.flags.length + ' reported questions?')) { db.flags = []; save(); parentView(); } });
+    onAll('[data-flagdel]', 'click', (el) => { db.flags = db.flags.filter((f) => f.id !== el.dataset.flagdel); save(); refreshParent(); });
+    on('#flagClear', 'click', () => { if (confirm('Remove all ' + db.flags.length + ' reported questions?')) { db.flags = []; save(); refreshParent(); } });
     on('#flagDownload', 'click', () => downloadFile(JSON.stringify({ format: 'year4-maths-reported-questions', version: 1, exported: new Date().toISOString(), flags: db.flags }, null, 1), 'year4-maths-reported-questions-' + day() + '.json'));
     on('#flagCopy', 'click', async () => {
       const text = F.toText(db.flags, new Date()), out = $app.querySelector('#flagCopyOut');
@@ -1700,11 +1792,11 @@
     // --- backup
     on('#bkAll', 'click', () => {
       downloadFile(B.stringify(B.make(db.order.map((id) => db.profiles[id]), db.flags)), 'year4-maths-backup-' + day() + '.json');
-      prefs.lastBackup = Date.now(); save(); notice = 'Backup downloaded. Keep the file somewhere safe.'; parentView();
+      prefs.lastBackup = Date.now(); save(); notice = 'Backup downloaded. Keep the file somewhere safe.'; refreshParent();
     });
     on('#bkOne', 'click', () => {
       downloadFile(B.stringify(B.make([store], [])), 'year4-maths-' + slug(store.name) + '-' + day() + '.json');
-      prefs.lastBackup = Date.now(); save(); notice = 'Backup of ' + (store.name || 'this learner') + ' downloaded. Keep the file somewhere safe.'; parentView();
+      prefs.lastBackup = Date.now(); save(); notice = 'Backup of ' + (store.name || 'this learner') + ' downloaded. Keep the file somewhere safe.'; refreshParent();
     });
 
     // --- restore
@@ -1738,14 +1830,14 @@
         const taken = db.order.map((id) => db.profiles[id].name);
         r.learners.forEach((l) => { l.name = B.uniqueName(l.name, taken); taken.push(l.name); const id = newId(); db.profiles[id] = l; db.order.push(id); });
         db.flags = F.merge(db.flags, r.flags); save(); lastNav = '';
-        notice = `Added ${r.learners.length} learner${r.learners.length === 1 ? '' : 's'} from the backup. Switch learner from the bottom of the sidebar.`; parentView();
+        notice = `Added ${r.learners.length} learner${r.learners.length === 1 ? '' : 's'} from the backup. Switch learner from the bottom of the sidebar.`; refreshParent();
       });
       on('#rsReplace', 'click', () => {
         if (!confirm('This replaces everything on this device (all learners, their progress and reported questions) with the backup. It cannot be undone. Continue?')) return;
         db.profiles = {}; db.order = [];
         r.learners.forEach((l) => { const id = newId(); db.profiles[id] = l; db.order.push(id); });
         db.current = db.order[0]; store = db.profiles[db.current]; db.flags = r.flags; save(); lastNav = '';
-        notice = `Restored ${r.learners.length} learner${r.learners.length === 1 ? '' : 's'} from the backup.`; parentView();
+        notice = `Restored ${r.learners.length} learner${r.learners.length === 1 ? '' : 's'} from the backup.`; refreshParent();
       });
     });
   }
@@ -2130,8 +2222,8 @@
 
   function diagParentPanel() {
     const ds = store.diag.skills, done = D.topicsComplete(M.topics, ds), focus = D.focus(ds);
-    if (!Object.keys(ds).length) return `<div class="panel"><h2 class="ptitle">Check-up results</h2><p>No check-ups done yet. They take about 10 minutes per topic and set a starting level for every skill.</p><button class="btn ghost" id="pvDiag">Open check-ups</button></div>`;
-    return `<div class="panel"><h2 class="ptitle">Check-up results</h2>
+    if (!Object.keys(ds).length) return `<div class="panel" id="diagPanel"><h2 class="ptitle">Check-up results</h2><p>No check-ups done yet. They take about 10 minutes per topic and set a starting level for every skill.</p><button class="btn ghost" id="pvDiag">Open check-ups</button></div>`;
+    return `<div class="panel" id="diagPanel"><h2 class="ptitle">Check-up results</h2>
       <p>${done} of ${M.topics.length} topics fully checked. ${focus.length ? `<b>${focus.length}</b> skills to practise next.` : 'No gaps found so far.'}</p>
       <div class="tablewrap"><table class="stats"><thead><tr><th>Topic</th><th>Strong</th><th>Secure</th><th>Getting there</th><th>Practise next</th><th>Checked</th></tr></thead><tbody>${M.topics.map((t) => {
         const sm = D.topicSummary(t, ds);
@@ -2401,10 +2493,10 @@
     const tricky = TM.tricky(store.mtc.facts);
     const recent = h.slice(-5).reverse();
     const c = TM.counts(store.mtc.facts);
-    return `<div class="panel"><h2 class="ptitle">Times tables</h2>
+    return `<div class="panel" id="mtcPanel"><h2 class="ptitle">Times tables check</h2>
       <p><b>${c.fast}</b> of ${TM.TABLES.length * TM.TABLES.length} squares fast · ${c.good} good · ${c.slow} getting quicker · ${c.new} not yet</p>
       ${tableMap()}${mapLegend(true)}
-      <p class="hint">Each square is one fact (7 × 8 and 8 × 7 share a colour). It is coloured by how quickly she has answered it <em>right</em> recently: the average of her last three right answers, under ${TM.FAST_MS / 1000} seconds is Fast, under ${TM.GOOD_MS / 1000} is Good (the real check's limit), slower is Getting quicker. Wrong answers never change a colour, but a fact she keeps missing is practised more in the 2-minute go. In England, Year 4 pupils take the official multiplication tables check in June; this is practice for it, not a prediction.</p>
+      ${how(`<p>Each square is one fact (7 × 8 and 8 × 7 share a colour). It is coloured by how quickly she has answered it <em>right</em> recently: the average of her last three right answers, under ${TM.FAST_MS / 1000} seconds is Fast, under ${TM.GOOD_MS / 1000} is Good (the real check's limit), slower is Getting quicker. Wrong answers never change a colour, but a fact she keeps missing is practised more in the 2-minute go. In England, Year 4 pupils take the official multiplication tables check in June; this is practice for it, not a prediction.</p>`)}
       <h3 class="melabel">Check and 2-minute go history</h3>
       ${h.length ? `<p>Best timed score: <b>${best === null ? '–' : best + ' / ' + TM.COUNT}</b> · attempts: ${h.length}</p>
         <div class="tablewrap"><table class="stats"><thead><tr><th>When</th><th>Mode</th><th>Score</th></tr></thead><tbody>${recent.map((x) =>
