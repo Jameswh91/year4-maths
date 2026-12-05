@@ -82,7 +82,10 @@ module.exports = (test) => {
       const scan = async (where) => { for (const m of await H.lowContrast(page)) bad.push(where + ': ' + m); };
       const go = async (g) => { await page.evaluate((g) => document.querySelector('#nav [data-go="' + g + '"]').click(), g); await page.waitForTimeout(150); };
       await scan('home');
-      for (const g of ['today', 'diag', 'mtc', 'trophies', 'shop', 'parent', 'profiles']) { await go(g); await scan(g); }
+      for (const g of ['today', 'diag', 'tables', 'trophies', 'shop', 'parent', 'profiles']) {
+        await go(g); await scan(g);
+        if (g === 'tables') { await page.click('#checkGo'); await page.waitForTimeout(150); await scan('times tables check'); }
+      }
       await go('parent'); await page.click('#pvJourney'); await page.waitForTimeout(150); await scan('journey');
       await go('home'); await page.click('.card[data-topic="fractions"]'); await page.waitForSelector('#go'); await scan('topic page');
       await page.click('#go'); await scan('question');

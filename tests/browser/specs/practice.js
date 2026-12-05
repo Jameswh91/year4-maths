@@ -243,8 +243,10 @@ module.exports = (test) => {
     let q;
     for (let i = 0; i < 4; i++) { q = await H.answer(page, true); await page.click('#next'); }
     await page.click('#quit');
+    assert.strictEqual((await me(page)).skills[q.skill].lvl, 2);
+    // she sees a word, not a level or a percentage: four answers is not enough to say "Got it"
     await page.click('.card[data-topic="place"]');
-    assert.strictEqual(await page.getAttribute('[data-skill="' + q.skill + '"] >> xpath=../span[contains(@class,"pips")]', 'aria-label'), 'Level 2 of 3');
+    assert.strictEqual(await H.text(page, '.skill:has([data-skill="' + q.skill + '"]) .mast'), 'Getting there');
   });
 
   test('check-up: all right gives Strong; "Not sure" throughout gives Practise next', async ({ open, url }) => {
@@ -273,7 +275,7 @@ module.exports = (test) => {
   test('times tables check: practice mode accepts right answers and shows a trick for wrong ones', async ({ open, url }) => {
     const page = await open();
     await H.load(page, url);
-    await H.goNav(page, 'Times tables check');
+    await H.goMtc(page);
     await page.click('#mtcPractice');
     for (let i = 0; i < 3; i++) {
       await page.waitForSelector('.mtc-q');
@@ -291,7 +293,7 @@ module.exports = (test) => {
   test('times tables check: the timed check marks an unanswered question wrong when the 6 seconds run out', async ({ open, url }) => {
     const page = await open();
     await H.load(page, url);
-    await H.goNav(page, 'Times tables check');
+    await H.goMtc(page);
     await page.click('#mtcTimed');
     await page.waitForSelector('.mtc-q');
     assert.match(await H.text(page, '.counter'), /1\s*\/\s*25/);
@@ -358,7 +360,7 @@ module.exports = (test) => {
   test('workings pad is left out of the times tables check', async ({ open, url }) => {
     const page = await open();
     await H.load(page, url);
-    await H.goNav(page, 'Times tables check');
+    await H.goMtc(page);
     await page.click('#mtcPractice');
     await page.waitForSelector('.mtc-q');
     assert.strictEqual(await page.locator('#workBtn, #padCanvas').count(), 0);

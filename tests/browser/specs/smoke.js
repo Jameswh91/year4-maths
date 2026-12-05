@@ -27,7 +27,7 @@ module.exports = (test) => {
   test('every menu screen opens without errors or placeholder text', async ({ open, url }) => {
     const page = await open();
     await H.load(page, url);
-    for (const label of ['Find my gaps', 'Times tables check', 'Trophies', 'Parent view', 'Home']) {
+    for (const label of ['Find my gaps', 'Times tables', 'Trophies', 'Parent view', 'Home']) {
       await H.goNav(page, label);
       await page.waitForFunction(() => document.querySelector('#app h1, #app h2'));
       const body = await H.text(page, '#app');

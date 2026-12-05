@@ -47,13 +47,14 @@
       if (Array.isArray(raw.mtc.history)) raw.mtc.history.slice(-40).forEach((h) => {
         if (!isObj(h)) return;
         const total = int(h.total, 0, 100, 0);
-        p.mtc.history.push({ ts: int(h.ts, 0, 4102444800000, 0), mode: h.mode === 'timed' ? 'timed' : 'practice', focus: !!h.focus, score: Math.min(total, int(h.score, 0, 100, 0)), total });
+        p.mtc.history.push({ ts: int(h.ts, 0, 4102444800000, 0), mode: h.mode === 'timed' ? 'timed' : 'practice', focus: !!h.focus, go: !!h.go, score: Math.min(total, int(h.score, 0, 100, 0)), total });
       });
       if (isObj(raw.mtc.facts)) Object.keys(raw.mtc.facts).slice(0, 200).forEach((k) => {
         const f = raw.mtc.facts[k];
         if (!/^\d{1,2}x\d{1,2}$/.test(k) || !isObj(f)) return;
         const n = int(f.n, 0, 100000, 0);
         p.mtc.facts[k] = { n, c: Math.min(n, int(f.c, 0, 100000, 0)), recent: bits(f.recent, 6) };
+        if (Array.isArray(f.t)) p.mtc.facts[k].t = f.t.slice(-5).map((x) => int(x, 300, 20000, 20000)); // how long her last right answers took
       });
     }
     p.term = TERMS.indexOf(raw.term) !== -1 ? raw.term : 'auto';

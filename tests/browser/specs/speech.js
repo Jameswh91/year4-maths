@@ -86,7 +86,7 @@ module.exports = (test) => {
     await page.click('#listenBtn');
     assert.strictEqual((await said(page)).length, 1);
     await page.click('#quit');
-    await H.goNav(page, 'Times tables check');
+    await H.goMtc(page);
     await page.click('#mtcTimed');
     await page.waitForSelector('#a, .mtc');
     assert.strictEqual(await page.locator('#listenBtn').count(), 0, 'no read aloud in the timed check');

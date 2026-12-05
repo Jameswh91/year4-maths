@@ -125,8 +125,12 @@ async function text(page, sel) { return (await page.locator(sel).first().innerTe
 async function nameIs(page, name) {
   await page.fill('#nm', name);
   await page.click('#nameForm button[type=submit]');
+  await page.click('#charStart'); // a new learner makes her character first
   await page.waitForSelector('.welcome h1:has-text("Hi ' + name + '")');
 }
+
+/* Open the 25-question check: Times tables in the menu, then its Times tables check button */
+async function goMtc(page) { await goNav(page, 'Times tables'); await page.click('#checkGo'); await page.waitForSelector('#mtcPractice'); }
 
 /* Is the sidebar actually on screen? (On a phone it slides in from the left, so "visible" in the DOM is not enough.) */
 async function navShown(page) {
@@ -200,4 +204,4 @@ function lowContrast(page) {
 /* Anything the app wrote into the page that looks like a bug rather than content */
 const BAD_TEXT = /\bundefined\b|\bNaN\b|\[object |\bnull\b|Infinity/;
 
-module.exports = { START_TIME, SEED, openPage, load, reload, currentQuestion, wrongFor, answer, playRound, text, nameIs, navShown, goNav, goLearners, allSkills, seedDB, lowContrast, BAD_TEXT };
+module.exports = { START_TIME, SEED, openPage, load, reload, currentQuestion, wrongFor, answer, playRound, text, nameIs, navShown, goNav, goMtc, goLearners, allSkills, seedDB, lowContrast, BAD_TEXT };
