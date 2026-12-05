@@ -439,19 +439,23 @@
   /* Called when a round is finished: logs the day, awards stars and any new badges */
   function reward(ctx) {
     const key = RW.dayKey(new Date());
-    const firstToday = !store.days[key];
-    store.days[key] = (store.days[key] || 0) + 1;
+    store.days[key] = (store.days[key] || 0) + 1; // turning up still counts for the day streak
+    const firstToday = store.days[key] === 1;
     const n = ctx.stars != null ? ctx.stars : RW.starsFor(ctx.score, ctx.total);
+    const streak = RW.dayStreak(store.days, new Date());
+    // under half right earns no stars, coins or badges, so answering at random for the rewards does not pay
+    if (n < 1) { save(); return { stars: 0, below: true, fresh: [], streak, coins: 0, coinParts: [] }; }
     store.stars += n;
     const fresh = RW.evaluate(store, ctx);
-    const streak = RW.dayStreak(store.days, new Date());
-    // coins are for finishing a round (never per answer, so rushing does not pay)
+    // coins are for finishing a round well enough to earn a star (never per answer, so rushing does not pay)
     const coins = M.avatar.coinsFor({ stars: n, badges: fresh.length, recovered: ctx.recovered, firstToday, streak });
     M.avatar.award(store, coins.total);
     save();
     return { stars: n, fresh, streak, coins: coins.total, coinParts: coins.parts };
   }
-  const rewardHTML = (r) => `
+  const rewardHTML = (r) => r.below ? `
+    ${r.streak >= 2 ? `<p><span class="chip streakchip">${ico('flame', 14)} ${r.streak} days in a row</span></p>` : ''}
+    <p class="noreward"><b>No stars or coins this time.</b><br><small class="muted">Get at least half of a round right to earn them. This round still counted for your levels.</small></p>` : `
     <div class="stars" role="img" aria-label="${r.stars} out of 3 stars">${[1, 2, 3].map((i) => `<span class="star${i <= r.stars ? ' on' : ''}" style="animation-delay:${0.25 + i * 0.18}s">${ico('star', 40)}</span>`).join('')}</div>
     ${r.streak >= 2 ? `<p><span class="chip streakchip">${ico('flame', 14)} ${r.streak} days in a row</span></p>` : ''}
     <p class="coinline"><span class="chip coinchip">${ico('coin', 14)} +${r.coins} coins</span><br><small class="muted">${r.coinParts.map((x) => x.coins + ' for ' + x.label).join(' + ')}</small></p>
@@ -808,14 +812,38 @@
   const PRAISE = ['Brilliant!', 'Spot on!', 'Great work!', 'Nice one!', 'Correct!', 'Yes!', 'Superb!'];
   const TRY = ['Not quite.', 'Nearly!', 'Good try.', 'Have another look.'];
 
+  /* An answer written in a way we cannot read (no am/pm, a wrong unit, letters in a number) is not a maths mistake. Ask her to
+     look again instead of marking it wrong: twice for a format or am/pm slip, once for a unit, then it is marked as typed.
+     Returns true or false, or null when she was asked to try again (the caller must stop and record nothing). */
+  const NUDGES = { ampm: 2, format: 2, unit: 1 };
+  function markOrNudge(q, val, input) {
+    const m = M.mark(q, val);
+    if (!m.retry) return m.ok;
+    q.nudged = q.nudged || {};
+    if ((q.nudged[m.retry] || 0) >= NUDGES[m.retry]) return false;
+    q.nudged[m.retry] = (q.nudged[m.retry] || 0) + 1;
+    const host = input.closest('form') || input.parentNode;
+    let el = host.querySelector('.nudge');
+    if (!el) {
+      el = document.createElement('p'); el.className = 'nudge'; el.setAttribute('role', 'status'); host.appendChild(el);
+      input.addEventListener('input', () => { el.hidden = true; });
+    }
+    el.hidden = false; el.textContent = '';
+    setTimeout(() => { el.innerHTML = m.msg; }, 30); // after the element is in the page, so a screen reader reads it
+    input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus();
+    return null;
+  }
+
   function submitAnswer() {
     if (S.q.op && !S.opChoice) { const g = $app.querySelector('#opStep'); if (g) { g.classList.add('shake'); setTimeout(() => g.classList.remove('shake'), 350); } return; }
     const input = $app.querySelector('#a');
     const val = input.value.trim();
     if (!val) { input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus(); return; }
+    const calcOk = markOrNudge(S.q, val, input);
+    if (calcOk === null) return; // asked to write it differently: nothing is recorded yet
     if (SP) SP.stop(); // quiet once she has answered
     // a question with the operation step is right first time only if both parts are: the operation, then the calculation
-    const q = S.q, twin = !!S.isTwin, opOk = !q.op || S.opChoice.ok, calcOk = M.check(q, val), ok = opOk && calcOk;
+    const q = S.q, twin = !!S.isTwin, opOk = !q.op || S.opChoice.ok, ok = opOk && calcOk;
     S.answered = true;
     if (twin) {
       // a supported retry: kept apart from her first-try answers, so help cannot inflate her level or score
@@ -1761,7 +1789,8 @@
   function diagAnswer(unsure) {
     const input = $app.querySelector('#a'), val = input ? input.value.trim() : '';
     if (!unsure && !val) { input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus(); return; }
-    const ok = !unsure && M.check(DG.q, val);
+    const ok = unsure ? false : markOrNudge(DG.q, val, input);
+    if (ok === null) return;
     DG.hist.push({ lvl: DG.q.askLvl, ok });
     DG.asked++; if (ok) DG.correct++;
     diagNext();
@@ -1944,7 +1973,8 @@
       e.preventDefault();
       const input = $app.querySelector('#lA'), val = input.value.trim();
       if (!val) { input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus(); return; }
-      guidedResolve(M.check(q, val), 'answer');
+      const ok = markOrNudge(q, val, input);
+      if (ok !== null) guidedResolve(ok, 'answer');
     });
     onAll('.opbtn', 'click', (el) => guidedResolve(el.dataset.lop === q.op, 'answer', el.dataset.lop));
     if (!card.opOnly) mountPad(q, '#lA');
@@ -1981,7 +2011,8 @@
   function lessonCheck() {
     const input = $app.querySelector('#lA'), val = input.value.trim();
     if (!val) { input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus(); return; }
-    const ok = M.check(LS.cards[LS.c].q, val);
+    const ok = markOrNudge(LS.cards[LS.c].q, val, input);
+    if (ok === null) return;
     input.disabled = true; const chk = $app.querySelector('#lCheck'); if (chk) chk.classList.add('hide');
     lessonAfterTry(ok);
   }

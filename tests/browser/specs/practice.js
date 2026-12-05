@@ -82,12 +82,118 @@ module.exports = (test) => {
     assert.strictEqual(r.lvl, 1, 'getting the similar one right does not raise her level');
   });
 
+  /* Keep restarting a skill until its question suits the test */
+  async function openSkill(page, topic, skill, want) {
+    for (let i = 0; i < 40; i++) {
+      await page.click('.card[data-topic="' + topic + '"]');
+      await page.click('[data-skill="' + skill + '"]');
+      await page.waitForSelector('.qcard .prompt');
+      const q = await page.evaluate(() => { const q = window.__q; return { kind: q.kind, answer: q.answer, suffix: q.suffix || '', skill: q.skill }; });
+      if (want(q)) return q;
+      await page.click('#quit');
+      await page.waitForSelector('.welcome');
+    }
+    throw new Error('no suitable question turned up for ' + skill);
+  }
+
+  test('a wrong unit is sent back once, kindly, and then marked wrong; nothing is recorded for the first try', async ({ open, url }) => {
+    const page = await open();
+    await H.load(page, url);
+    const q = await openSkill(page, 'measure', 'ms-convert', (x) => x.suffix === 'm' || x.suffix === 'cm');
+    const wrongUnit = q.suffix === 'm' ? 'km' : 'm';
+    await page.fill('#a', q.answer + ' ' + wrongUnit);
+    await page.click('#check');
+    await page.waitForSelector('.nudge:not([hidden])');
+    await page.waitForFunction(() => /unit/i.test(document.querySelector('.nudge').textContent));
+    assert.strictEqual(await page.locator('#fb .fb').count(), 0, 'not marked');
+    assert.strictEqual(await page.getAttribute('.progress', 'aria-valuenow'), '0', 'the question is still the first');
+    assert.strictEqual((await me(page)).skills['ms-convert'], undefined, 'nothing recorded yet');
+    assert.strictEqual(await page.locator('#a').isDisabled(), false, 'she can type again');
+    // the same unit again is a real mistake
+    await page.click('#check');
+    await page.waitForSelector('#fb .fb.bad');
+    const r = (await me(page)).skills['ms-convert'];
+    assert.strictEqual(r.n, 1); assert.strictEqual(r.c, 0);
+  });
+
+  test('a wrong unit corrected on the second go is right first time', async ({ open, url }) => {
+    const page = await open();
+    await H.load(page, url);
+    const q = await openSkill(page, 'measure', 'ms-convert', (x) => x.suffix === 'm' || x.suffix === 'cm');
+    await page.fill('#a', q.answer + ' km');
+    await page.click('#check');
+    await page.waitForSelector('.nudge:not([hidden])');
+    await page.fill('#a', q.answer + ' ' + q.suffix);
+    await page.click('#check');
+    await page.waitForSelector('#fb .fb.ok');
+    const r = (await me(page)).skills['ms-convert'];
+    assert.strictEqual(r.n, 1); assert.strictEqual(r.c, 1, 'the slip did not cost her the first try');
+  });
+
+  test('a 12-hour time without am or pm is sent back, and a number question is not marked wrong for letters', async ({ open, url }) => {
+    const page = await open();
+    await H.load(page, url);
+    const q = await openSkill(page, 'measure', 'ms-duration', (x) => x.kind === 'time' && /(am|pm)$/i.test(x.answer));
+    await page.fill('#a', q.answer.replace(/\s*(am|pm)$/i, ''));
+    await page.click('#check');
+    await page.waitForSelector('.nudge:not([hidden])');
+    await page.waitForFunction(() => /am|pm/i.test(document.querySelector('.nudge').textContent));
+    assert.strictEqual(await page.locator('#fb .fb').count(), 0, 'not marked wrong');
+    await page.fill('#a', q.answer);
+    await page.click('#check');
+    await page.waitForSelector('#fb .fb.ok');
+    assert.strictEqual(await page.locator('.nudge:not([hidden])').count(), 0, 'the note is gone once she is right');
+    await page.click('#quit');
+    const n = await openSkill(page, 'place', 'pv-round', (x) => x.kind === 'number');
+    await page.fill('#a', 'lots');
+    await page.click('#check');
+    await page.waitForSelector('.nudge:not([hidden])');
+    assert.strictEqual(await page.locator('#fb .fb').count(), 0);
+    assert.strictEqual((await me(page)).skills[n.skill], undefined);
+  });
+
+  test('coordinates typed without brackets or a comma are accepted', async ({ open, url }) => {
+    const page = await open();
+    await H.load(page, url);
+    const q = await openSkill(page, 'geometry', 'ge-coords', (x) => x.kind === 'coords');
+    await page.fill('#a', q.answer.replace(/[(),]/g, ' ').replace(/\s+/g, ' ').trim());
+    await page.click('#check');
+    await page.waitForSelector('#fb .fb.ok');
+  });
+
+  test('a round answered at random earns no stars, coins or badge; half right earns a star; it all still counts as practice', async ({ open, url }) => {
+    const page = await open();
+    await H.load(page, url);
+    await page.click('.card[data-topic="place"]');
+    await page.click('#go');
+    await H.playRound(page, Array(10).fill(false));
+    const body = await H.text(page, '.result');
+    assert.match(body, /No stars or coins this time/);
+    assert.match(body, /at least half/);
+    assert.strictEqual(await page.locator('.result .coinline, .result .stars, .result .newbadge').count(), 0);
+    let p = await me(page);
+    assert.strictEqual(p.stars, 0); assert.strictEqual(p.coins, 0); assert.deepStrictEqual(p.badges, {});
+    assert.strictEqual(p.sessions.length, 1, 'the round is still recorded');
+    assert.ok(Object.values(p.skills).some((r) => r.n > 0), 'and the answers still move her levels');
+    // 4 of 10 is still under the line, 5 of 10 is over it
+    await page.click('#again');
+    await H.playRound(page, [true, true, true, true, false, false, false, false, false, false]);
+    assert.match(await H.text(page, '.result'), /No stars or coins this time/);
+    await page.click('#again');
+    await H.playRound(page, [true, true, true, true, true, false, false, false, false, false]);
+    assert.strictEqual(await page.locator('.result .star.on').count(), 1, 'one star for half right');
+    p = await me(page);
+    assert.strictEqual(p.stars, 1);
+    assert.ok(p.coins >= 10, 'coins for the star, saw ' + p.coins);
+    assert.ok(p.badges['first-steps'], 'the first round that earned something is the first step');
+  });
+
   test('a finished round lists mistakes and similar questions separately', async ({ open, url }) => {
     const page = await open();
     await H.load(page, url);
     await page.click('.card[data-topic="place"]');
     await page.click('#go');
-    await H.answer(page, false);
+    const missed = await H.answer(page, false);
     await page.click('#twinBtn');
     await H.answer(page, true);
     await page.click('#next');
@@ -96,7 +202,7 @@ module.exports = (test) => {
     const body = await H.text(page, '#app');
     assert.match(body, /Have another look at these/);
     assert.match(body, /After a worked example/);
-    assert.match(body, /You typed: zzz/);
+    assert.ok(body.includes('You typed: ' + H.wrongFor(missed)), 'shows what she typed');
   });
 
   test('Skip after a mistake carries straight on', async ({ open, url }) => {

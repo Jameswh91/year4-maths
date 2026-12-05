@@ -32,7 +32,7 @@ module.exports = (test) => {
     assert.strictEqual(await coinsOnScreen(page), p.coins);
   });
 
-  test('coins: a wrong-heavy round still earns something (finishing counts), and an unfinished round earns nothing', async ({ open, url }) => {
+  test('coins: a round with half or more right earns coins, a round under half earns none, and an unfinished round earns nothing', async ({ open, url }) => {
     const page = await open();
     await H.load(page, url);
     await H.nameIs(page, 'Raya');
@@ -45,9 +45,12 @@ module.exports = (test) => {
     assert.strictEqual((await me(page)).coins, 0, 'quitting early earns no coins');
     await page.click('.card[data-topic="place"]');
     await page.click('#go');
-    await H.playRound(page, [false, false, false, false, false, false, false, false, false, false]);
+    await H.playRound(page, [true, true, true, true, false, false, false, false, false, false]);
+    assert.strictEqual((await me(page)).coins, 0, 'under half right: no coins, so answering at random does not pay');
+    await page.click('#again');
+    await H.playRound(page, [true, true, true, true, true, false, false, false, false, false]);
     const p = await me(page);
-    assert.ok(p.coins >= 10, 'finishing counts: at least 10 coins, saw ' + p.coins);
+    assert.ok(p.coins >= 10, 'half right earns a star and its coins: at least 10, saw ' + p.coins);
   });
 
   test('shop: try before you buy; spending only happens on Buy; it is worn, saved and survives a reload', async ({ open, url }) => {

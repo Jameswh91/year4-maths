@@ -112,9 +112,11 @@
   };
 
   /* ---------- coins ---------- */
-  /* 5 for finishing + 5 per star, then small bonuses. Returns { total, parts: [{label, coins}] } */
+  /* 5 for finishing + 5 per star, then small bonuses. A round with no stars (under half right) earns no coins at all.
+     Returns { total, parts: [{label, coins}] } */
   A.coinsFor = function (o) {
-    const stars = Math.max(1, Math.min(3, o.stars || 1)), parts = [{ label: 'finishing the round', coins: 5 }, { label: stars + (stars === 1 ? ' star' : ' stars'), coins: 5 * stars }];
+    if (!(o.stars >= 1)) return { total: 0, parts: [] };
+    const stars = Math.min(3, Math.round(o.stars)), parts = [{ label: 'finishing the round', coins: 5 }, { label: stars + (stars === 1 ? ' star' : ' stars'), coins: 5 * stars }];
     if (o.badges) parts.push({ label: o.badges === 1 ? 'a new badge' : o.badges + ' new badges', coins: 10 * o.badges });
     if (o.recovered) parts.push({ label: 'bouncing back', coins: 5 });
     if (o.firstToday && o.streak >= 2) parts.push({ label: 'a ' + o.streak + ' day streak', coins: 5 });
