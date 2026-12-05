@@ -49,7 +49,7 @@ CI: accessibility checks (axe), flake retries with a job summary, a smoke test o
 
 ## Motivation and praise
 
-- **Celebrations:** confetti for perfect rounds, new badges and level-ups.
+- **Celebrations, next:** a cheer during practice at the moment of a level-up (today it comes on the results screen).
 - **A friendly mascot** (a tiger was suggested) that cheers and encourages, e.g. after a bounce-back. The art should be swappable.
 - **Points that build into named levels,** rewarding effort and milestones rather than every answer.
 - **Optional sound and a celebration setting** so it can be calmed down. Reduced-motion is already respected.
@@ -68,6 +68,7 @@ CI: accessibility checks (axe), flake retries with a job summary, a smoke test o
 
 ## Done
 
+- Celebrations: confetti on the results screen for a perfect round (big), a new badge (medium) and a level-up (small, with the level chip popping in); a check-up is only cheered for a new badge. Decoration only (hidden from screen readers, never takes a tap), not drawn under reduced motion, and a Celebrations On/Calm setting in Parent view > Settings > Appearance. **Not built:** sound; a cheer in the middle of a round; a different cheer per badge
 - Weekly parent summary: a "This week" card in the Parent view (last 7 days against the 7 before, what clicked, times tables, one thing to try together with an idea away from the screen), Copy as text for pasting into a message, and a one-page print. **Open:** the 16 offline ideas (two per topic) need a teacher's or parent's eye; ideas per skill rather than per topic; remembering last week's idea so it is not repeated; a "goal for next week" chosen together
 - Times tables map and 2-minute go: a 2 to 12 map coloured by how fast right answers are (wrong answers never change a colour), a two-minute round weighted to the facts she is still learning, speed kept in the existing per-fact record and in backups, the same map in the Parent view with the exact thresholds and a June note for the parent. The 25-question check moved one tap inside the Times tables page. **Ideas not built:** tap a row or column to practise just that table; a goal such as "turn five more squares green this week"; counting 1 × facts and division facts on the map
 - Child-facing UI pass (from a general review: "a tidy dashboard for an adult"): the home screen has one big button (Today's practice, or Find my gaps on a brand-new profile) with the other modes under "More ways to play"; topic cards and the welcome lost their explanations; a skill on a topic page says New, Getting there or Got it (no percentages, levels or red; the Parent view keeps the numbers); the question is bigger on laptop screens; a new learner makes her character straight after entering her name (skippable); "1 stars" fixed. **Still open from that review:** a 12 × 12 times tables map, number lines, mixed numbers and improper fractions, fractions beyond one whole, hands-on questions (drag, tap, set the clock), and mini-lessons for the other 42 skills

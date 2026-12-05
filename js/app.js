@@ -46,6 +46,7 @@
   let db = loadDB();
   let store = db.profiles[db.current]; // the current learner's progress
   const SP = M.speech && M.speech.supported() ? M.speech : null; // read aloud (the device's own voice), or nothing if it has none
+  const CE = M.celebrate || null;     // confetti for the big moments (decoration; see js/celebrate.js)
   const TH = window.Y4Theme || { apply() {}, resolved: () => 'light', THEMES: [], SIZES: [], FONTS: [] };
   const prefs = db.prefs;              // device settings shared by every learner
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* ignore */ } }
@@ -467,6 +468,12 @@
     <p class="coinline"><span class="chip coinchip">${ico('coin', 14)} +${r.coins} coins</span><br><small class="muted">${r.coinParts.map((x) => x.coins + ' for ' + x.label).join(' + ')}</small></p>
     ${r.fresh.map((b) => `<div class="newbadge"><span class="bi">${b.icon}</span><div><b>New badge: ${esc(b.name)}</b><br><small>${esc(b.desc)}</small></div></div>`).join('')}
     <p><button class="btn ghost small" data-shop>${ico('shirt', 16)}Spend my coins</button></p>`;
+  /* A cheer for a perfect round, a new badge or a level-up. Switched off by Calm in Parent view, and by reduced motion. */
+  function celebrate(rw, e) {
+    if (!CE || prefs.celebrate === 'off') return;
+    const kind = CE.kind({ score: e.score, total: e.total, fresh: rw.fresh.length, ups: e.ups, noPerfect: e.noPerfect });
+    if (kind) CE.burst(kind);
+  }
   const calendarHTML = (n) => `<div class="cal" role="img" aria-label="Days practised in the last ${n} days">${RW.recentDays(store.days, n).map((d) =>
     `<span class="calday"><i class="${d.on ? 'on' : ''}${d.today ? ' today' : ''}" data-tip="${d.key}"></i><small>${d.label}</small></span>`).join('')}</div>`;
   const badgeCount = () => Object.keys(store.badges).length;
@@ -959,6 +966,7 @@
     S.results.forEach((r) => { (bySkill[r.skill] = bySkill[r.skill] || { ok: 0, n: 0 }); bySkill[r.skill].n++; if (r.ok) bySkill[r.skill].ok++; });
     const pool = S.pool, label = S.label, opts = S.opts, supported = S.supported.slice();
     const entered = events.filter((e) => e.type === 'entered'), checked = events.filter((e) => e.type !== 'entered');
+    const total = S.total;
     screen = { name: 'results' };
     set(`
       <section class="panel result">
@@ -967,7 +975,7 @@
         <h2>${msg}</h2>
         ${rewardHTML(rw)}
         <p class="muted">Best streak: <b>${S.best}</b> in a row</p>
-        ${ups.map((c) => `<span class="chip">Level ${c.lvl}: ${esc(SK[c.id].skill.name)}</span>`).join('')}
+        ${ups.map((c) => `<span class="chip lvlup">Level ${c.lvl}: ${esc(SK[c.id].skill.name)}</span>`).join('')}
         <div class="cta-row center">
           <button class="btn big" id="again">Practise again</button>
           <button class="btn big ghost" id="home">All topics</button></div>
@@ -981,6 +989,7 @@
       <section class="panel"><h2 class="ptitle">How each skill went</h2><ul class="review">${Object.keys(bySkill).map((id) =>
         `<li><span class="mark ${bySkill[id].ok === bySkill[id].n ? 'y' : bySkill[id].ok ? 'a' : 'n'}">${bySkill[id].ok === bySkill[id].n ? ico('check', 16) : bySkill[id].ok ? '~' : ico('close', 16)}</span><div>${esc(SK[id].skill.name)} <small>· ${bySkill[id].ok}/${bySkill[id].n}</small></div></li>`).join('')}</ul></section>`);
     S = null;
+    celebrate(rw, { score, total, ups: ups.length });
     on('#again', 'click', () => start(label, pool, opts));
     on('#home', 'click', home);
   }
@@ -1682,6 +1691,7 @@
     ['theme', 'auto', 'Colour', [['auto', 'Automatic', 'follows this device'], ['light', 'Light', ''], ['dark', 'Dark', 'easier on the eyes in the evening']]],
     ['textSize', 'normal', 'Text size', [['normal', 'Normal', ''], ['large', 'Large', ''], ['larger', 'Larger', '']]],
     ['font', 'default', 'Font', [['default', 'Standard', ''], ['readable', 'Easy-read', 'clearer letter shapes']]],
+    ['celebrate', 'on', 'Celebrations', [['on', 'On', 'confetti for big moments'], ['off', 'Calm', 'no confetti']]],
     ['readAuto', 'off', 'Read every question aloud', [['off', 'Off', 'tap Listen to hear one'], ['on', 'On', 'as each question appears']], 'speech'],
     ['readSpeed', 'normal', 'Speaking speed', [['normal', 'Normal', ''], ['slow', 'Slower', '']], 'speech'],
   ].filter((r) => r[4] !== 'speech' || SP);
@@ -2032,6 +2042,7 @@
         ${next ? `<button class="btn big ${topicFocus.length ? 'ghost' : ''}" id="dgNext">Next check-up: ${esc(next.title)}${ico('arrow', 18)}</button>` : ''}
         <button class="btn big ghost" id="dgHub">All check-ups</button></div>`);
     on('#dgPractice', 'click', () => start('Practise: ' + t.title, topicFocus));
+    celebrate(rw, { noPerfect: true }); // a check-up is a map, not a score: only a new badge is cheered
     on('#dgLearn', 'click', () => lessonStart(lessonIds, topicFocus, 'Practise: ' + t.title));
     on('#dgNext', 'click', () => diagStart(next.id, false));
     on('#dgHub', 'click', diagHub);
@@ -2366,6 +2377,7 @@
         <div class="cta-row center"><button class="btn big" id="again">Go again</button><button class="btn big ghost" id="home">My map</button></div>
       </section>
       <section class="panel"><h2 class="ptitle">My map</h2>${tableMap(up)}${mapLegend()}${nUp ? '<p class="hint">Squares with a blue outline moved up.</p>' : ''}</section>`);
+    celebrate(rw, { score, total, noPerfect: true }); // a 2-minute go has no fixed length, so "everything right" is not a perfect round
     on('#again', 'click', goStart);
     on('#home', 'click', tablesView);
   }
@@ -2490,6 +2502,7 @@
       </section>
       ${wrong.length ? `<section class="panel"><h2 class="ptitle">Have another look at these</h2><div class="chips">${wrong.map((r) =>
         `<span class="rchip n">${r.q.a} × ${r.q.b} = <b>${r.q.answer}</b><small>${r.given ? ' (you typed ' + esc(r.given) + ')' : ' (no answer)'}</small></span>`).join('')}</div></section>` : ''}`);
+    celebrate(rw, { score, total });
     on('#again', 'click', () => (focus ? mtcStart('practice', tricky.slice(0, 10)) : mtcStart(mode)));
     on('#tricky', 'click', () => mtcStart('practice', tricky.slice(0, 10)));
     on('#home', 'click', home);
