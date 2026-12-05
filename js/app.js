@@ -474,7 +474,8 @@
     <p class="coinline"><span class="chip coinchip">${ico('coin', 14)} +${r.coins} coins</span><br><small class="muted">${r.coinParts.map((x) => x.coins + ' for ' + x.label).join(' + ')}</small></p>
     ${r.fresh.map((b) => `<div class="newbadge"><span class="bi">${b.icon}</span><div><b>New badge: ${esc(b.name)}</b><br><small>${esc(b.desc)}</small></div></div>`).join('')}
     ${r.rankUp ? rankUpHTML(r.rankUp) : ''}
-    <p><button class="btn ghost small" data-shop>${ico('shirt', 16)}Spend my coins</button></p>`;
+    ${goalResult()}
+    <p><button class="btn ghost small" data-shop>${ico('shirt', 16)}${AV.goalInfo(store) && AV.goalInfo(store).ready ? 'Buy it' : 'Spend my coins'}</button></p>`;
   /* A new rank: shown once, on the results screen of the round that crossed the line */
   const rankUpHTML = (k) => `<div class="rankup" role="status"><span class="bi" aria-hidden="true">${k.icon}</span><div><b>New rank: ${esc(k.name)}!</b><br><small>${k.max ? 'You have reached the top rank.' : esc(k.next.name) + ' is next, ' + plural(k.next.at - k.at, 'coin') + ' away.'}</small></div></div>`;
   /* Where she is on the ladder: used on the home screen, Trophies and the Parent view */
@@ -522,6 +523,29 @@
   const AV = M.avatar;
   let shopUI = { tab: 'hat', pick: null, msg: '', first: false };
   const coinAmt = (n) => `<span class="coinamt">${ico('coin', 15)}<b>${n}</b></span>`;
+  /* ---------- saving goal: one thing to save up for, with a bar (see A.setGoal in js/avatar.js) ---------- */
+  const goalWords = (g) => g.ready ? 'You have enough to buy it!' : plural(g.need, 'more coin') + ' to go';
+  /* In the shop: what she is saving for, how far along, and a way in (or out) */
+  function goalCard() {
+    const g = AV.goalInfo(store);
+    if (!g) return '';
+    const thumb = JSON.parse(JSON.stringify(store.avatar)); thumb.worn[g.item.slot] = g.item.id;
+    return `<div class="goalcard" id="goalCard"><span class="thumb" aria-hidden="true">${AV.render(thumb, { crop: g.item.slot, hidden: true })}</span>
+      <div class="gbody"><p class="gname"><b>Saving for: ${esc(g.item.name)}</b></p>
+        <p class="gnum">${g.have} of ${g.price} coins · ${goalWords(g)}</p>
+        <div class="meter" aria-hidden="true"><i style="width:${g.pct}%"></i></div></div>
+      <button type="button" class="btn ghost small" id="goalSee">See it</button></div>`;
+  }
+  /* On the home screen: the same, as one tap into the shop at that item */
+  function goalBar() {
+    const g = AV.goalInfo(store);
+    if (!g) return '';
+    return `<button type="button" class="goalbar" id="goalGo"><span class="gico" aria-hidden="true">${ico('target', 22)}</span>
+      <span class="gbody"><span class="gname"><b>Saving for: ${esc(g.item.name)}</b> <span class="gnum">${g.have} of ${g.price} coins</span></span>
+        <span class="meter" aria-hidden="true"><i style="width:${g.pct}%"></i></span></span></button>`;
+  }
+  /* On the results screen, right under the coins she has just earned */
+  const goalResult = () => { const g = AV.goalInfo(store); return g ? `<p class="goalline" id="goalResult">${ico('target', 15)} ${g.ready ? `You have enough for the <b>${esc(g.item.name)}</b>!` : `<b>${plural(g.need, 'coin')}</b> to go for the <b>${esc(g.item.name)}</b>.`}</p>` : ''; };
   /* opts.first: she has just entered her name, so make the character before anything else (just the free "Me" look, and a way to skip) */
   function shop(opts) {
     stopMtc();
@@ -529,6 +553,8 @@
     shopUI.pick = null; shopUI.msg = '';
     shopUI.first = !!(opts && opts.first);
     if (shopUI.first) shopUI.tab = 'me';
+    const want = opts && opts.pick ? AV.item(opts.pick) : null; // from her saving goal: open on that item
+    if (want) { shopUI.tab = want.slot; shopUI.pick = want.id; }
     set(shopUI.first ? `
       ${pageHead(ico('shirt', 26), 'Make your character', 'Pick how you look. You can change it any time.', '#f59f00')}
       <div id="shopRoot"></div>
@@ -541,7 +567,7 @@
     on('#charSkip', 'click', home);
     const root = $app.querySelector('#shopRoot');
     root.addEventListener('click', (e) => {
-      const t = e.target.closest('[data-tab],[data-item],[data-skin],[data-hair],[data-style],[data-face],[data-body],#shopBuy,#shopWear,#shopOff');
+      const t = e.target.closest('[data-tab],[data-item],[data-skin],[data-hair],[data-style],[data-face],[data-body],#shopBuy,#shopWear,#shopOff,#shopGoal,#shopGoalStop,#goalSee');
       if (!t) return;
       if (t.dataset.tab) { shopUI.tab = t.dataset.tab; shopUI.pick = null; shopUI.msg = ''; paintShop(`[data-tab="${t.dataset.tab}"]`); return; }
       if (t.dataset.item) { shopUI.pick = shopUI.pick === t.dataset.item ? null : t.dataset.item; shopUI.msg = ''; paintShop(`[data-item="${t.dataset.item}"]`); return; }
@@ -554,6 +580,12 @@
         shopUI.pick = null; save(); renderNav(); paintShop(`[data-item="${it.id}"]`);
       } else if (t.id === 'shopWear' && it) {
         AV.wear(store, it.id); shopUI.msg = `You are wearing the ${it.name}.`; shopUI.pick = null; save(); paintShop(`[data-item="${it.id}"]`);
+      } else if (t.id === 'shopGoal' && it) {
+        AV.setGoal(store, it.id); shopUI.msg = `Saving up for the ${it.name}.`; shopUI.pick = null; save(); paintShop(`[data-item="${it.id}"]`);
+      } else if (t.id === 'shopGoalStop') {
+        AV.clearGoal(store); shopUI.msg = 'Stopped saving for that.'; shopUI.pick = null; save(); paintShop(`[data-tab="${shopUI.tab}"]`);
+      } else if (t.id === 'goalSee') {
+        const g = AV.goalInfo(store); if (g) { shopUI.tab = g.item.slot; shopUI.pick = g.item.id; shopUI.msg = ''; paintShop(`[data-item="${g.item.id}"]`); }
       } else if (t.id === 'shopOff') {
         const slot = shopUI.tab; AV.takeOff(store, slot); shopUI.msg = 'Taken off.'; shopUI.pick = null; save(); paintShop(`[data-tab="${slot}"]`);
       }
@@ -576,7 +608,8 @@
         ? `<p class="muted">You are wearing this.</p>${AV.slot(pick.slot).optional ? '<button class="btn ghost" id="shopOff">Take it off</button>' : ''}`
         : owned ? '<button class="btn good" id="shopWear">Wear it</button>'
         : need <= 0 ? `<p class="muted">Just trying it on. Happy with it?</p><button class="btn good" id="shopBuy">Buy for ${pick.price} coins</button>`
-        : `<p class="muted">Just trying it on. You need <b>${need}</b> more coin${need === 1 ? '' : 's'}: finish a round to earn some.</p>`);
+        : av.goal === pick.id ? `<p class="muted">You are saving up for this. You need <b>${need}</b> more coin${need === 1 ? '' : 's'}.</p><button class="link" id="shopGoalStop">Stop saving for this</button>`
+        : `<p class="muted">Just trying it on. You need <b>${need}</b> more coin${need === 1 ? '' : 's'}: finish a round to earn some.</p><button class="btn ghost" id="shopGoal">${ico('target', 18)}Save up for this</button>`);
     } else if (shopUI.msg) {
       act = `<p class="boughtmsg"><b>${esc(shopUI.msg)}</b></p>`;
     } else {
@@ -614,6 +647,7 @@
             <div class="shopact" aria-live="polite">${act}</div>
           </div>
         </div>
+        ${shopUI.first ? '' : goalCard()}
         ${shopUI.first ? '' : `<div class="shoptabs" role="group" aria-label="What to change">${tabs.map((s) => `<button class="shoptab${s.id === tab ? ' on' : ''}" data-tab="${s.id}" aria-pressed="${s.id === tab}"><span aria-hidden="true">${s.icon}</span>${s.label}</button>`).join('')}</div>`}
         ${body}
       </section>
@@ -624,6 +658,7 @@
   function coinsLine() {
     return `<div class="panel" id="coinsPanel"><h2 class="ptitle">Coins</h2>
       <p><b>${store.earned}</b> coins earned · <b>${AV.spent(store.avatar)}</b> spent in the shop · <b>${store.coins}</b> saved</p>
+      ${AV.goalInfo(store) ? `<p id="goalLine">Saving for: <b>${esc(AV.goalInfo(store).item.name)}</b> (${AV.goalInfo(store).have} of ${AV.goalInfo(store).price} coins)</p>` : ''}
       <p id="rankLine">Rank: <b>${esc(rankNow().name)}</b> (${rankNow().n} of ${RK.RANKS.length})${rankNow().max ? '' : '. ' + esc(rankLine(rankNow())) + '.'}</p>
       ${how('<p>Her rank (Spark up to Legend) goes up with the coins earned in total, so spending coins never lowers it. It is different from a skill\'s Level 1 to 3, which is how hard its questions are.</p><p>Coins are earned for finishing a round (more for more stars, plus small bonuses for a new badge, bouncing back and practising days in a row), never per answer, so rushing or guessing earns nothing extra. They never change the questions or her level.</p>')}</div>`;
   }
@@ -668,6 +703,7 @@
         ? `<button class="hero" id="diagGo"><span class="tile">${ico('search', 30)}</span><span class="htext"><b>Find my gaps</b><small>Start here</small></span><span class="hgo" aria-hidden="true">${ico('play', 26)}</span></button>`
         : `<button class="hero" id="todayGo"><span class="tile">${ico('history', 30)}</span><span class="htext"><b>Today's practice</b><small>${dueNow.length ? plural(dueNow.length, 'skill') + ' to review' : 'A quick mix of questions'}</small></span><span class="hgo" aria-hidden="true">${ico('play', 26)}</span></button>`}
       ${rankBar()}
+      ${goalBar()}
       <section class="rewardbar" aria-label="Your progress">
         <div class="stat"><span class="si gold">${ico('star', 20)}</span><span><b>${store.stars}</b> star${store.stars === 1 ? '' : 's'}</span></div>
         <div class="stat"><span class="si coin">${ico('coin', 20)}</span><span><b>${store.coins}</b> coins</span></div>
@@ -687,7 +723,8 @@
       ${term ? `<p class="note">${ico('pin', 14, 'inline')} <b>${SC.terms[term].label}</b> topics are marked. <button class="link" id="termChange">Change</button></p>` : ''}
       <h2 class="section">Topics</h2>
       <div class="grid">${cards}</div>`);
-    on('#meGo', 'click', shop);
+    on('#meGo', 'click', () => shop());
+    on('#goalGo', 'click', () => { const g = AV.goalInfo(store); shop(g ? { pick: g.item.id } : undefined); });
     on('#nameForm', 'submit', (e) => { e.preventDefault(); store.name = $app.querySelector('#nm').value.trim(); save(); shop({ first: true }); });
     on('#skipName', 'click', () => { store.name = ''; save(); shop({ first: true }); });
     on('#mixed', 'click', goMixed);

@@ -89,7 +89,7 @@
   A.slot = (id) => A.SLOTS.filter((s) => s.id === id)[0];
 
   /* ---------- state: what she owns and wears ---------- */
-  A.blank = () => ({ look: { skin: 1, hair: 1, style: 0, face: 0, body: 1 }, owned: [], worn: { hat: null, glasses: null, top: 'top-blue', bottoms: 'bt-jeans', shoes: 'sh-train', bg: 'bg-sky' } });
+  A.blank = () => ({ look: { skin: 1, hair: 1, style: 0, face: 0, body: 1 }, owned: [], worn: { hat: null, glasses: null, top: 'top-blue', bottoms: 'bt-jeans', shoes: 'sh-train', bg: 'bg-sky' }, goal: null });
   const int = (v, lo, hi, d) => { v = Number(v); if (!Number.isFinite(v)) return d; return Math.min(hi, Math.max(lo, Math.round(v))); };
   const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   A.owns = (av, id) => { const it = A.item(id); return !!it && (it.price === 0 || av.owned.indexOf(id) !== -1); };
@@ -108,7 +108,28 @@
       const id = raw.worn[s.id], it = A.item(id);
       if (it && it.slot === s.id && A.owns(av, id)) av.worn[s.id] = id;
     });
+    // what she is saving up for: one item she does not own yet (anything else is dropped)
+    if (typeof raw.goal === 'string') { const g = A.item(raw.goal); if (g && g.price > 0 && av.owned.indexOf(g.id) === -1) av.goal = g.id; }
     return av;
+  };
+
+  /* ---------- saving goals ---------- */
+  /* One thing at a time to save up for. It is only a reminder and a progress bar: coins are never set aside, so she can still
+     spend them on something else, and the bar just goes back down. Buying the goal clears it. */
+  A.setGoal = function (p, id) {
+    const it = A.item(id);
+    if (!it || it.price <= 0) return { ok: false, reason: 'unknown' };
+    if (A.owns(p.avatar, id)) return { ok: false, reason: 'owned' };
+    p.avatar.goal = id;
+    return { ok: true };
+  };
+  A.clearGoal = (p) => { p.avatar.goal = null; };
+  /* Where she is on it: null with no goal, else { item, price, have (coins towards it), need (still to find), pct, ready } */
+  A.goalInfo = function (p) {
+    const it = p.avatar.goal ? A.item(p.avatar.goal) : null;
+    if (!it || A.owns(p.avatar, it.id)) return null;
+    const have = Math.min(p.coins, it.price);
+    return { item: it, price: it.price, have, need: it.price - have, pct: Math.floor((have / it.price) * 100), ready: p.coins >= it.price };
   };
 
   /* ---------- coins ---------- */
@@ -145,6 +166,7 @@
     if (p.coins < it.price) return { ok: false, reason: 'short', need: it.price - p.coins };
     p.coins -= it.price;
     p.avatar.owned.push(id);
+    if (p.avatar.goal === id) p.avatar.goal = null; // she got there
     p.avatar.worn[it.slot] = id;
     return { ok: true };
   };

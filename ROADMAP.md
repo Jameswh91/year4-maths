@@ -51,7 +51,7 @@ CI: a smoke test of the live site after each deploy (needs a Vercel protection-b
 
 - **Celebrations, next:** a cheer during practice at the moment of a level-up (today it comes on the results screen).
 - **A friendly mascot** (a tiger was suggested) that cheers and encourages, e.g. after a bounce-back. The art should be swappable.
-- **Shop: more to buy.** Seasonal items, pets, and a room. Possible goals to save towards (an item that unlocks after a streak).
+- **Shop: more to buy.** Seasonal items, pets, and a room (each needs new art, so show it before building). A goal that unlocks after a streak.
 
 ## Reach and accessibility
 
@@ -66,6 +66,7 @@ CI: a smoke test of the live site after each deploy (needs a Vercel protection-b
 
 ## Done
 
+- Saving goal: pick one item in the shop to save up for. A bar shows in the shop, on home (tap to open the shop on it), under the coins on results (with "You have enough" and a Buy it button) and in the Parent view. A reminder only: no coins are set aside, buying clears it, and it is kept in backups. **Not built:** a goal set from the home screen without opening the shop, a cheer when the goal is reached, and several goals at once
 - Ranks (the named levels): ten ranks from Spark to Legend, worked out from coins earned in total (so shopping never lowers it and guessing earns nothing), shown on home with a bar to the next, in the menu, as the whole ladder on Trophies, in the Parent view, the weekly summary and the report, and cheered once with the big confetti when a round crosses a line. Called ranks so they are not confused with a skill's Level 1 to 3. **Not built:** rank-linked unlocks in the shop, a different cheer per rank, and the mascot reacting to a new rank
 - CI hardening: axe-core accessibility checks over every main screen (light, dark, phone, a lesson, a check-up, results) that fail on any new problem, and it found and fixed progress bars with no name, two buttons whose names left out words shown on them, dimmed menu items too faint to read, and number pad keys named "seven" while showing "7". Flaky-test retries (one retry in CI) that keep the job green but name the test in a warning and a job summary and keep its first failure. **Not built:** a smoke test of the live site after each deploy (the site is behind Vercel login, so it needs a bypass secret), and a Playwright browser cache (needs a pinned `actions/cache`)
 - Read aloud, part two: Listen on the explanation after a wrong answer (the answer and the worked steps, in words, with the place value chart left out) and on every lesson page (idea, example with the steps shown so far, your turn and its hint, guided practice and its hints). On request only; "Read every question" still reads questions only. The wording check now runs over every explanation, worked step and lesson card, and found two things a voice would have said badly (arrows such as 749 → 750, and ½ ¼ ¾), now fixed for questions too

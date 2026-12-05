@@ -998,3 +998,19 @@ details.how[open] > summary::after { margin-top: 3px; transform: rotate(-135deg)
 
 .panel.danger { margin-top: 28px; border-color: var(--bad-line); }
 .panel.danger .ptitle { color: var(--bad-ink); }
+
+/* Saving goal: what she is saving up for, with a bar. In the shop (.goalcard), on the home screen (.goalbar) and on the results screen (.goalline). */
+.goalcard { display: flex; align-items: center; gap: 14px; background: var(--gold-soft); border: 1px solid var(--gold-line); border-radius: var(--radius-sm); padding: 10px 14px; margin: 0 0 14px; }
+.goalcard .thumb { flex: none; width: 64px; background: var(--surface); }
+.goalcard .gbody, .goalbar .gbody { flex: 1; min-width: 0; }
+.goalcard p { margin: 0 0 4px; }
+.goalcard .gnum { color: var(--ink-2); font-size: .92rem; }
+.goalbar { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--gold-soft); border: 1px solid var(--gold-line); border-radius: var(--radius); padding: 10px 16px; margin-bottom: 12px; color: var(--ink); font: inherit; cursor: pointer; }
+.goalbar:hover { border-color: var(--gold-ico); }
+.goalbar .gico { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); border: 1px solid var(--gold-line); color: var(--gold-ico); }
+.goalbar .gbody { display: flex; flex-direction: column; gap: 6px; }
+.goalbar .gname { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 12px; flex-wrap: wrap; }
+.goalbar .gnum { color: var(--ink-2); font-size: .92rem; }
+.goalcard .meter, .goalbar .meter { --c: var(--gold-ico); background: var(--surface); }
+.goalline { margin: 2px 0 8px; color: var(--ink-2); }
+.goalline .ico { color: var(--gold-ico); vertical-align: -2px; }
