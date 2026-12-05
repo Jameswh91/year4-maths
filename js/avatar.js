@@ -22,9 +22,10 @@
     { id: 'bottoms', label: 'Trousers and skirts', icon: '👖' },
     { id: 'shoes', label: 'Shoes', icon: '👟' },
     { id: 'bg', label: 'Backgrounds', icon: '🌄' },
+    { id: 'pet', label: 'Pets', icon: '🐾', optional: true },
   ];
   /* What part of the picture shows in a thumbnail: [x, y, width, height] of the 200 x 290 drawing */
-  A.CROP = { hat: [40, 0, 120, 107], glasses: [52, 28, 96, 86], top: [30, 92, 140, 125], bottoms: [40, 140, 120, 107], shoes: [40, 183, 120, 107], bg: [0, 40, 200, 178], me: [30, 5, 140, 140], head: [50, 14, 100, 100], full: [0, 0, 200, 290] };
+  A.CROP = { hat: [40, 0, 120, 107], glasses: [52, 28, 96, 86], top: [30, 92, 140, 125], bottoms: [40, 140, 120, 107], shoes: [40, 183, 120, 107], bg: [0, 40, 200, 178], pet: [100, 168, 100, 110], me: [30, 5, 140, 140], head: [50, 14, 100, 100], full: [0, 0, 200, 290] };
 
   const star = (cx, cy, R, r, n) => {
     const pts = [];
@@ -34,6 +35,8 @@
   const dots = (list, fill, r) => list.map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="${p[2] || r}" fill="${fill}"/>`).join('');
 
   /* Each item: id, slot, name, price (0 = she starts with it) and art(). Art for tops returns {back, front, sleeve}. */
+  const petEye = (x, y, r = 2.4) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#212529"/><circle cx="${x + r * 0.35}" cy="${y - r * 0.4}" r="${r * 0.38}" fill="#fff"/>`;
+  const petShadow = '<ellipse cx="0" cy="1" rx="22" ry="4" fill="#00000022"/>';
   const flower = (x, y, c) => dots([[x, y - 4], [x + 4, y - 1], [x + 2.5, y + 3.5], [x - 2.5, y + 3.5], [x - 4, y - 1]], c, 3.2) + `<circle cx="${x}" cy="${y}" r="2.4" fill="#ffd43b"/>`;
   const tee = (fill, o) => Object.assign({ fill }, o || {});
   A.ITEMS = [
@@ -82,6 +85,57 @@
     { id: 'bg-night', slot: 'bg', name: 'Night sky', price: 60, art: () => `<rect width="200" height="290" fill="#1c2541"/><circle cx="160" cy="48" r="18" fill="#fff3bf"/><circle cx="167" cy="43" r="16" fill="#1c2541"/>${dots([[30, 30, 1.8], [64, 70, 1.4], [100, 22, 1.8], [24, 120, 1.4], [176, 130, 1.6], [120, 80, 1.2], [40, 190, 1.2], [168, 200, 1.4]], '#fff')}<rect y="262" width="200" height="28" fill="#2f5233"/>` },
     { id: 'bg-space', slot: 'bg', name: 'Outer space', price: 90, art: () => `<rect width="200" height="290" fill="#0b0b2e"/><circle cx="150" cy="58" r="23" fill="#f76707"/><ellipse cx="150" cy="58" rx="36" ry="8" fill="none" stroke="#ffd8a8" stroke-width="3"/>${dots([[26, 28, 1.8], [60, 90, 1.4], [96, 30, 1.6], [24, 150, 1.4], [178, 160, 1.8], [120, 110, 1.2], [70, 20, 1.2], [36, 220, 1.4]], '#fff')}<rect y="264" width="200" height="26" fill="#495057"/>` },
     { id: 'bg-rainbow', slot: 'bg', name: 'Rainbow', price: 100, art: () => `<rect width="200" height="290" fill="#e7f5ff"/>${['#e03131', '#f76707', '#fab005', '#40c057', '#4263eb', '#7950f2'].map((c, i) => `<path d="M${-6 + i * 8} 262A${106 - i * 8} ${106 - i * 8} 0 0 1 ${206 - i * 8} 262" fill="none" stroke="${c}" stroke-width="9"/>`).join('')}<rect y="262" width="200" height="28" fill="#8ce99a"/>` },
+    // pets: one at a time, sitting beside her right foot (drawn from the middle of the ground under it, about 50 wide; the picture scales it up)
+    { id: 'pet-hamster', slot: 'pet', name: 'Hamster', price: 40, art: () => petShadow +
+    '<ellipse cx="0" cy="-19" rx="20" ry="18" fill="#f4a261"/><ellipse cx="0" cy="-14" rx="12" ry="12" fill="#fff4e0"/>' +
+    '<path d="M-14 -34Q-6 -42 0 -41Q-10 -36 -16 -26Z" fill="#e07a2f" opacity=".6"/>' +
+    '<circle cx="-14" cy="-37" r="6.5" fill="#f4a261"/><circle cx="14" cy="-37" r="6.5" fill="#f4a261"/><circle cx="-14" cy="-37" r="3.4" fill="#ffc9c9"/><circle cx="14" cy="-37" r="3.4" fill="#ffc9c9"/>' +
+    '<ellipse cx="0" cy="-27" rx="15" ry="12" fill="#fff4e0"/><circle cx="-12" cy="-26" r="6.5" fill="#ffdcc4" opacity=".7"/><circle cx="12" cy="-26" r="6.5" fill="#ffdcc4" opacity=".7"/>' + petEye(-6, -31, 2.6) + petEye(6, -31, 2.6) +
+    '<ellipse cx="0" cy="-26" rx="2.6" ry="2" fill="#f783ac"/><path d="M0 -24V-22M-3 -22Q0 -19 3 -22" stroke="#6c757d" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
+    '<ellipse cx="-6" cy="-5" rx="3.6" ry="2.6" fill="#ffdcc4"/><ellipse cx="6" cy="-5" rx="3.6" ry="2.6" fill="#ffdcc4"/>' +
+    '<ellipse cx="-9" cy="0" rx="5" ry="3" fill="#ffdcc4"/><ellipse cx="9" cy="0" rx="5" ry="3" fill="#ffdcc4"/>' },
+    { id: 'pet-duckling', slot: 'pet', name: 'Duckling', price: 40, art: () => petShadow +
+    '<path d="M-8 0V-6M8 0V-6" stroke="#fd7e14" stroke-width="3.4" stroke-linecap="round"/><ellipse cx="-9" cy="-1" rx="6" ry="2.6" fill="#fd7e14"/><ellipse cx="9" cy="-1" rx="6" ry="2.6" fill="#fd7e14"/>' +
+    '<ellipse cx="0" cy="-17" rx="17" ry="14" fill="#ffd43b"/><path d="M-17 -18Q-23 -14 -15 -10Q-14 -16 -15 -18Z" fill="#fcc419"/><path d="M-12 -20Q-4 -12 6 -18Q0 -26 -12 -20Z" fill="#fab005"/>' +
+    '<path d="M14 -24Q26 -26 28 -16Q22 -20 16 -16Z" fill="#fcc419"/>' +
+    '<circle cx="0" cy="-37" r="13" fill="#ffd43b"/><circle cx="-8" cy="-33" r="3.4" fill="#ff8787" opacity=".35"/><circle cx="8" cy="-33" r="3.4" fill="#ff8787" opacity=".35"/>' + petEye(-5, -39) + petEye(5, -39) +
+    '<path d="M-6 -33Q0 -29 6 -33Q4 -27 0 -27Q-4 -27 -6 -33Z" fill="#fd7e14"/><path d="M-6 -33Q0 -31.5 6 -33" stroke="#e8590c" stroke-width="1" fill="none"/>' +
+    '<path d="M-2 -50Q0 -56 3 -51" stroke="#fcc419" stroke-width="2.4" fill="none" stroke-linecap="round"/>' },
+    { id: 'pet-bunny', slot: 'pet', name: 'Bunny', price: 60, art: () => petShadow +
+    '<circle cx="17" cy="-9" r="6" fill="#fff" stroke="#dee2e6" stroke-width="1.2"/>' +
+    '<ellipse cx="0" cy="-14" rx="16" ry="15" fill="#f8f9fa" stroke="#dee2e6" stroke-width="1.2"/>' +
+    '<ellipse cx="-8" cy="-1" rx="6.5" ry="4" fill="#fff" stroke="#dee2e6" stroke-width="1.2"/><ellipse cx="8" cy="-1" rx="6.5" ry="4" fill="#fff" stroke="#dee2e6" stroke-width="1.2"/>' +
+    '<g transform="rotate(-7 -7 -44)"><ellipse cx="-7" cy="-58" rx="5.5" ry="16" fill="#f8f9fa" stroke="#dee2e6" stroke-width="1.2"/><ellipse cx="-7" cy="-57" rx="2.8" ry="11" fill="#ffc9c9"/></g>' +
+    '<g transform="rotate(7 7 -44)"><ellipse cx="7" cy="-58" rx="5.5" ry="16" fill="#f8f9fa" stroke="#dee2e6" stroke-width="1.2"/><ellipse cx="7" cy="-57" rx="2.8" ry="11" fill="#ffc9c9"/></g>' +
+    '<circle cx="0" cy="-33" r="13.5" fill="#f8f9fa" stroke="#dee2e6" stroke-width="1.2"/><circle cx="-8" cy="-28" r="3.5" fill="#ffc9c9" opacity=".6"/><circle cx="8" cy="-28" r="3.5" fill="#ffc9c9" opacity=".6"/>' + petEye(-5.5, -35) + petEye(5.5, -35) +
+    '<path d="M-2.5 -30.5H2.5L0 -27.5Z" fill="#f783ac"/><path d="M0 -27.5V-25M-3.5 -25Q0 -22 3.5 -25" stroke="#868e96" stroke-width="1.2" fill="none" stroke-linecap="round"/>' },
+    { id: 'pet-kitten', slot: 'pet', name: 'Kitten', price: 60, art: () => petShadow +
+    '<path d="M16 -4Q36 -2 32 -24Q31 -32 26 -30" stroke="#868e96" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+    '<ellipse cx="0" cy="-15" rx="15" ry="16" fill="#adb5bd"/><ellipse cx="0" cy="-9" rx="8.5" ry="10" fill="#f1f3f5"/>' +
+    '<path d="M-14 -22H-9M-15 -15H-10M14 -22H9M15 -15H10" stroke="#868e96" stroke-width="2" stroke-linecap="round"/>' +
+    '<ellipse cx="-8" cy="-1" rx="6" ry="4" fill="#f1f3f5"/><ellipse cx="8" cy="-1" rx="6" ry="4" fill="#f1f3f5"/>' +
+    '<path d="M-15 -46L-13 -58L-3 -49Z" fill="#adb5bd"/><path d="M15 -46L13 -58L3 -49Z" fill="#adb5bd"/><path d="M-13 -48L-12 -54L-7 -49Z" fill="#ffc9c9"/><path d="M13 -48L12 -54L7 -49Z" fill="#ffc9c9"/>' +
+    '<circle cx="0" cy="-36" r="15" fill="#adb5bd"/><path d="M-4 -50V-45M0 -51V-46M4 -50V-45" stroke="#868e96" stroke-width="2" stroke-linecap="round"/>' +
+    '<ellipse cx="-6" cy="-37" rx="3" ry="3.4" fill="#94d82d"/><ellipse cx="6" cy="-37" rx="3" ry="3.4" fill="#94d82d"/><ellipse cx="-6" cy="-37" rx="1.2" ry="2.6" fill="#212529"/><ellipse cx="6" cy="-37" rx="1.2" ry="2.6" fill="#212529"/>' +
+    '<path d="M-2 -32H2L0 -29.5Z" fill="#f783ac"/><path d="M0 -29.5V-27M-4 -27Q0 -24 4 -27" stroke="#495057" stroke-width="1.3" fill="none" stroke-linecap="round"/>' +
+    '<path d="M-8 -30L-20 -32M-8 -28L-20 -26M8 -30L20 -32M8 -28L20 -26" stroke="#495057" stroke-width="1" stroke-linecap="round"/>' },
+    { id: 'pet-puppy', slot: 'pet', name: 'Puppy', price: 60, art: () => petShadow +
+    '<path d="M18 -8Q34 -10 30 -26Q28 -30 25 -26" stroke="#c98a4b" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+    '<ellipse cx="0" cy="-15" rx="17" ry="16" fill="#d9a066"/><ellipse cx="0" cy="-10" rx="10" ry="11" fill="#f1d5a8"/>' +
+    '<ellipse cx="-9" cy="-1" rx="7" ry="4.5" fill="#f1d5a8"/><ellipse cx="9" cy="-1" rx="7" ry="4.5" fill="#f1d5a8"/>' +
+    '<circle cx="0" cy="-36" r="15" fill="#d9a066"/>' +
+    '<path d="M-12 -46Q-26 -44 -22 -26Q-14 -26 -10 -34Z" fill="#8a5a3b"/><path d="M12 -46Q26 -44 22 -26Q14 -26 10 -34Z" fill="#8a5a3b"/>' +
+    '<ellipse cx="0" cy="-30" rx="9" ry="7" fill="#f1d5a8"/>' + petEye(-6, -38) + petEye(6, -38) +
+    '<ellipse cx="0" cy="-33" rx="3.6" ry="2.6" fill="#212529"/><path d="M0 -30.5V-27M-4 -27Q0 -23 4 -27" stroke="#212529" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M-2 -25.5Q0 -20 2 -25.5Z" fill="#ff8787"/>' },
+    { id: 'pet-dragon', slot: 'pet', name: 'Baby dragon', price: 90, art: () => petShadow +
+    '<path d="M14 -6Q30 -4 29 -20Q27 -24 24 -20Q25 -14 12 -12Z" fill="#37b24d"/><polygon points="27,-24 33,-20 27,-16" fill="#ffd43b"/>' +
+    '<path d="M-12 -24Q-34 -42 -30 -20Q-20 -22 -12 -14Z" fill="#74c69d"/><path d="M12 -24Q34 -42 30 -20Q20 -22 12 -14Z" fill="#74c69d"/>' +
+    '<ellipse cx="0" cy="-16" rx="16" ry="16" fill="#51cf66"/><ellipse cx="0" cy="-11" rx="9.5" ry="11" fill="#d8f5a2"/><path d="M-5 -14H5M-6 -9H6M-5 -4H5" stroke="#a9e34b" stroke-width="1.3"/>' +
+    '<ellipse cx="-8" cy="-1" rx="6" ry="4" fill="#51cf66"/><ellipse cx="8" cy="-1" rx="6" ry="4" fill="#51cf66"/>' +
+    '<polygon points="-3,-32 0,-39 3,-32" fill="#ffd43b"/><polygon points="-9,-33 -6,-40 -2,-33" fill="#ffd43b" opacity="0"/>' +
+    '<circle cx="0" cy="-38" r="14" fill="#51cf66"/><path d="M-9 -49L-12 -60L-4 -52Z" fill="#fab005"/><path d="M9 -49L12 -60L4 -52Z" fill="#fab005"/>' +
+    '<ellipse cx="0" cy="-32" rx="9" ry="6.5" fill="#d8f5a2"/><circle cx="-3" cy="-33" r="1.1" fill="#2b8a3e"/><circle cx="3" cy="-33" r="1.1" fill="#2b8a3e"/>' + petEye(-6.5, -42, 2.6) + petEye(6.5, -42, 2.6) +
+    '<path d="M-4 -29Q0 -26 4 -29" stroke="#2b8a3e" stroke-width="1.3" fill="none" stroke-linecap="round"/>' },
     // seasonal: for sale all year in the shop's Seasonal tab, and marked "in season now" in their own months (see A.SEASONS)
     { id: 'hat-flowers', slot: 'hat', season: 'spring', name: 'Flower crown', price: 40, art: () => `<path d="M74 44Q100 28 126 44" stroke="#40c057" stroke-width="5" fill="none" stroke-linecap="round"/>${[[79, 41, '#f783ac'], [90, 37, '#fff3bf'], [100, 36, '#f783ac'], [110, 37, '#fff3bf'], [121, 41, '#f783ac']].map((f) => flower(f[0], f[1], f[2])).join('')}` },
     { id: 'bg-blossom', slot: 'bg', season: 'spring', name: 'Blossom garden', price: 50, art: () => `<rect width="200" height="290" fill="#e7f5ff"/><rect y="256" width="200" height="34" fill="#8ce99a"/><rect x="26" y="150" width="9" height="108" fill="#8a5a3b"/><rect x="166" y="170" width="8" height="90" fill="#8a5a3b"/>${dots([[30, 138, 26], [14, 156, 18], [46, 156, 18], [30, 124, 16], [170, 154, 22], [156, 170, 15], [186, 170, 15], [170, 142, 13]], '#ffc9de')}${dots([[22, 132, 6], [44, 146, 5], [166, 148, 5], [178, 162, 5]], '#fff')}${dots([[70, 80, 2.5], [120, 110, 2.5], [90, 190, 2.5], [140, 60, 2.5], [60, 230, 2.5], [128, 214, 2.5]], '#ffc9de')}` },
@@ -119,7 +173,7 @@
   A.slot = (id) => A.SLOTS.filter((s) => s.id === id)[0];
 
   /* ---------- state: what she owns and wears ---------- */
-  A.blank = () => ({ look: { skin: 1, hair: 1, style: 0, face: 0, body: 1 }, owned: [], worn: { hat: null, glasses: null, top: 'top-blue', bottoms: 'bt-jeans', shoes: 'sh-train', bg: 'bg-sky' }, goal: null });
+  A.blank = () => ({ look: { skin: 1, hair: 1, style: 0, face: 0, body: 1 }, owned: [], worn: { hat: null, glasses: null, top: 'top-blue', bottoms: 'bt-jeans', shoes: 'sh-train', bg: 'bg-sky', pet: null }, goal: null });
   const int = (v, lo, hi, d) => { v = Number(v); if (!Number.isFinite(v)) return d; return Math.min(hi, Math.max(lo, Math.round(v))); };
   const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   A.owns = (av, id) => { const it = A.item(id); return !!it && (it.price === 0 || av.owned.indexOf(id) !== -1); };
@@ -305,9 +359,11 @@
     s += (hs.front || '') + faceSvg(lk.face, hair);
     if (gl) s += gl.art();
     if (hat) s += hat.art();
+    const pet = worn('pet');
+    if (pet) s += `<g transform="translate(156 266) scale(1.25)">${pet.art()}</g>`; // in front, beside her right foot
     const c = A.CROP[opts.crop] || A.CROP.full;
     const names = ['top', 'bottoms', 'shoes', 'hat', 'glasses', 'bg'].map((k) => worn(k)).filter((it) => it && it.price > 0).map((it) => it.name);
-    const label = opts.label != null ? opts.label : 'Your character' + (names.length ? ', wearing ' + names.join(', ') : '');
+    const label = opts.label != null ? opts.label : 'Your character' + (names.length ? ', wearing ' + names.join(', ') : '') + (pet ? (names.length ? ' and ' : ', ') + 'with a ' + pet.name.toLowerCase() : '');
     const a11y = opts.hidden ? 'aria-hidden="true"' : `role="img" aria-label="${label.replace(/"/g, '')}"`;
     return `<svg class="${opts.cls || 'avsvg'}" viewBox="${c.join(' ')}" ${a11y} xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
   };
