@@ -137,8 +137,10 @@ module.exports = (test) => {
     let q;
     for (let i = 0; i < 4; i++) { q = await H.answer(page, true); await page.click('#next'); }
     await page.click('#quit');
+    assert.strictEqual((await me(page)).skills[q.skill].lvl, 2);
+    // she sees a word, not a level or a percentage: four answers is not enough to say "Got it"
     await page.click('.card[data-topic="place"]');
-    assert.strictEqual(await page.getAttribute('[data-skill="' + q.skill + '"] >> xpath=../span[contains(@class,"pips")]', 'aria-label'), 'Level 2 of 3');
+    assert.strictEqual(await H.text(page, '.skill:has([data-skill="' + q.skill + '"]) .mast'), 'Getting there');
   });
 
   test('check-up: all right gives Strong; "Not sure" throughout gives Practise next', async ({ open, url }) => {

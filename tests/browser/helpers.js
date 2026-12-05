@@ -114,6 +114,7 @@ async function text(page, sel) { return (await page.locator(sel).first().innerTe
 async function nameIs(page, name) {
   await page.fill('#nm', name);
   await page.click('#nameForm button[type=submit]');
+  await page.click('#charStart'); // a new learner makes her character first
   await page.waitForSelector('.welcome h1:has-text("Hi ' + name + '")');
 }
 

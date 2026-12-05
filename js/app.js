@@ -89,8 +89,19 @@
   function set(html) { hideTip(); if (SP) SP.stop(); $app.innerHTML = html; $app.classList.toggle('playing', screen.name === 'play' || screen.name === 'lesson'); syncShell(); window.scrollTo(0, 0); }
   function on(sel, ev, fn) { const el = $app.querySelector(sel); if (el) el.addEventListener(ev, fn); }
   function onAll(sel, ev, fn) { $app.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, () => fn(el))); }
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
   const pips = (lvl, color) => `<span class="pips" style="--c:${color}" aria-label="Level ${lvl} of 3">${[1, 2, 3].map((i) => `<i class="pip${i <= lvl ? ' on' : ''}"></i>`).join('')}</span>`;
   const statusPill = (id) => { const d = store.diag.skills[id]; return d ? `<span class="pill s-${d.status}" data-tip="From the check-up" aria-description="From the check-up">${D.STATUS[d.status].label}</span>` : ''; };
+  /* What the child sees for a skill: New, Getting there or Got it. No percentages, no red. The detail stays in the Parent view.
+     "Got it" is the journey's Secure (or Strong), worked out in one place by History.state. */
+  const MASTERY = { new: { label: 'New', icon: 'sparkle' }, going: { label: 'Getting there', icon: 'rise' }, got: { label: 'Got it', icon: 'check' } };
+  const masteryOf = (id) => {
+    const r = store.skills[id], d = store.diag.skills[id];
+    if ((!r || !r.n) && !d) return 'new';
+    const recent = r && r.recent && r.recent.length ? { n: r.recent.length, c: r.recent.reduce((a, b) => a + b, 0) } : null;
+    return M.history.isSecure(M.history.state(recent, r ? r.lvl : 1, d ? d.status : null)) ? 'got' : 'going';
+  };
+  const masteryTag = (id) => { const k = masteryOf(id), m = MASTERY[k]; return `<span class="mast ${k}">${ico(m.icon, 15)}${m.label}</span>`; };
   const pillFor = (acc, n) => (n ? `<span class="pill ${acc >= 0.8 ? 'g' : acc >= 0.6 ? 'a' : 'r'}">${Math.round(acc * 100)}%</span>` : '<span class="pill n">–</span>');
 
 
@@ -100,6 +111,8 @@
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z"/>',
+    rise: '<path d="M4 18l5-5 4 3 7-8M15 8h5v5"/>',
     trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -208,7 +221,7 @@
         ${item('trophies', 'data-go="trophies"', ico('trophy', 18), 'Trophies')}
         ${item('parent', 'data-go="parent"', ico('user', 18), 'Parent view')}
         <button class="nme" data-go="profiles" aria-label="${nm}: switch learner" data-tip-label="${nm}" data-tip="Switch learner"><span class="avatar" aria-hidden="true">${store.name ? esc(store.name.trim().charAt(0).toUpperCase()) : ico('user', 16)}</span>
-          <span class="nlabel nmeta"><b>${nm}</b><small>${store.stars} stars · ${streak} day streak</small></span></button>
+          <span class="nlabel nmeta"><b>${nm}</b><small>${plural(store.stars, 'star')} · ${streak} day streak</small></span></button>
       </div>`;
   }
   function closeDrawer() { shellEl.classList.remove('open'); const b = document.getElementById('menuBtn'); if (b) b.setAttribute('aria-expanded', 'false'); }
@@ -454,7 +467,7 @@
     const streak = RW.dayStreak(store.days, new Date());
     set(`
       ${backBtn('Back')}
-      ${pageHead('🏆', 'My trophies', `${store.stars} stars · ${streak} day${streak === 1 ? '' : 's'} in a row · ${badgeCount()} of ${RW.BADGES.length} badges`, '#f59f00')}
+      ${pageHead('🏆', 'My trophies', `${plural(store.stars, 'star')} · ${streak} day${streak === 1 ? '' : 's'} in a row · ${badgeCount()} of ${RW.BADGES.length} badges`, '#f59f00')}
       <section class="panel"><h2 class="ptitle">Last 14 days</h2>${calendarHTML(14)}
         <p class="hint">A filled circle means you practised that day. Even one round counts!</p></section>
       <section class="panel"><h2 class="ptitle">Badges</h2><div class="trophy-grid">${RW.BADGES.map((b) => {
@@ -466,17 +479,25 @@
 
   /* ---------- MY CHARACTER (the shop) ---------- */
   const AV = M.avatar;
-  let shopUI = { tab: 'hat', pick: null, msg: '' };
+  let shopUI = { tab: 'hat', pick: null, msg: '', first: false };
   const coinAmt = (n) => `<span class="coinamt">${ico('coin', 15)}<b>${n}</b></span>`;
-  function shop() {
+  /* opts.first: she has just entered her name, so make the character before anything else (just the free "Me" look, and a way to skip) */
+  function shop(opts) {
     stopMtc();
     screen = { name: 'shop' };
     shopUI.pick = null; shopUI.msg = '';
-    set(`
+    shopUI.first = !!(opts && opts.first);
+    if (shopUI.first) shopUI.tab = 'me';
+    set(shopUI.first ? `
+      ${pageHead(ico('shirt', 26), 'Make your character', 'Pick how you look. You can change it any time.', '#f59f00')}
+      <div id="shopRoot"></div>
+      <div class="cta-row charcta"><button class="btn big good" id="charStart">${ico('play', 18)}Start practising</button><button class="link" id="charSkip">Skip</button></div>` : `
       ${backBtn('Back')}
-      ${pageHead(ico('shirt', 26), 'My character', 'Earn coins by finishing rounds, then spend them on clothes and extras.', '#f59f00')}
+      ${pageHead(ico('shirt', 26), 'My character', 'Earn coins, then spend them here.', '#f59f00')}
       <div id="shopRoot"></div>`);
     on('#back', 'click', home);
+    on('#charStart', 'click', home);
+    on('#charSkip', 'click', home);
     const root = $app.querySelector('#shopRoot');
     root.addEventListener('click', (e) => {
       const t = e.target.closest('[data-tab],[data-item],[data-skin],[data-hair],[data-style],[data-face],[data-body],#shopBuy,#shopWear,#shopOff');
@@ -518,7 +539,7 @@
     } else if (shopUI.msg) {
       act = `<p class="boughtmsg"><b>${esc(shopUI.msg)}</b></p>`;
     } else {
-      act = tab === 'me' ? '<p class="muted">Choose how you look: hair, face and shape. Mix it however you like. This is free.</p>' : '<p class="muted">Tap something to try it on. You only spend coins when you press Buy.</p>';
+      act = tab === 'me' ? '<p class="muted">Mix it however you like. It is free.</p>' : '<p class="muted">Tap something to try it on. You only spend coins when you press Buy.</p>';
     }
     // what is on offer
     let body;
@@ -548,14 +569,14 @@
         <div class="shoptop">
           <div class="shopview">${AV.render(view, pick ? { label: 'Your character, trying on the ' + pick.name } : {})}</div>
           <div class="shopside">
-            <p class="bank">${ico('coin', 22)}<b>${store.coins}</b> coin${store.coins === 1 ? '' : 's'}</p>
+            ${shopUI.first ? '' : `<p class="bank">${ico('coin', 22)}<b>${store.coins}</b> coin${store.coins === 1 ? '' : 's'}</p>`}
             <div class="shopact" aria-live="polite">${act}</div>
           </div>
         </div>
-        <div class="shoptabs" role="group" aria-label="What to change">${tabs.map((s) => `<button class="shoptab${s.id === tab ? ' on' : ''}" data-tab="${s.id}" aria-pressed="${s.id === tab}"><span aria-hidden="true">${s.icon}</span>${s.label}</button>`).join('')}</div>
+        ${shopUI.first ? '' : `<div class="shoptabs" role="group" aria-label="What to change">${tabs.map((s) => `<button class="shoptab${s.id === tab ? ' on' : ''}" data-tab="${s.id}" aria-pressed="${s.id === tab}"><span aria-hidden="true">${s.icon}</span>${s.label}</button>`).join('')}</div>`}
         ${body}
       </section>
-      <p class="hint">Coins come from finishing rounds: the more stars, the more coins, plus extras for new badges and practising on days in a row.</p>`;
+      ${shopUI.first ? '' : '<p class="hint">Finish a round to earn coins.</p>'}`;
     if (focusSel) { const f = root.querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
   }
   /* The parent's view of coins: what was earned, spent, and bought */
@@ -577,7 +598,8 @@
     const askName = nm === null;
     const term = currentTerm();
     const showDiagCallout = D.topicsComplete(M.topics, store.diag.skills) === 0;
-    const dueNow = Rv.due(store.skills, today()), upcoming = Rv.upcoming(store.skills, today());
+    const brandNew = showDiagCallout && !store.sessions.length; // nothing done yet: the check-up is the best first step, so it gets the big button
+    const dueNow = Rv.due(store.skills, today());
     const cards = M.topics.map((t) => {
       const total = t.skills.length * 3;
       const got = t.skills.reduce((a, s) => a + stars(s.id), 0);
@@ -585,48 +607,48 @@
       const nTerm = t.skills.filter((s) => inTerm(s.id)).length;
       return `<button class="card" data-topic="${t.id}" style="--c:${t.color}">
         ${nTerm ? `<span class="badge-term">${ico('pin', 12)}${nTerm === t.skills.length ? 'This term' : nTerm + ' of ' + t.skills.length + ' skills this term'}</span>` : ''}
-        <span class="tile">${t.icon}</span><h3>${t.title}</h3><p>${t.blurb}</p>
+        <span class="tile">${t.icon}</span><h3>${t.title}</h3>
         <div class="meter" role="img" aria-label="${got} of ${total} stars"><i style="width:${Math.round((got / total) * 100)}%"></i></div>
-        <div class="cardfoot"><span>${tried} of ${t.skills.length} skills started</span><span class="mstars">${ico('star', 13)}${got}/${total}</span></div></button>`;
+        <div class="cardfoot"><span>${tried ? tried + ' of ' + t.skills.length + ' started' : 'Not started'}</span><span class="mstars">${ico('star', 13)}${got}/${total}</span></div></button>`;
     }).join('');
     set(`
       ${askName ? `<form class="name-form card-form" id="nameForm"><label for="nm"><b>Who's practising today?</b></label>
         <input id="nm" maxlength="30" placeholder="Type a first name (optional)" autocomplete="off"><button class="btn" type="submit">Let's go</button>
         <button class="link" type="button" id="skipName">Skip</button></form>` : ''}
       <section class="welcome hasme"><div><h1>${nm ? 'Hi ' + esc(nm) + '!' : 'Welcome!'}</h1>
-        <p>What would you like to practise today? Type your answers and press Enter.</p></div>
+        <p>Ready to practise?</p></div>
         <button class="homeme" id="meGo" aria-label="My character: ${store.coins} coins to spend">${M.avatar.render(store.avatar, { crop: 'me', hidden: true })}<span class="coinpill">${ico('coin', 14)}${store.coins}</span></button></section>
+      ${brandNew
+        ? `<button class="hero" id="diagGo"><span class="tile">${ico('search', 30)}</span><span class="htext"><b>Find my gaps</b><small>Start here</small></span><span class="hgo" aria-hidden="true">${ico('play', 26)}</span></button>`
+        : `<button class="hero" id="todayGo"><span class="tile">${ico('history', 30)}</span><span class="htext"><b>Today's practice</b><small>${dueNow.length ? plural(dueNow.length, 'skill') + ' to review' : 'A quick mix of questions'}</small></span><span class="hgo" aria-hidden="true">${ico('play', 26)}</span></button>`}
       <section class="rewardbar" aria-label="Your progress">
-        <div class="stat"><span class="si gold">${ico('star', 20)}</span><span><b>${store.stars}</b> stars</span></div>
+        <div class="stat"><span class="si gold">${ico('star', 20)}</span><span><b>${store.stars}</b> star${store.stars === 1 ? '' : 's'}</span></div>
         <div class="stat"><span class="si coin">${ico('coin', 20)}</span><span><b>${store.coins}</b> coins</span></div>
         <div class="stat"><span class="si fire">${ico('flame', 20)}</span><span><b>${RW.dayStreak(store.days, new Date())}</b> day streak</span></div>
         <div class="stat"><span class="si blue">${ico('trophy', 20)}</span><span><b>${badgeCount()}</b>/${RW.BADGES.length} badges</span></div>
         ${calendarHTML(7)}
       </section>
-      ${dueNow.length ? `<section class="callout today" id="todayCard"><span class="tile" style="--c:#0ea5e9">${ico('history', 22)}</span><div class="ctext"><b>Today's practice</b><p>${dueNow.length} skill${dueNow.length === 1 ? ' is' : 's are'} ready to review, mixed with this term's work. Bringing things back after a few days is what makes them stick.</p></div><button class="btn" id="todayGo">Start</button></section>`
-        : upcoming.length ? `<p class="note" id="todayNote">${ico('history', 14, 'inline')} Nothing to review today. Next review ${whenText(upcoming[0].due)}. <button class="link" id="todayAny">Practise anyway</button></p>` : ''}
-      ${showDiagCallout ? `<section class="callout"><span class="tile" style="--c:#7950f2">${ico('search', 22)}</span><div class="ctext"><b>New: find my gaps</b><p>Short check-ups that show what you already know and what to practise next. It is not a test score, and no pressure.</p></div><button class="btn" id="diagGo">Start</button></section>` : ''}
-      <section class="actions-grid">
-        ${term ? action('term', 'pin', 'This term', `${SC.terms[term].label} topics`, '#7950f2') : ''}
-        ${action('todayTile', 'history', "Today's practice", dueNow.length ? dueNow.length + ' to review' : 'Mixed with older skills', '#0ea5e9')}
-        ${showDiagCallout ? '' : action('diagTile', 'search', 'Find my gaps', 'Short check-ups', '#7950f2')}
-        ${action('mtc', 'clock', 'Times tables check', '25 questions, 6 seconds each', '#12a35e')}
-        ${action('weak', 'target', 'Weak spots', hasWeakData() ? 'Extra practice where it is needed' : 'Unlocks after a few rounds', '#f76707', hasWeakData() ? '' : ' dim')}
-        ${action('mixed', 'shuffle', 'Mixed practice', '10 questions from every topic', '#4263eb')}
-      </section>
-      ${term ? `<p class="note">${ico('pin', 14, 'inline')} <b>${SC.terms[term].label}</b> is highlighted below: ${SC.terms[term].blocks.map(esc).join(' · ')}. <button class="link" id="termChange">Change</button></p>` : ''}
+      <details class="more" id="moreWays"><summary>More ways to play</summary>
+        <section class="actions-grid">
+          ${term ? action('term', 'pin', 'This term', `${SC.terms[term].label} topics`, '#7950f2') : ''}
+          ${brandNew ? action('todayTile', 'history', "Today's practice", 'A quick mix of questions', '#0ea5e9') : action('diagTile', 'search', 'Find my gaps', 'Short check-ups', '#7950f2')}
+          ${action('mtc', 'clock', 'Times tables check', '25 questions, 6 seconds each', '#12a35e')}
+          ${action('weak', 'target', 'Weak spots', hasWeakData() ? 'Extra practice where it is needed' : 'Unlocks after a few rounds', '#f76707', hasWeakData() ? '' : ' dim')}
+          ${action('mixed', 'shuffle', 'Mixed practice', '10 questions from every topic', '#4263eb')}
+        </section>
+      </details>
+      ${term ? `<p class="note">${ico('pin', 14, 'inline')} <b>${SC.terms[term].label}</b> topics are marked. <button class="link" id="termChange">Change</button></p>` : ''}
       <h2 class="section">Topics</h2>
       <div class="grid">${cards}</div>`);
     on('#meGo', 'click', shop);
-    on('#nameForm', 'submit', (e) => { e.preventDefault(); store.name = $app.querySelector('#nm').value.trim(); save(); home(); });
-    on('#skipName', 'click', () => { store.name = ''; save(); home(); });
+    on('#nameForm', 'submit', (e) => { e.preventDefault(); store.name = $app.querySelector('#nm').value.trim(); save(); shop({ first: true }); });
+    on('#skipName', 'click', () => { store.name = ''; save(); shop({ first: true }); });
     on('#mixed', 'click', goMixed);
     on('#weak', 'click', goWeak);
     on('#mtc', 'click', mtcHome);
     on('#diagGo', 'click', diagHub);
     on('#todayGo', 'click', goToday);
     on('#todayTile', 'click', goToday);
-    on('#todayAny', 'click', goToday);
     on('#diagTile', 'click', diagHub);
     on('#term', 'click', goTerm);
     on('#termChange', 'click', parentView);
@@ -644,13 +666,9 @@
       ${pageHead(t.icon, t.title, t.blurb, t.color)}
       <div class="cta-row"><button class="btn big" id="go">${ico('play', 18)}Start 10 questions</button>
         ${id === 'muldiv' ? `<button class="btn big good" id="mtcGo">${ico('clock', 18)}Times tables check</button>` : ''}</div>
-      <section class="panel"><h2 class="ptitle">Or practise one skill</h2>
+      <section class="panel"><h2 class="ptitle">Pick a skill</h2>
         ${t.skills.some((s) => inTerm(s.id)) ? `<p class="hint" style="margin:-2px 0 6px">${ico('pin', 13, 'inline')} = taught this term</p>` : ''}
-        ${t.skills.map((s) => {
-          const r = store.skills[s.id], lvl = r ? r.lvl : 1, acc = r ? recentAcc(r) : null;
-          return `<div class="skill"><span class="nm">${inTerm(s.id) ? `<span class="pinmark" data-tip="Taught this term" aria-label="Taught this term">${ico('pin', 14)}</span>` : ''}${esc(s.name)}</span>${statusPill(s.id)}${pips(lvl, t.color)}
-            <span>${pillFor(acc, r && r.n)}</span><button class="btn ghost small" data-skill="${s.id}">Practise</button></div>`;
-        }).join('')}</section>`);
+        ${t.skills.map((s) => `<div class="skill"><span class="nm">${inTerm(s.id) ? `<span class="pinmark" data-tip="Taught this term" aria-label="Taught this term">${ico('pin', 14)}</span>` : ''}${esc(s.name)}</span>${masteryTag(s.id)}<button class="btn ghost small" data-skill="${s.id}">Practise</button></div>`).join('')}</section>`);
     on('#back', 'click', home);
     on('#go', 'click', () => start(t.title, t.skills.map((s) => s.id)));
     on('#mtcGo', 'click', mtcHome);
@@ -963,7 +981,7 @@
       ${diagParentPanel()}
       ${reviewPanel()}
       <div class="panel"><h2 class="ptitle">Practice days</h2>${calendarHTML(14)}
-        <p>Practised on <b>${RW.recentDays(store.days, 14).filter((d) => d.on).length}</b> of the last 14 days · ${store.stars} stars · ${badgeCount()} badges</p></div>
+        <p>Practised on <b>${RW.recentDays(store.days, 14).filter((d) => d.on).length}</b> of the last 14 days · ${plural(store.stars, 'star')} · ${plural(badgeCount(), 'badge')}</p></div>
       ${coinsPanel()}
       ${mtcParentPanel()}
       <div class="panel"><h2 class="ptitle">Recent sessions</h2>
@@ -1015,7 +1033,6 @@
   /* ---------- PROGRESS JOURNEY (parent view) ---------- */
   const pct = (x) => Math.round(x * 100) + '%';
   const dayText = (key) => new Date(key.replace(/-/g, '/')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
   const earlyTag = '<span class="pill n early" data-tip="Based on only a few questions, so it may change" aria-description="Based on only a few questions, so it may change">early indication</span>';
   const story = () => HX.story(store.hist, store.skills, store.diag.skills, M.topics, today());
 
@@ -1574,7 +1591,7 @@
       const r = B.parse(text);
       if (!r.ok) { problem(r.error); return; }
       out.innerHTML = `<div class="restorebox"><b>Backup from ${r.exported ? esc(fmtDate(Date.parse(r.exported) || Date.now())) : 'an unknown date'}</b> · ${r.learners.length} learner${r.learners.length === 1 ? '' : 's'}${r.flags.length ? ' · ' + r.flags.length + ' reported question' + (r.flags.length === 1 ? '' : 's') : ''}
-        <ul>${r.learners.map((l) => { const d = B.describe(l); return `<li><b>${esc(d.name)}</b> · ${d.stars} stars · ${d.skills} skills practised · ${d.checked} of ${M.topics.length} topics checked</li>`; }).join('')}</ul>
+        <ul>${r.learners.map((l) => { const d = B.describe(l); return `<li><b>${esc(d.name)}</b> · ${plural(d.stars, 'star')} · ${d.skills} skills practised · ${d.checked} of ${M.topics.length} topics checked</li>`; }).join('')}</ul>
         ${r.truncated ? `<p class="hint">Only the first ${B.MAX_LEARNERS} learners in the file are used.</p>` : ''}
         <div class="cta-row" style="margin:6px 0 0"><button class="btn" id="rsAdd">Add as new learner${r.learners.length === 1 ? '' : 's'}</button>
           <button class="btn ghost" id="rsReplace">Replace everything on this device…</button><button class="link" id="rsCancel" type="button">Cancel</button></div>
@@ -1621,7 +1638,7 @@
       <section class="panel"><div class="learners">${db.order.map((id) => {
         const pr = db.profiles[id];
         return `<button class="learner${id === db.current ? ' on' : ''}" data-learner="${id}"><span class="avatar" aria-hidden="true">${pr.name ? esc(pr.name.trim().charAt(0).toUpperCase()) : '?'}</span>
-          <span class="lmeta"><b>${esc(pr.name || 'New learner')}</b><small>${pr.stars} stars</small></span>${id === db.current ? '<span class="chip">Current</span>' : ''}</button>`;
+          <span class="lmeta"><b>${esc(pr.name || 'New learner')}</b><small>${plural(pr.stars, 'star')}</small></span>${id === db.current ? '<span class="chip">Current</span>' : ''}</button>`;
       }).join('')}
         <button class="learner add" id="addLearner"><span class="avatar plus" aria-hidden="true">+</span><span class="lmeta"><b>Add a learner</b><small>For a friend or sibling</small></span></button></div></section>`);
     on('#back', 'click', home);

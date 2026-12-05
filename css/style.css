@@ -433,7 +433,7 @@ table.data thead th { background: var(--line-2); font-size: .8rem; text-transfor
 
 /* wide screens: the sidebar holds the options, so the home action tiles would just repeat them */
 @media (min-width: 900px) {
-  .actions-grid { display: none; }
+  .more { display: none; } /* the sidebar already lists these */
   .shell.collapsed .nlabel, .shell.collapsed .ngroup, .shell.collapsed .ndot { display: none; }
   .shell.collapsed .sidebar { padding-left: 10px; padding-right: 10px; }
   .shell.collapsed .sbrand { flex-direction: column; gap: 10px; padding-bottom: 12px; }
@@ -868,4 +868,48 @@ details.panel > summary { cursor: pointer; font-weight: 700; color: var(--brand-
   .report, .report * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .report .rcols { grid-template-columns: 1fr 1fr; }
   .report section, .report li, .report tr { break-inside: avoid; }
+}
+
+/* ---------- Home: one big way to start, the rest tucked away ---------- */
+.hero { display: flex; align-items: center; gap: 18px; width: 100%; text-align: left; color: #fff; background: var(--brand); border: 0; border-radius: 22px; padding: 22px 26px; margin-bottom: 14px; box-shadow: 0 10px 26px -12px var(--brand); transition: background .15s, transform .08s; }
+.hero:hover { background: var(--brand-hover); }
+.hero:active { transform: translateY(1px); }
+.hero .tile { width: 58px; height: 58px; border-radius: 18px; background: rgba(255, 255, 255, .22); color: #fff; }
+.hero .htext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.hero .htext b { font-size: 1.7rem; line-height: 1.15; letter-spacing: -.01em; }
+.hero .htext small { font-size: 1.02rem; color: #fff; }
+.hero .hgo { display: grid; place-items: center; flex: none; width: 54px; height: 54px; border-radius: 50%; background: #fff; color: #3451d1; }
+.more { margin-bottom: 14px; }
+.more > summary { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; padding: 8px 4px; font-weight: 700; color: var(--brand-d); }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::after { content: ''; width: 8px; height: 8px; margin-top: -3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s; }
+.more[open] > summary::after { margin-top: 3px; transform: rotate(-135deg); }
+.more .actions-grid { margin: 6px 0 0; }
+@media (max-width: 600px) { .hero { padding: 18px; gap: 14px; } .hero .htext b { font-size: 1.4rem; } .hero .hgo { width: 46px; height: 46px; } }
+@media (prefers-reduced-motion: reduce) { .hero, .more > summary::after { transition: none; } }
+
+/* A skill's state for the child: a word and a small icon, never a percentage or red */
+.mast { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 9em; padding: .25em .8em; border-radius: 999px; font-weight: 700; font-size: .92rem; }
+.mast.new { background: var(--line-2); color: var(--muted); }
+.mast.going { background: var(--gold-bg); color: var(--gold-ink); }
+.mast.got { background: var(--good-soft); color: var(--good-d); }
+.charcta { align-items: center; gap: 18px; margin-top: 18px; }
+
+/* Bigger questions on laptop and desktop screens: the sum is the thing she is looking at */
+@media screen and (min-width: 900px) {
+  .qcard { padding: 40px 48px; }
+  .qmeta { font-size: .9rem; margin-bottom: 14px; }
+  .prompt { font-size: clamp(2.1rem, 1rem + 1.8vw, 3rem); margin-bottom: 24px; }
+  .prompt small { font-size: 1.2rem; }
+  .bignums { font-size: clamp(2.3rem, 1.2rem + 1.9vw, 3.3rem); }
+  .bigletter { font-size: 3.4rem; }
+  .affix { font-size: 2rem; }
+  .inrow input { font-size: 2.2rem; }
+  .visual .viz.clock { width: 300px; }
+  .visual .viz.pie { width: 250px; }
+  .visual .viz.bar-shape { width: 440px; }
+  .visual .viz.rect, .visual .viz.lshape { width: min(440px, 100%); }
+  .visual .viz.angle { width: 340px; }
+  .visual .viz.coord { width: min(480px, 100%); }
+  .visual .viz.chart { width: min(660px, 100%); }
 }
