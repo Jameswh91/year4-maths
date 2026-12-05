@@ -53,7 +53,7 @@
   const rec = (id) => store.skills[id] || (store.skills[id] = { lvl: 1, n: 0, c: 0, streak: 0, recent: [] });
   const recentAcc = (r) => (r.recent.length ? r.recent.reduce((a, b) => a + b, 0) / r.recent.length : null);
 
-  const LSN = M.lessons, RW = M.rewards, D = M.diag, F = M.flags, B = M.backup, Rv = M.review, HX = M.history;
+  const LSN = M.lessons, RW = M.rewards, D = M.diag, F = M.flags, B = M.backup, Rv = M.review, HX = M.history, TG = M.together;
   const today = () => Rv.dayKey(new Date());
   /* 'tomorrow', 'in 5 days', 'on 12 Dec' */
   const whenText = (due) => { const d = Rv.daysBetween(today(), due); return d <= 0 ? 'today' : d === 1 ? 'tomorrow' : d <= 14 ? 'in ' + d + ' days' : 'on ' + new Date(due.replace(/-/g, '/')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
@@ -181,7 +181,7 @@
       case 'diag': case 'diag-results': case 'lesson': return 'diag';
       case 'trophies': return 'trophies';
       case 'shop': return 'shop';
-      case 'parent': return 'parent';
+      case 'parent': case 'week': return 'parent';
       default: return null;
     }
   }
@@ -1000,6 +1000,7 @@
       ${pageHead(ico('user', 26), 'Parent view', 'Progress is saved in this browser on this device only.', '#4263eb')}
       ${noticeHTML()}
       ${recoCard()}
+      ${weekCard()}
       ${journeyTeaser()}
       <div class="panel"><h2 class="ptitle">Needs most practice</h2>
         ${weak.length ? `<p>${weak.slice(0, 6).map((id) => `<span class="chip">${esc(SK[id].skill.name)} · ${store.skills[id] && store.skills[id].n >= 2 ? Math.round(recentAcc(store.skills[id]) * 100) + '%' : 'needed help in a lesson'}</span>`).join('')}</p>
@@ -1047,6 +1048,8 @@
     on('#pvToday', 'click', goToday);
     on('#pvJourney', 'click', journey);
     on('#pvReco', 'click', () => { const nx = story().next; if (nx) start(SK[nx.id].skill.name, [nx.id]); });
+    on('#wkCopy', 'click', weekCopy);
+    on('#wkPrint', 'click', weekView);
     on('#pvReport', 'click', report);
     onAll('.lvlsel', 'change', (el) => { if (!el.dataset.lvl) return; /* the term picker shares this class */ const r = rec(el.dataset.lvl); r.lvl = Number(el.value); r.streak = 0; HX.level(store.hist, today(), el.dataset.lvl, r.lvl); save(); });
     on('#weak', 'click', () => start('Weak spots', weakPool()));
@@ -1077,6 +1080,105 @@
     if (!nx) return '';
     return `<div class="panel reco" id="recoCard"><h2 class="ptitle">Recommended next</h2>${nextStepBody(nx)}
       <button class="btn" id="pvReco">${ico('target', 18)}Practise this skill</button></div>`;
+  }
+
+  /* ---------- THIS WEEK (parent view): a short summary of the last 7 days ---------- */
+  /* Everything the summary says, once, as text and as HTML, so what is copied is what is shown. */
+  function weekModel() {
+    const w = HX.week(store.hist, M.topics, today(), { mtc: store.mtc.history }), st = story();
+    const raw = store.name || '', title = raw ? raw + "'s week" : 'This week';
+    const range = dayText(w.from) + ' to ' + dayText(w.to);
+    const nameOf = (id) => SK[id].skill.name;
+    // 1. what she practised
+    const d = w.cur.n && w.prev.n ? Math.round((w.cur.acc - w.prev.acc) * 100) : null;
+    const cmp = d == null ? '' : ` (${Math.abs(d) < 3 ? 'about the same as' : d > 0 ? 'up from' : 'down from'} ${pct(w.prev.acc)} the week before)`;
+    const practised = w.activeDays === 0
+      ? { text: 'No practice was recorded in the last 7 days.' }
+      : { text: `Practised on ${w.activeDays} of the last 7 days${w.cur.n ? `, answering ${plural(w.cur.n, 'question')} first time with ${pct(w.cur.acc)} right${cmp}` : ''}.`, early: w.cur.n > 0 && w.early };
+    const mostly = w.topics.length ? { text: 'Most practice: ' + w.topics.map((t) => t.title).join(', ') + '.' } : null;
+    // 2. what clicked
+    const clicked = w.clicked.slice(0, 4).map((m) => ({
+      text: m.kind === 'level' ? `${nameOf(m.id)}: moved up from Level ${m.from} to Level ${m.to}`
+        : m.kind === 'status' ? `${nameOf(m.id)}: check-up went from ${D.STATUS[m.from].label} to ${D.STATUS[m.to].label}`
+        : `${nameOf(m.id)}: finished a mini-lesson`,
+    }));
+    const moreClicked = Math.max(0, w.clicked.length - 4);
+    const noneClicked = 'Nothing moved up this week. Levels go up after a run of right answers, so a quiet week is normal.';
+    const c = TM.counts(store.mtc.facts), tablesOn = w.tablesRounds > 0 || c.fast + c.good + c.slow > 0;
+    const tables = tablesOn ? { text: `Times tables: ${plural(w.tablesRounds, 'round')} this week, and ${c.fast} of ${TM.TABLES.length * TM.TABLES.length} squares fast now.` } : null;
+    // 3. one thing to try together
+    const nx = st.next;
+    let skillLine = null, topicId = null;
+    if (nx) {
+      topicId = M.topics.find((t) => t.skills.some((k) => k.id === nx.id)).id;
+      skillLine = nx.kind === 'stuck'
+        ? { text: `${nameOf(nx.id)}: ${nx.w21.c} of ${nx.w21.n} right first time over the last 3 weeks.`, early: nx.w21.n < HX.EARLY_SKILL, tip: whyTip(HX.why(nx.w21)) }
+        : { text: `${nameOf(nx.id)} was marked ${D.STATUS[nx.status].label} in the check-up and has had little practice lately.` };
+    } else if (w.topics.length) {
+      topicId = w.topics.slice().sort((a, b) => a.c / a.n - b.c / b.n)[0].id; // nothing stands out: the topic that went least well this week
+    }
+    const idea = topicId ? TG.pick(topicId, today()) : null;
+    const nothing = !skillLine && !idea ? 'Nothing stands out. A little regular practice, even 10 minutes on three or four days, is plenty.' : null;
+    const text = [
+      `${title} (${range})`, '',
+      practised.text + (practised.early ? ' (an early indication: only a few questions)' : ''),
+      mostly ? mostly.text : null, '',
+      'What clicked',
+      ...(clicked.length ? clicked.map((x) => '- ' + x.text).concat(moreClicked ? [`- and ${moreClicked} more`] : []) : [noneClicked]),
+      tables ? '' : null, tables ? tables.text : null, '',
+      'One thing to try together',
+      skillLine ? skillLine.text : null,
+      idea ? `Away from the screen, "${idea.title}": ${idea.text}` : null,
+      nothing,
+    ].filter((x) => x !== null).join('\n');
+    return { w, title, range, practised, mostly, clicked, moreClicked, noneClicked, tables, skillLine, idea, nothing, nx, text };
+  }
+  /* The summary's body as HTML. The same for the card and the printed page. */
+  function weekBody(m) {
+    const li = (x) => `<li><span class="mark y">${ico('check', 16)}</span><div>${esc(x.text)}</div></li>`;
+    return `<p>${esc(m.practised.text)}${m.practised.early ? ' ' + earlyTag : ''}</p>
+      ${m.mostly ? `<p>${esc(m.mostly.text)}</p>` : ''}
+      <h3 class="melabel">What clicked</h3>
+      ${m.clicked.length ? `<ul class="review">${m.clicked.map(li).join('')}</ul>${m.moreClicked ? `<p class="hint">And ${m.moreClicked} more.</p>` : ''}` : `<p>${esc(m.noneClicked)}</p>`}
+      ${m.tables ? `<p>${esc(m.tables.text)}</p>` : ''}
+      <h3 class="melabel">One thing to try together</h3>
+      ${m.skillLine ? `<p>${esc(m.skillLine.text)}${m.skillLine.early ? ' ' + earlyTag : ''}</p>${m.skillLine.tip || ''}` : ''}
+      ${m.idea ? `<div class="wkidea"><b>Away from the screen: ${esc(m.idea.title)}</b><p>${esc(m.idea.text)}</p></div>` : ''}
+      ${m.nothing ? `<p>${esc(m.nothing)}</p>` : ''}`;
+  }
+  function weekCard() {
+    const m = weekModel();
+    return `<div class="panel week" id="weekCard"><h2 class="ptitle">${esc(m.title)}</h2><p class="hint" style="margin:-4px 0 8px">${esc(m.range)}</p>
+      ${weekBody(m)}
+      <div class="cta-row" style="margin:12px 0 0"><button class="btn" id="wkCopy">${ico('check', 18)}Copy as text</button><button class="btn ghost" id="wkPrint">${ico('download', 18)}Print or save as PDF</button></div>
+      <p class="hint" id="wkMsg" role="status"></p></div>`;
+  }
+  /* Copy the summary so it can be pasted into a message. If the browser will not allow it, show the text selected to copy by hand. */
+  function weekCopy() {
+    const text = weekModel().text, msg = $app.querySelector('#wkMsg');
+    const manual = () => {
+      if (!msg) return;
+      msg.innerHTML = 'Your browser would not copy it. Select the text below and copy it yourself.<textarea class="wktext" readonly rows="10" aria-label="This week, as text"></textarea>';
+      const ta = msg.querySelector('textarea'); ta.value = text; ta.focus(); ta.select();
+    };
+    const ok = () => { if (msg) msg.textContent = 'Copied. Paste it into a message.'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, manual); else manual();
+  }
+  /* The printable page: the same summary on A4, like the progress report */
+  function weekView() {
+    stopMtc();
+    screen = { name: 'week' };
+    const m = weekModel();
+    set(`
+      <div class="noprint reportbar">${backBtn('Parent view')}<button class="btn" id="wkDoPrint">${ico('download', 18)}Print or save as PDF</button></div>
+      <p class="hint noprint">This is how the page will look on paper (A4). In the print window choose "Save as PDF" to keep a copy.</p>
+      <article class="report weekreport" id="weekReport" aria-label="This week">
+        <header class="rhead"><div><h1>Year 4 maths: ${esc(m.title)}</h1><p class="rwho"><b>${esc(m.range)}</b></p></div><p class="rdate">${longDay(today())}</p></header>
+        <section>${weekBody(m)}</section>
+        <footer class="rfoot">First-try answers only. "Early indication" means fewer questions than we would want for a firm conclusion. This is practice on one device, not an assessment.</footer>
+      </article>`);
+    on('#back', 'click', parentView);
+    on('#wkDoPrint', 'click', () => window.print());
   }
 
   function journeyTeaser() {
@@ -1339,7 +1441,7 @@
   const longDay = (key) => new Date(key.replace(/-/g, '/')).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   /* While the report is open the PDF/print file is named after the learner and the date */
   let printTitle = null;
-  window.addEventListener('beforeprint', () => { if (screen.name === 'report') { printTitle = document.title; document.title = (store.name || 'Learner') + ' - Year 4 maths progress report - ' + today(); } });
+  window.addEventListener('beforeprint', () => { if (screen.name === 'week') { printTitle = document.title; document.title = (store.name || 'Learner') + ' - Year 4 maths this week - ' + today(); } if (screen.name === 'report') { printTitle = document.title; document.title = (store.name || 'Learner') + ' - Year 4 maths progress report - ' + today(); } });
   window.addEventListener('afterprint', () => { if (printTitle !== null) { document.title = printTitle; printTitle = null; } });
 
   function report() {

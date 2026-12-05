@@ -172,8 +172,8 @@ function seedDB(profile) {
 
 /* Text on screen that is hard to read: below WCAG AA (4.5:1, or 3:1 for large text) against the colour behind it.
  * Emoji are skipped (they carry their own colours), and so is anything inside a picture (the character art). */
-function lowContrast(page) {
-  return page.evaluate(() => {
+function lowContrast(page, scope) {
+  return page.evaluate((scope) => {
     const parse = (c) => { const m = c.match(/rgba?\(([^)]+)\)|color\(srgb ([^)]+)\)/); if (!m) return null; if (m[2]) { const q = m[2].split(/[ \/]+/).map(Number); return { r: q[0] * 255, g: q[1] * 255, b: q[2] * 255, a: q[3] === undefined ? 1 : q[3] }; } const p = m[1].split(/[ ,\/]+/).map(Number); return { r: p[0], g: p[1], b: p[2], a: p[3] === undefined ? 1 : p[3] }; };
     const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
     const bgOf = (el) => {
@@ -184,7 +184,7 @@ function lowContrast(page) {
       return base;
     };
     const out = [];
-    document.querySelectorAll('#app *, #nav *').forEach((el) => {
+    document.querySelectorAll(scope || '#app *, #nav *').forEach((el) => {
       const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
       if (!own || !/[\p{L}\p{N}]/u.test(own.replace(/\p{Extended_Pictographic}|\uFE0F/gu, ''))) return;
       if (el.closest('svg, .avsvg, canvas')) return;
@@ -198,7 +198,7 @@ function lowContrast(page) {
       if (ratio < (large ? 3 : 4.5)) out.push((el.className || el.tagName) + ' "' + own.slice(0, 30) + '" ' + ratio.toFixed(2) + ':1 (' + cs.color + ' on ' + cs.backgroundColor + ')');
     });
     return out;
-  });
+  }, scope);
 }
 
 /* Anything the app wrote into the page that looks like a bug rather than content */

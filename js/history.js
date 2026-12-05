@@ -313,6 +313,42 @@
     return { since: h.start, activeDays, all, recent, prior, weeks, info, moved, stuck, byTopic, next, ops, lessons, guided, mastery, states, milestones: H.milestones(h),
       seed: { skills: seedSkills.length, n: seedN }, earlyAll: all.n < H.EARLY_ALL, earlyRecent: recent.n < H.EARLY_ALL || prior.n < H.EARLY_ALL };
   };
+  /* ---------- the last seven days ---------- */
+  /* A short look at the 7 days up to and including today, against the 7 before. Pure data: the screen decides the words.
+       h: her history   topics: M.topics   today: 'YYYY-MM-DD'   opts.mtc: her times tables rounds [{ts}]
+     Returns { from, to, activeDays, cur {n, c, acc}, prev {n, c, acc}, early, skills, topics [{id, title, icon, n, c}] (most
+     practised first, at most 3), clicked [{day, id, kind, from?, to?}] (newest first), tablesRounds }.
+     A day counts as practised when she answered a question or finished a times tables round. */
+  H.week = function (h, topics, today, opts) {
+    const Rv = R(), from = Rv.addDays(today, -6), prevFrom = Rv.addDays(today, -13), prevTo = Rv.addDays(today, -7);
+    const inR = (d, a, b) => d >= a && d <= b;
+    const cur = { n: 0, c: 0 }, prev = { n: 0, c: 0 }, skills = new Set(), days = new Set(), per = {}, topicOf = {};
+    topics.forEach((t) => t.skills.forEach((s) => { topicOf[s.id] = t.id; }));
+    Object.keys(h.days).forEach((d) => {
+      const now = inR(d, from, today), before = inR(d, prevFrom, prevTo);
+      if (!now && !before) return;
+      Object.keys(h.days[d]).forEach((id) => {
+        const e = h.days[d][id];
+        if (before) { prev.n += e.n; prev.c += e.c; return; }
+        cur.n += e.n; cur.c += e.c;
+        if (e.n > 0) {
+          skills.add(id); days.add(d);
+          const t = topicOf[id];
+          if (t) { const x = per[t] || (per[t] = { n: 0, c: 0 }); x.n += e.n; x.c += e.c; }
+        }
+      });
+    });
+    let tablesRounds = 0;
+    ((opts && opts.mtc) || []).forEach((x) => { const d = Rv.dayKey(new Date(x.ts)); if (inR(d, from, today)) { tablesRounds++; days.add(d); } });
+    [cur, prev].forEach((t) => { t.acc = acc(t.n, t.c); });
+    return {
+      from, to: today, activeDays: days.size, cur, prev, skills: skills.size, tablesRounds,
+      early: cur.n < H.EARLY_ALL || (prev.n > 0 && prev.n < H.EARLY_ALL),
+      topics: topics.filter((t) => per[t.id]).map((t) => ({ id: t.id, title: t.title, icon: t.icon, n: per[t.id].n, c: per[t.id].c })).sort((a, b) => b.n - a.n).slice(0, 3),
+      clicked: H.milestones(h).filter((m) => inR(m.day, from, today)),
+    };
+  };
+
   /* ---------- moments worth a mention ---------- */
   /* Newest first. {day, id, kind}:
        'level'   she moved up a level while practising ({from, to}); a level set by hand is not one, and neither is a check-up

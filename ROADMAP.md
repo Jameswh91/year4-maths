@@ -43,7 +43,7 @@ CI: accessibility checks (axe), flake retries with a job summary, a smoke test o
 ## For the parent
 
 - **Be clear about what counts:** how stars are earned (participation), and that answers in an unfinished round already move the topic card and levels (stars only arrive when a round is finished).
-- **Weekly summary** (the printable one-page report exists; this would be a lighter, shorter-period version).
+- **Weekly summary:** built (see Done); a way to pick a goal together is still open.
 - **Parent-set mission:** pin a few skills as this week's focus.
 - **Keep a few workings for wrong answers** so a parent can see the method (this would mean storing data).
 
@@ -68,6 +68,7 @@ CI: accessibility checks (axe), flake retries with a job summary, a smoke test o
 
 ## Done
 
+- Weekly parent summary: a "This week" card in the Parent view (last 7 days against the 7 before, what clicked, times tables, one thing to try together with an idea away from the screen), Copy as text for pasting into a message, and a one-page print. **Open:** the 16 offline ideas (two per topic) need a teacher's or parent's eye; ideas per skill rather than per topic; remembering last week's idea so it is not repeated; a "goal for next week" chosen together
 - Times tables map and 2-minute go: a 2 to 12 map coloured by how fast right answers are (wrong answers never change a colour), a two-minute round weighted to the facts she is still learning, speed kept in the existing per-fact record and in backups, the same map in the Parent view with the exact thresholds and a June note for the parent. The 25-question check moved one tap inside the Times tables page. **Ideas not built:** tap a row or column to practise just that table; a goal such as "turn five more squares green this week"; counting 1 × facts and division facts on the map
 - Child-facing UI pass (from a general review: "a tidy dashboard for an adult"): the home screen has one big button (Today's practice, or Find my gaps on a brand-new profile) with the other modes under "More ways to play"; topic cards and the welcome lost their explanations; a skill on a topic page says New, Getting there or Got it (no percentages, levels or red; the Parent view keeps the numbers); the question is bigger on laptop screens; a new learner makes her character straight after entering her name (skippable); "1 stars" fixed. **Still open from that review:** a 12 × 12 times tables map, number lines, mixed numbers and improper fractions, fractions beyond one whole, hands-on questions (drag, tap, set the clock), and mini-lessons for the other 42 skills
 - Marking and rewards, from an outside review: slips in how an answer is written (`3 4` for a point, `a square`, `isosceles triangle`, `50p`, `14:30`) are accepted; a missing am/pm, unreadable input or a wrong unit is sent back with a note instead of being marked wrong (a wrong unit once, then marked as typed); a wrong unit such as `3000 km` for `3000 m` is no longer accepted. A round under half right earns no stars, coins or badge (it still counts for levels and review), so answering at random no longer pays. Still open from that review: tappable choices for shape names, more variety at Level 1 for some skills, "1 minutes" wording and odd word problems, neutral wording and a Progress/Settings split in the Parent view, and fuller chart descriptions for screen readers
