@@ -8,12 +8,13 @@
   const M = (root.Maths = root.Maths || {});
   const C = (M.celebrate = {});
 
-  /* How big a cheer: 'big' for a perfect round, 'medium' for a new badge, 'small' for a level-up, null for nothing.
+  /* How big a cheer: 'big' for a perfect round or a new rank, 'medium' for a new badge, 'small' for a level-up, null for nothing.
      A perfect round needs 8 or more questions, the same as the Perfect round badge, so a one-question round is not a party. */
   C.PERFECT_MIN = 8;
   C.kind = function (e) {
     e = e || {};
     if (e.total >= C.PERFECT_MIN && e.score === e.total && !e.noPerfect) return 'big';
+    if (e.rankUp) return 'big';
     if (e.fresh > 0) return 'medium';
     if (e.ups > 0) return 'small';
     return null;

@@ -15,6 +15,7 @@ chk('a perfect 10/10 is the big one', C.kind({ score: 10, total: 10 }) === 'big'
 chk('a perfect 25/25 is the big one', C.kind({ score: 25, total: 25 }) === 'big');
 chk('9/10 on its own is not cheered', C.kind({ score: 9, total: 10 }) === null);
 chk('a short round cannot be "perfect" (same bar as the Perfect round badge)', C.kind({ score: 7, total: 7 }) === null && C.kind({ score: 1, total: 1 }) === null);
+chk('a new rank is a big cheer, even in a check-up', C.kind({ score: 6, total: 10, rankUp: true }) === 'big' && C.kind({ rankUp: true, noPerfect: true }) === 'big');
 chk('a new badge is a medium cheer', C.kind({ score: 6, total: 10, fresh: 1 }) === 'medium');
 chk('a level-up is a small cheer', C.kind({ score: 6, total: 10, ups: 1 }) === 'small');
 chk('perfect beats badge beats level-up', C.kind({ score: 10, total: 10, fresh: 2, ups: 2 }) === 'big' && C.kind({ score: 6, total: 10, fresh: 1, ups: 1 }) === 'medium');
