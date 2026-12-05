@@ -883,9 +883,11 @@
       <strong class="t">${headline}</strong>${opNote}
       ${ok ? '' : `<div>The answer is <b>${M.answerHTML(q)}</b>.</div>`}
       ${worked ? `<div class="worked"><p class="wk-title">Let's look at it step by step</p>${worked.html}${worked.keepExplain ? `<div class="why">${q.explain || ''}</div>` : ''}</div>` : `<div class="why">${ok ? '' : (q.explain || '')}</div>`}
-      ${ok && twin ? '<div class="why">That is the same idea as the one you just missed, and you did it by yourself.</div>' : ''}</div></div>
+      ${ok && twin ? '<div class="why">That is the same idea as the one you just missed, and you did it by yourself.</div>' : ''}
+      ${SP && !ok ? `<div class="fbtools">${listenHTML('fbListen', 'the explanation')}</div>` : ''}</div></div>
       <div class="actions">${S.offerTwin ? `<button class="btn big" id="twinBtn" type="button">Try a similar one${ico('arrow', 18)}</button>` : ''}
         <button class="btn big${S.offerTwin ? ' ghost' : ''}" id="next" type="button">${last ? 'See my results' : S.offerTwin ? 'Skip' : 'Next'}${S.offerTwin ? '' : ico('arrow', 18)}</button></div>`;
+    wireListen($app.querySelector('#fbListen'), () => SP.readable($app.querySelector('#fb .fb > div')), 'the explanation');
     const chk = $app.querySelector('#check'); if (chk) chk.classList.add('hide');
     const next = $app.querySelector('#next'), twinBtn = $app.querySelector('#twinBtn');
     next.addEventListener('click', () => { S.offerTwin = false; nextQuestion(); });
@@ -1619,17 +1621,24 @@
   }
 
   /* ---------- REPORT A PROBLEM WITH A QUESTION ---------- */
+  /* A Listen button (only on a device that can speak). what: the words for the tip, e.g. "the question". */
+  const listenHTML = (id, what) => `<button class="flagbtn listenbtn" id="${id}" type="button" aria-pressed="false" data-tip="Read ${what} aloud" aria-description="Read ${what} aloud">${ico('speaker', 16)}<span>Listen</span></button>`;
   const qhead = (title) => `<div class="qhead"><div class="qmeta">${title}</div>
-    <div class="qtools">${SP ? `<button class="flagbtn listenbtn" id="listenBtn" type="button" aria-pressed="false" data-tip="Read the question aloud" aria-description="Read the question aloud">${ico('speaker', 16)}<span>Listen</span></button>` : ''}
+    <div class="qtools">${SP ? listenHTML('listenBtn', 'the question') : ''}
     <button class="flagbtn" id="flagBtn" type="button" aria-expanded="false" aria-controls="flagForm" data-tip="Report a problem with this question" aria-description="Report a problem with this question">${ico('flag', 15)}<span>Report</span></button></div></div>`;
   /* The Listen button: reads the question aloud, and stops if pressed again. "Read every question" (Parent view) does it by itself. */
   function initListen(q) {
-    const btn = $app.querySelector('#listenBtn');
-    if (!btn || !SP) return;
-    const label = (on) => { btn.setAttribute('aria-pressed', String(on)); btn.dataset.tip = on ? 'Stop reading' : 'Read the question aloud'; btn.querySelector('span').textContent = on ? 'Stop' : 'Listen'; };
-    const start = () => { label(true); if (!SP.speak(q.prompt, { speed: prefs.readSpeed, onend: () => { if (btn.isConnected) label(false); } })) label(false); };
+    const start = wireListen($app.querySelector('#listenBtn'), () => q.prompt, 'the question');
+    if (start && prefs.readAuto === 'on') start();
+  }
+  /* Make a Listen button read aloud, and stop if pressed again. what() gives the HTML to read and is looked at when the button is
+     pressed, so a lesson step revealed since is read too. Returns the function that starts reading (or null with no button). */
+  function wireListen(btn, what, noun) {
+    if (!btn || !SP) return null;
+    const label = (on) => { btn.setAttribute('aria-pressed', String(on)); btn.dataset.tip = on ? 'Stop reading' : 'Read ' + noun + ' aloud'; btn.querySelector('span').textContent = on ? 'Stop' : 'Listen'; };
+    const start = () => { label(true); if (!SP.speak(what(), { speed: prefs.readSpeed, onend: () => { if (btn.isConnected) label(false); } })) label(false); };
     btn.addEventListener('click', () => { if (btn.getAttribute('aria-pressed') === 'true') { SP.stop(); label(false); } else start(); });
-    if (prefs.readAuto === 'on') start();
+    return start;
   }
   const flagPanel = () => `
     <form class="flagpanel hide" id="flagForm" autocomplete="off">
@@ -1709,7 +1718,7 @@
     return `<div class="panel" id="readAloudPanel"><h2 class="ptitle">Read aloud</h2>
       ${choiceRows(APPEARANCE.filter((r) => r[4] === 'speech'))}
       <p class="plabel">Try the voice</p><div class="cta-row"><button type="button" class="btn ghost small" id="speechTest">${ico('speaker', 16)}Hear a sample</button></div>
-      ${how("<p>It uses this device's own voice, so it sounds different on a tablet, phone or laptop. Only the words of a question are read, never the picture.</p>")}
+      ${how("<p>It uses this device's own voice, so it sounds different on a tablet, phone or laptop. Listen reads the question, the explanation after a wrong answer, and each page of a lesson, but only ever the words, never the picture. <i>Read every question</i> does the questions by itself; the rest is read when she taps Listen.</p>")}
     </div>`;
   }
   // keep the buttons and the menu in step with the setting, whoever changed it (this panel, the menu toggle, or the device)
@@ -2086,7 +2095,7 @@
         <div class="counter">Lesson <b>${LS.i + 1}</b>/${LS.ids.length}</div>
       </div>
       <div class="qcard lesson">
-        <div class="qmeta">Lesson: ${esc(sk.skill.name)}</div>
+        <div class="qhead"><div class="qmeta">Lesson: ${esc(sk.skill.name)}</div>${SP ? `<div class="qtools">${listenHTML('lListen', 'this page')}</div>` : ''}</div>
         <div id="lBody"></div>
         <div class="actions" id="lActions"></div>
         <div class="lfoot">${LS.c && LS.cards[LS.c].type !== 'guided' ? '<button class="link" id="lBack" type="button">Back</button>' : ''}<button class="link" id="lSkip" type="button">Skip, go to practice</button></div>
@@ -2094,6 +2103,7 @@
     on('#quit', 'click', () => { if (confirm('Stop the lesson? You can practise instead.')) { LS = null; diagHub(); } });
     on('#lBack', 'click', () => { LS.c--; LS.shown = 0; lessonDraw(); });
     on('#lSkip', 'click', lessonToPractice);
+    wireListen($app.querySelector('#lListen'), () => SP.readable($app.querySelector('#lBody')), 'this page');
     lessonFill();
   }
 

@@ -57,7 +57,7 @@ CI: accessibility checks (axe), flake retries with a job summary, a smoke test o
 
 ## Reach and accessibility
 
-- **Read-aloud, next:** worked steps and feedback after an answer, and lessons (the first release reads questions only). Reading a chart or table in words without giving the answer away.
+- **Read-aloud, next:** reading a chart or table in words without giving the answer away; reading the feedback or a lesson page by itself (today only the questions can be automatic); the "your turn" feedback in a lesson is read but has had no teacher's ear on its wording.
 - **Alt text** for charts and clocks beyond the current labels, and a proper contrast check.
 
 ## Quality
@@ -68,6 +68,7 @@ CI: accessibility checks (axe), flake retries with a job summary, a smoke test o
 
 ## Done
 
+- Read aloud, part two: Listen on the explanation after a wrong answer (the answer and the worked steps, in words, with the place value chart left out) and on every lesson page (idea, example with the steps shown so far, your turn and its hint, guided practice and its hints). On request only; "Read every question" still reads questions only. The wording check now runs over every explanation, worked step and lesson card, and found two things a voice would have said badly (arrows such as 749 → 750, and ½ ¼ ¾), now fixed for questions too
 - Celebrations: confetti on the results screen for a perfect round (big), a new badge (medium) and a level-up (small, with the level chip popping in); a check-up is only cheered for a new badge. Decoration only (hidden from screen readers, never takes a tap), not drawn under reduced motion, and a Celebrations On/Calm setting in Parent view > Settings > Appearance. **Not built:** sound; a cheer in the middle of a round; a different cheer per badge
 - Weekly parent summary: a "This week" card in the Parent view (last 7 days against the 7 before, what clicked, times tables, one thing to try together with an idea away from the screen), Copy as text for pasting into a message, and a one-page print. **Open:** the 16 offline ideas (two per topic) need a teacher's or parent's eye; ideas per skill rather than per topic; remembering last week's idea so it is not repeated; a "goal for next week" chosen together
 - Times tables map and 2-minute go: a 2 to 12 map coloured by how fast right answers are (wrong answers never change a colour), a two-minute round weighted to the facts she is still learning, speed kept in the existing per-fact record and in backups, the same map in the Parent view with the exact thresholds and a June note for the parent. The 25-question check moved one tap inside the Times tables page. **Ideas not built:** tap a row or column to practise just that table; a goal such as "turn five more squares green this week"; counting 1 × facts and division facts on the map

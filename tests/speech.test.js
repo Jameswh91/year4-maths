@@ -6,7 +6,7 @@ const path = require('path');
 const vm = require('vm');
 
 const dir = path.join(__dirname, '..', 'js');
-['core.js', 'visuals.js', 'support.js', 'skills-number.js', 'skills-other.js', 'speech.js'].forEach((f) =>
+['core.js', 'visuals.js', 'support.js', 'skills-number.js', 'skills-other.js', 'lessons.js', 'speech.js'].forEach((f) =>
   vm.runInThisContext(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f })
 );
 const M = globalThis.Maths, say = M.speech.toSpeech;
@@ -42,6 +42,8 @@ const cases = [
   ['How many lines of symmetry does the capital letter <span class="bigletter">A</span> have?', 'How many lines of symmetry does the capital letter, A, have?'],
   ['What is the <b>perimeter</b>? <small>(Not every side is labelled.)</small>', 'What is the perimeter? (Not every side is labelled.)'],
   ['A drawing <svg viewBox="0 0 10 10"><text>99</text></svg> of a clock', 'A drawing of a clock.'],
+  ['Round: 749 → 750. Ones: 6 + 8 = 14 → write 4, carry 1', 'Round: 749 becomes 750. Ones: 6 plus 8 equals 14, write 4, carry 1.'],
+  ['½ = 0.5, ¼ = 0.25, ¾ = 0.75', 'one half equals 0.5, one quarter equals 0.25, 3 quarters equals 0.75.'],
   ['', ''],
 ];
 for (const [html, want] of cases) { const got = say(html); if (got !== want) fail(`"${html.slice(0, 60)}"\n   wanted: ${want}\n   got:    ${got}`); }
@@ -66,5 +68,34 @@ for (const topic of M.topics) {
     }
   }
 }
-console.log(failures ? failures + ' speech checks failed ✘' : `speech tests passed ✔ (${cases.length} wordings, ${checked} generated questions)`);
+/* the words after a mistake and in lessons are read too (Listen on the explanation and on each lesson page): the same rules apply.
+   Pictures are left out by the page (SP.readable), so they are taken out here the same way. */
+const noPictures = (h) => String(h).replace(/<div class="(?:visual|lvisual|lpic)[^"]*">[\s\S]*?<\/svg><\/div>/g, '').replace(/<div class="pvc"[\s\S]*?<\/div><\/div><\/div>/g, '');
+const wkText = (h) => (String(h).match(/<div class="wk-text">[\s\S]*?<\/div>/g) || []);
+let explained = 0, worked = 0, lessonBits = 0;
+const checkWords = (tag, html) => {
+  const out = say(noPictures(html));
+  if (!out) return;
+  if (LEFTOVER.test(out) || /[^\x00-\x7F’‘“”–—…]/.test(out)) fail(`${tag} "${out.slice(0, 140)}"`);
+};
+for (const topic of M.topics) for (const sk of topic.skills) for (const L of [1, 2, 3]) for (let i = 0; i < Math.min(ITER, 60); i++) {
+  const q = sk.gen(L);
+  if (q.explain) { explained++; checkWords(`[${sk.id} L${L}] explain`, q.explain); }
+  const w = M.support.worked(q);
+  if (w) { worked++; wkText(w.html).forEach((t) => checkWords(`[${sk.id} L${L}] worked step`, t)); }
+}
+for (const topic of M.topics) for (const sk of topic.skills) {
+  if (!M.lessons.has(sk.id)) continue;
+  for (let i = 0; i < 40; i++) {
+    for (const c of M.lessons.cards(sk.id)) {
+      lessonBits++;
+      if (c.type === 'idea') { checkWords(`[${sk.id}] lesson title`, c.title); checkWords(`[${sk.id}] lesson idea`, c.html); }
+      if (c.type === 'example') c.steps.forEach((t) => checkWords(`[${sk.id}] example step`, t));
+      if (c.hint) checkWords(`[${sk.id}] hint`, c.hint);
+      if (c.ladder) c.ladder.forEach((t) => checkWords(`[${sk.id}] guided hint`, t));
+      if (c.q && c.q.explain) checkWords(`[${sk.id}] lesson answer`, c.q.explain);
+    }
+  }
+}
+console.log(failures ? failures + ' speech checks failed ✘' : `speech tests passed ✔ (${cases.length} wordings, ${checked} generated questions, ${explained} explanations, ${worked} worked examples, ${lessonBits} lesson cards)`);
 process.exit(failures ? 1 : 0);
