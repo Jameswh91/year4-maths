@@ -2,7 +2,7 @@
    Tests the progress history: logging, seeding, the first-check-up baseline, the story, and cleaning untrusted data. */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const dir = path.join(__dirname, '..', 'js');
-['core.js', 'visuals.js', 'support.js', 'skills-number.js', 'skills-other.js', 'mtc.js', 'diagnostic.js', 'scheme.js', 'rewards.js', 'flags.js', 'review.js', 'history.js', 'backup.js']
+['core.js', 'visuals.js', 'support.js', 'skills-number.js', 'skills-other.js', 'mtc.js', 'diagnostic.js', 'scheme.js', 'rewards.js', 'flags.js', 'review.js', 'history.js', 'together.js', 'backup.js']
   .forEach((f) => vm.runInThisContext(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f }));
 const M = globalThis.Maths, H = M.history, R = M.review, B = M.backup;
 let failures = 0;
@@ -371,6 +371,54 @@ const story = (h, skills = {}, diag = {}) => H.story(h, skills, diag, M.topics, 
   chk('skillStory: 12 weekly buckets that add up', s.weeks.length === 12 && s.weeks.reduce((a, w) => a + w.n, 0) === 14);
   chk('skillStory: early indication under 10 first tries on the skill', H.skillStory(h, Bk, TODAY).early === true && s.early === false);
   chk('skillStory: a skill with no history is quiet', (() => { const q = H.skillStory(h, C, TODAY); return q.all.n === 0 && q.days.length === 0 && q.why === null; })());
+})();
+
+/* ---------- the last seven days ---------- */
+(function week() {
+  const h = H.create(TODAY, {}, {});
+  const topicOf = (id) => M.topics.find((t) => t.skills.some((s) => s.id === id)).id;
+  const w0 = H.week(h, M.topics, TODAY, {});
+  chk('week: a learner with no history has a quiet week', w0.activeDays === 0 && w0.cur.n === 0 && w0.prev.n === 0 && w0.topics.length === 0 && w0.clicked.length === 0 && w0.tablesRounds === 0 && w0.early);
+  chk('week: it covers the 7 days up to and including today', w0.from === day(-6) && w0.to === TODAY);
+
+  answers(h, day(-6), A, 10, 8, 1, 1);   // the first day in the window
+  answers(h, day(-7), A, 10, 2, 1, 1);   // the day before the window: the week before
+  answers(h, day(-13), A, 10, 4, 1, 1);  // the earliest day of the week before
+  answers(h, day(-14), A, 10, 10, 1, 1); // outside both
+  answers(h, day(-2), Bk, 5, 4, 1, 2);   // moved up a level this week
+  answers(h, TODAY, Bk, 5, 5, 2, 2);
+  H.lesson(h, day(-3), C, 1);
+  const w = H.week(h, M.topics, TODAY, {});
+  chk('week: this week is the last 7 days only', w.cur.n === 20 && w.cur.c === 17, JSON.stringify(w.cur));
+  chk('week: the week before is the 7 days before that, and nothing older', w.prev.n === 20 && w.prev.c === 6, JSON.stringify(w.prev));
+  chk('week: accuracy is worked out for both', Math.abs(w.cur.acc - 17 / 20) < 1e-9 && Math.abs(w.prev.acc - 0.3) < 1e-9);
+  chk('week: days practised counts days with answers (a lesson-only day is not one)', w.activeDays === 3, w.activeDays);
+  chk('week: skills practised', w.skills === 2, w.skills);
+  chk('week: 20 questions is enough to not be an early indication', w.early === false);
+  chk('week: what clicked is only what happened this week, newest first', w.clicked.length === 2 && w.clicked[0].kind === 'level' && w.clicked[0].id === Bk && w.clicked[1].kind === 'lesson' && w.clicked[1].id === C, JSON.stringify(w.clicked));
+  chk('week: topics are the most practised first, with their figures', w.topics.length >= 1 && w.topics[0].n >= w.topics[w.topics.length - 1].n && w.topics.every((t) => t.title && t.n > 0) && w.topics.reduce((a, t) => a + t.n, 0) === 20, JSON.stringify(w.topics));
+  chk('week: at most three topics', w.topics.length <= 3);
+  const thin = H.create(TODAY, {}, {}); answers(thin, day(-1), A, 5, 5, 1, 1);
+  chk('week: fewer than 20 questions is an early indication', H.week(thin, M.topics, TODAY, {}).early === true);
+
+  // times tables rounds count as practice days and are counted
+  const at = (d, hh) => new Date(d.slice(0, 4), Number(d.slice(5, 7)) - 1, Number(d.slice(8)), hh).getTime();
+  const wt = H.week(thin, M.topics, TODAY, { mtc: [{ ts: at(day(-4), 9) }, { ts: at(day(-4), 17) }, { ts: at(day(-1), 12) }, { ts: at(day(-20), 12) }] });
+  chk('week: times tables rounds in the window are counted, older ones are not', wt.tablesRounds === 3, wt.tablesRounds);
+  chk('week: a day with only a times tables round is a practice day', wt.activeDays === 2, wt.activeDays);
+})();
+
+/* ---------- things to try together ---------- */
+(function together() {
+  const T = M.together;
+  chk('together: every topic has two ideas, each with a title and some words', M.topics.every((t) => T.IDEAS[t.id] && T.IDEAS[t.id].length === 2 && T.IDEAS[t.id].every((i) => i.title.length > 3 && i.text.length > 40)));
+  chk('together: no ideas for a topic that does not exist, and no crash', T.pick('nope', TODAY) === null);
+  const wk = ['2026-03-16', '2026-03-17', '2026-03-18', '2026-03-19', '2026-03-20', '2026-03-21', '2026-03-22'].map((d) => T.pick('fractions', d).title);
+  chk('together: the idea is the same from Monday to Sunday', new Set(wk).size === 1, wk.join());
+  chk('together: and a different one on the next Monday (and the Sunday before)', T.pick('fractions', '2026-03-23').title !== wk[0] && T.pick('fractions', '2026-03-15').title !== wk[0]);
+  const seen = new Set(); for (let i = 0; i < 28; i += 7) seen.add(T.pick('fractions', R.addDays('2026-03-02', i)).title);
+  chk('together: it changes from week to week', seen.size === 2, [...seen].join());
+  chk('together: nothing in the ideas needs a screen or a purchase', M.topics.every((t) => T.IDEAS[t.id].every((i) => !/\b(app|website|buy|download|tablet|phone)\b/i.test(i.text))));
 })();
 
 console.log(failures ? failures + ' FAILED' : 'history tests passed');
