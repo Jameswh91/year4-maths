@@ -35,6 +35,9 @@
   const dots = (list, fill, r) => list.map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="${p[2] || r}" fill="${fill}"/>`).join('');
 
   /* Each item: id, slot, name, price (0 = she starts with it) and art(). Art for tops returns {back, front, sleeve}. */
+  const wr = (x, y, w, h, f, extra) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"${extra ? ' ' + extra : ''}/>`;
+  const wc = (x, y, rad, f, extra) => `<circle cx="${x}" cy="${y}" r="${rad}" fill="${f}"${extra ? ' ' + extra : ''}/>`;
+  const wplanks = (y0, y1, dark, light) => wr(0, y0, 200, y1 - y0, light) + [0, 1, 2, 3, 4].map((i) => wr(0, y0 + 4 + i * 11.5, 200, 1.6, dark)).join('') + [30, 90, 150, 70, 130].map((x, i) => wr(x, y0 + i * 11.5 + 4, 1.6, 11.5, dark)).join('');
   const petEye = (x, y, r = 2.4) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#212529"/><circle cx="${x + r * 0.35}" cy="${y - r * 0.4}" r="${r * 0.38}" fill="#fff"/>`;
   const petShadow = '<ellipse cx="0" cy="1" rx="22" ry="4" fill="#00000022"/>';
   const flower = (x, y, c) => dots([[x, y - 4], [x + 4, y - 1], [x + 2.5, y + 3.5], [x - 2.5, y + 3.5], [x - 4, y - 1]], c, 3.2) + `<circle cx="${x}" cy="${y}" r="2.4" fill="#ffd43b"/>`;
@@ -85,6 +88,80 @@
     { id: 'bg-night', slot: 'bg', name: 'Night sky', price: 60, art: () => `<rect width="200" height="290" fill="#1c2541"/><circle cx="160" cy="48" r="18" fill="#fff3bf"/><circle cx="167" cy="43" r="16" fill="#1c2541"/>${dots([[30, 30, 1.8], [64, 70, 1.4], [100, 22, 1.8], [24, 120, 1.4], [176, 130, 1.6], [120, 80, 1.2], [40, 190, 1.2], [168, 200, 1.4]], '#fff')}<rect y="262" width="200" height="28" fill="#2f5233"/>` },
     { id: 'bg-space', slot: 'bg', name: 'Outer space', price: 90, art: () => `<rect width="200" height="290" fill="#0b0b2e"/><circle cx="150" cy="58" r="23" fill="#f76707"/><ellipse cx="150" cy="58" rx="36" ry="8" fill="none" stroke="#ffd8a8" stroke-width="3"/>${dots([[26, 28, 1.8], [60, 90, 1.4], [96, 30, 1.6], [24, 150, 1.4], [178, 160, 1.8], [120, 110, 1.2], [70, 20, 1.2], [36, 220, 1.4]], '#fff')}<rect y="264" width="200" height="26" fill="#495057"/>` },
     { id: 'bg-rainbow', slot: 'bg', name: 'Rainbow', price: 100, art: () => `<rect width="200" height="290" fill="#e7f5ff"/>${['#e03131', '#f76707', '#fab005', '#40c057', '#4263eb', '#7950f2'].map((c, i) => `<path d="M${-6 + i * 8} 262A${106 - i * 8} ${106 - i * 8} 0 0 1 ${206 - i * 8} 262" fill="none" stroke="${c}" stroke-width="9"/>`).join('')}<rect y="262" width="200" height="28" fill="#8ce99a"/>` },
+    // rooms: whole rooms for a background (the wall runs down to y 232 and the floor is 232 to 290; she stands in the middle, x 57 to 143, so the furniture sits at the sides)
+    { id: 'bg-room-bedroom', slot: 'bg', room: true, name: 'Cosy bedroom', price: 80, art: () =>
+    wr(0, 0, 200, 290, '#dbe7ff') + wr(0, 228, 200, 62, '#e0b27a') + [236, 247, 258, 269, 280].map((y) => wr(0, y, 200, 1.6, '#c99a60')).join('') + wr(0, 226, 200, 5, '#fff') +
+    // window with curtains
+    wr(136, 34, 50, 62, '#fff') + wr(140, 38, 42, 54, '#a5d8ff') + wc(160, 52, 9, '#ffe066') + `<ellipse cx="170" cy="76" rx="12" ry="5" fill="#fff"/>` + wr(160, 38, 2, 54, '#fff') + wr(140, 64, 42, 2, '#fff') +
+    `<path d="M128 30H146V104Q137 100 128 104Z" fill="#f783ac"/><path d="M176 30H194V104Q185 100 176 104Z" fill="#f783ac"/>` + wr(124, 28, 74, 5, '#c2255c') +
+    // framed picture
+    wr(14, 44, 40, 30, '#fff') + wr(18, 48, 32, 22, '#d0ebff') + `<path d="M18 70L28 58L36 66L42 60L50 70Z" fill="#69db7c"/>` + wc(42, 55, 4, '#ffd43b') +
+    // bed
+    wr(0, 168, 8, 78, '#8a5a3b') + wr(8, 196, 54, 14, '#fff') + wr(8, 206, 54, 28, '#4dabf7') + wr(8, 206, 54, 6, '#74c0fc') + `<path d="M16 206V234M30 206V234M44 206V234" stroke="#339af0" stroke-width="2"/>` + wr(8, 188, 24, 10, '#fff3bf', 'rx="4"') + wr(4, 234, 6, 14, '#8a5a3b') + wr(56, 234, 6, 14, '#8a5a3b') +
+    // rug
+    `<ellipse cx="100" cy="268" rx="66" ry="13" fill="#f783ac"/><ellipse cx="100" cy="268" rx="52" ry="9.5" fill="#fcc2d7"/><ellipse cx="100" cy="268" rx="36" ry="6" fill="#f783ac"/>` +
+    // bedside table and lamp
+    wr(162, 204, 28, 38, '#c08457') + wr(162, 204, 28, 5, '#d9a066') + wr(172, 216, 8, 3, '#7c4a1e') + wr(174, 186, 4, 18, '#868e96') + `<path d="M164 188L188 188L182 168H170Z" fill="#ffe066"/>` },
+    { id: 'bg-room-library', slot: 'bg', room: true, name: 'Library', price: 90, art: () =>
+    wr(0, 0, 200, 290, '#f1e0c5') + wr(0, 230, 200, 60, '#8a5a3b') + [238, 247, 256, 266, 277].map((y) => wr(0, y, 200, 1.6, '#6d4428')).join('') + wr(0, 228, 200, 5, '#5c3a1e') +
+    // bookshelves, left and right
+    [0, 152].map((x0) => wr(x0, 10, 48, 220, '#6d4428') + wr(x0 + 3, 14, 42, 212, '#8a5a3b') + [0, 1, 2, 3, 4].map((i) => {
+      const y = 14 + i * 42, cols = ['#e03131', '#4263eb', '#2f9e44', '#f08c00', '#7048e8', '#c2255c', '#1098ad'];
+      let books = '', x = x0 + 5;
+      for (let k = 0; k < 7; k++) { const w = 4 + ((k * 3 + i) % 3) * 1.5, h = 24 + ((k * 5 + i * 2) % 4) * 3; books += wr(x, y + 38 - h, w, h, cols[(k + i * 2 + (x0 ? 3 : 0)) % cols.length]); x += w + 0.8; }
+      return books + wr(x0 + 3, y + 38, 42, 4, '#5c3a1e');
+    }).join('')).join('') +
+    // pendant lamp
+    wr(99, 0, 2, 7, '#5c3a1e') + `<path d="M88 20L112 20L106 7H94Z" fill="#fcc419"/><ellipse cx="100" cy="21" rx="12" ry="2.5" fill="#ffe066"/>` +
+    // globe on a stand, bottom left of centre isn't needed: a stool and a stack of books at the right
+    wr(166, 232, 24, 6, '#c92a2a') + wr(168, 226, 20, 6, '#4263eb') + wr(164, 220, 24, 6, '#2f9e44') +
+    // rug
+    `<ellipse cx="100" cy="268" rx="66" ry="13" fill="#c92a2a"/><ellipse cx="100" cy="268" rx="54" ry="10" fill="#f8f9fa" opacity=".25"/><ellipse cx="100" cy="268" rx="46" ry="8" fill="#c92a2a"/>` },
+    { id: 'bg-room-studio', slot: 'bg', room: true, name: 'Art studio', price: 90, art: () =>
+    wr(0, 0, 200, 290, '#f8f9fa') + wr(0, 232, 200, 58, '#dee2e6') + wr(0, 230, 200, 4, '#ced4da') +
+    // paper bunting
+    `<path d="M0 12Q100 30 200 12" stroke="#868e96" stroke-width="1.5" fill="none"/>` + [[16, '#ff6b6b'], [40, '#ffd43b'], [64, '#69db7c'], [88, '#4dabf7'], [112, '#da77f2'], [136, '#ff922b'], [160, '#38d9a9'], [184, '#ff6b6b']].map((p, i) => `<polygon points="${p[0] - 8},${14 + Math.sin(i / 7 * Math.PI) * 4 + 4} ${p[0] + 8},${14 + Math.sin(i / 7 * Math.PI) * 4 + 4} ${p[0]},${34 + Math.sin(i / 7 * Math.PI) * 4}" fill="${p[1]}"/>`).join('') +
+    // paint splats on the wall
+    dots([[24, 120, 9], [150, 108, 7], [170, 150, 11], [34, 170, 6]], '#ffa8a8') + dots([[44, 100, 6], [180, 100, 5], [140, 176, 6]], '#a5d8ff') + dots([[18, 150, 5], [160, 128, 5]], '#ffe066') +
+    // easel and canvas (left)
+    `<path d="M10 236L26 120L42 236M26 120V236" stroke="#8a5a3b" stroke-width="4" fill="none" stroke-linecap="round"/>` + wr(6, 150, 40, 40, '#fff', 'stroke="#8a5a3b" stroke-width="3"') + `<path d="M10 186Q26 162 42 186Z" fill="#69db7c"/><path d="M10 186Q26 168 42 186" stroke="#ff6b6b" stroke-width="3" fill="none"/>` + wc(36, 160, 5, '#ffd43b') + wr(8, 198, 36, 4, '#8a5a3b') +
+    // table with paint pots (right)
+    wr(150, 196, 48, 5, '#c08457') + wr(154, 201, 4, 42, '#8a5a3b') + wr(190, 201, 4, 42, '#8a5a3b') + wr(158, 182, 10, 14, '#ff6b6b') + wr(171, 184, 10, 12, '#4dabf7') + wr(184, 180, 10, 16, '#ffd43b') + `<path d="M162 182L158 166M175 184L178 168M189 180L192 164" stroke="#5c3a1e" stroke-width="2" stroke-linecap="round"/>` +
+    // floor splatters
+    dots([[30, 252, 4], [58, 276, 3], [150, 262, 5], [176, 280, 3], [110, 284, 3]], '#ffa8a8') + dots([[18, 274, 3], [138, 276, 4], [170, 250, 3]], '#74c0fc') },
+    { id: 'bg-room-treehouse', slot: 'bg', room: true, name: 'Treehouse', price: 100, art: () =>
+    wplanks(0, 232, '#a9743a', '#c8955a') + [1, 2, 3, 4, 5, 6, 7, 8].map((i) => wr(i * 22 - 1, 0, 1.6, 232, '#a9743a')).join('') + wr(0, 232, 200, 58, '#8a5a3b') + [240, 250, 261, 272, 283].map((y) => wr(0, y, 200, 1.6, '#6d4428')).join('') + wr(0, 228, 200, 6, '#6d4428') +
+    // round window with leaves and sky
+    wc(152, 78, 34, '#6d4428') + wc(152, 78, 29, '#a5d8ff') + `<ellipse cx="146" cy="96" rx="20" ry="7" fill="#fff" opacity=".8"/>` + dots([[132, 60, 11], [140, 52, 9], [168, 100, 12], [176, 90, 9], [128, 86, 8]], '#51cf66') + dots([[138, 66, 7], [172, 94, 7]], '#2f9e44') + `<path d="M164 62Q168 58 172 62Q176 58 180 62" stroke="#212529" stroke-width="1.8" fill="none"/>` + wr(151, 49, 2, 58, '#6d4428') + wr(123, 77, 58, 2, '#6d4428') +
+    // pennants
+    `<path d="M0 10Q50 24 100 10" stroke="#5c3a1e" stroke-width="1.5" fill="none"/>` + [[14, '#e03131'], [40, '#fcc419'], [66, '#2f9e44'], [92, '#4263eb']].map((p) => `<polygon points="${p[0] - 8},${14} ${p[0] + 8},${14} ${p[0]},${34}" fill="${p[1]}"/>`).join('') +
+    // lantern on a hook and a shelf with jars
+    wr(23, 52, 2, 22, '#5c3a1e') + wr(14, 74, 20, 22, '#fff3bf', 'rx="4"') + wr(14, 72, 20, 4, '#495057') + wr(14, 94, 20, 4, '#495057') + wc(24, 85, 6, '#ffd43b') +
+    wr(10, 150, 40, 5, '#6d4428') + wr(14, 134, 12, 16, '#a5d8ff', 'rx="3"') + wr(30, 138, 12, 12, '#ffa8a8', 'rx="3"') + wc(20, 142, 3, '#fff') +
+    // rope and a cushion / log seat
+    `<path d="M178 232V190" stroke="#d9b36b" stroke-width="3"/>` + wr(166, 214, 26, 20, '#c0392b', 'rx="6"') + wr(170, 218, 18, 4, '#e8590c', 'rx="2"') + `<ellipse cx="100" cy="268" rx="62" ry="12" fill="#6d9a4d"/><ellipse cx="100" cy="268" rx="50" ry="9" fill="#8bb85a"/>` },
+    { id: 'bg-room-spaceship', slot: 'bg', room: true, name: 'Spaceship', price: 110, art: () =>
+    wr(0, 0, 200, 290, '#1b2340') + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => wr(i * 26, 0, 1.4, 230, '#2a3560')).join('') + wr(0, 230, 200, 60, '#495b82') + wr(0, 228, 200, 6, '#ffd43b') + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => `<polygon points="${i * 22},228 ${i * 22 + 11},228 ${i * 22 + 5},234 ${i * 22 - 6},234" fill="#212529"/>`).join('') + [244, 256, 270, 284].map((y) => wr(0, y, 200, 1.6, '#3b4a70')).join('') +
+    // portholes
+    wc(36, 62, 28, '#8896ba') + wc(36, 62, 23, '#0b0b2e') + dots([[26, 52, 1.4], [44, 70, 1.4], [38, 48, 1.4], [28, 74, 1.4], [48, 58, 1.4]], '#fff') + wc(40, 68, 9, '#f76707') + `<ellipse cx="40" cy="68" rx="14" ry="3.4" fill="none" stroke="#ffd8a8" stroke-width="2"/>` +
+    wc(166, 100, 24, '#8896ba') + wc(166, 100, 19, '#0b0b2e') + dots([[158, 92, 1.4], [174, 108, 1.4], [170, 88, 1.4], [160, 110, 1.4]], '#fff') + wc(172, 104, 10, '#4dabf7') + `<path d="M163 100Q170 98 172 104Q168 108 163 106Z" fill="#69db7c"/>` +
+    // pipes and lights
+    wr(0, 150, 200, 6, '#5c6a96') + wr(0, 152, 200, 2, '#8896ba') + dots([[20, 140, 3], [34, 140, 3]], '#ff6b6b') + dots([[160, 140, 3], [174, 140, 3], [188, 140, 3]], '#69db7c') +
+    // control panel (right) and a screen (left)
+    wr(150, 176, 50, 58, '#2a3560') + wr(154, 180, 42, 18, '#0b0b2e') + `<path d="M156 192L164 186L172 190L182 183L192 188" stroke="#69db7c" stroke-width="2" fill="none"/>` + dots([[160, 210, 3], [172, 210, 3], [184, 210, 3], [160, 222, 3], [172, 222, 3]], '#ffd43b') + dots([[184, 222, 3], [194, 210, 2.4]], '#ff6b6b') +
+    wr(0, 190, 40, 44, '#2a3560') + wr(4, 194, 32, 22, '#0b0b2e') + `<polygon points="20,198 30,212 10,212" fill="none" stroke="#4dabf7" stroke-width="2"/>` + dots([[10, 226, 3], [20, 226, 3], [30, 226, 3]], '#4dabf7') },
+    { id: 'bg-room-castle', slot: 'bg', room: true, name: 'Castle hall', price: 120, art: () =>
+    wr(0, 0, 200, 290, '#adb5bd') + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => wr(0, 20 + i * 20, 200, 1.6, '#868e96')).join('') + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => wr(((k * 30) + (i % 2 ? 15 : 0)), 20 + i * 20, 1.6, 20, '#868e96')).join('')).join('') +
+    // floor of tiles with a red carpet
+    wr(0, 232, 200, 58, '#868e96') + [0, 1, 2, 3, 4, 5, 6].map((i) => [0, 1, 2, 3].map((k) => ((i + k) % 2 ? wr(k * 56 - 20 + (i % 2) * 0, 232 + i * 9, 56, 9, '#adb5bd') : '')).join('')).join('') + wr(0, 228, 200, 6, '#495057') +
+    `<polygon points="70,232 130,232 160,290 40,290" fill="#c92a2a"/><polygon points="70,232 74,232 46,290 40,290" fill="#ffd43b"/><polygon points="126,232 130,232 160,290 154,290" fill="#ffd43b"/>` +
+    // arched window with a night sky (left)
+    `<path d="M10 150V70Q10 44 30 44Q50 44 50 70V150Z" fill="#364fc7" stroke="#495057" stroke-width="5"/>` + wc(30, 70, 9, '#fff3bf') + wc(34, 67, 8, '#364fc7') + dots([[20, 100, 1.4], [40, 90, 1.4], [26, 120, 1.4], [42, 130, 1.4]], '#fff') +
+    // banners (right) and torches
+    wr(156, 20, 34, 3, '#ffd43b') + `<path d="M160 23H186V96L173 84L160 96Z" fill="#c92a2a"/>` + `<polygon points="${[0, 1, 2, 3, 4].map((i) => { const a = Math.PI * i * 2 / 5 - Math.PI / 2, b = a + Math.PI / 5; return (173 + 8 * Math.cos(a)).toFixed(1) + ',' + (50 + 8 * Math.sin(a)).toFixed(1) + ' ' + (173 + 3.4 * Math.cos(b)).toFixed(1) + ',' + (50 + 3.4 * Math.sin(b)).toFixed(1); }).join(' ')}" fill="#ffd43b"/>` +
+    wr(58, 96, 5, 22, '#5c3a1e') + `<path d="M54 92Q60 70 66 92Z" fill="#ff922b"/><path d="M56 92Q60 78 64 92Z" fill="#ffd43b"/>` + wr(137, 96, 5, 22, '#5c3a1e') + `<path d="M133 92Q139 70 145 92Z" fill="#ff922b"/><path d="M135 92Q139 78 143 92Z" fill="#ffd43b"/>` +
+    // a shield and sword on the wall (right, lower) and a barrel
+    `<path d="M164 130H188V150Q176 162 164 150Z" fill="#4263eb" stroke="#ffd43b" stroke-width="2.4"/><path d="M168 134L184 134" stroke="#ffd43b" stroke-width="2"/>` + wr(168, 190, 24, 42, '#8a5a3b', 'rx="5"') + wr(168, 200, 24, 3, '#495057') + wr(168, 218, 24, 3, '#495057') },
     // pets: one at a time, sitting beside her right foot (drawn from the middle of the ground under it, about 50 wide; the picture scales it up)
     { id: 'pet-hamster', slot: 'pet', name: 'Hamster', price: 40, art: () => petShadow +
     '<ellipse cx="0" cy="-19" rx="20" ry="18" fill="#f4a261"/><ellipse cx="0" cy="-14" rx="12" ry="12" fill="#fff4e0"/>' +

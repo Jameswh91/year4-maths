@@ -24,7 +24,7 @@
   --bar1: #4263eb; --bar2: #f76707; --bar3: #12b886; --bar4: #fab005; --bar5: #7950f2;
   --tint: #fff;              /* what colour tints are mixed into (the page surface) */
   --panel: #fafbfe; --line-strong: #c9d2ea; --faint: #aab2c5;
-  --good-fill: #0d8a4e; --bad-fill: #d6452a; --brand-hover: #3451d1; --on-brand: #fff;
+  --good-fill: #0b7f47; --good-hover: #096b3b; --bad-fill: #d6452a; --brand-hover: #3451d1; --on-brand: #fff;
   --good-ink: #0b5a34; --good-line: #b6e2c7; --good-line2: #a8dfc2;
   --bad-ink: #8f2c14; --bad-line: #f3c9aa;
   --gold-bg: #fff4d6; --gold-soft: #fff8e1; --gold-line: #f3d98b; --gold-ink: #8a6200; --gold-ico: #d9930a; --gold-ico2: #e8a100;
@@ -52,7 +52,7 @@
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .35);
     --bar1: #6b86ff; --bar2: #ff9a4d; --bar3: #3fd0a6; --bar4: #fbc02d; --bar5: #a58bff;
     --tint: #171d31; --panel: #1b2238; --line-strong: #3a4568; --faint: #5b6684;
-    --good-fill: #0f8a50; --bad-fill: #d6452a;
+    --good-fill: #0b7f47; --good-hover: #096b3b; --bad-fill: #d6452a;
     --good-ink: #8ee8bd; --good-line: #1f5a3c; --good-line2: #1f5a3c;
     --bad-ink: #ffb4a3; --bad-line: #6a3228;
     --gold-bg: #33290f; --gold-soft: #2c2410; --gold-line: #5e4a14; --gold-ink: #f0c36a; --gold-ico: #f0b232; --gold-ico2: #f0b232;
@@ -109,7 +109,7 @@ button { cursor: pointer; }
 .btn.ghost { background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; }
 .btn.ghost:hover { background: var(--line-2); }
 .btn.good { background: var(--good-fill); }
-.btn.good:hover { background: var(--good-d); }
+.btn.good:hover { background: var(--good-hover); }
 .btn.alt { background: var(--alt); }
 .btn.alt:hover { background: var(--alt-d); }
 .btn[disabled] { opacity: .5; cursor: not-allowed; }
