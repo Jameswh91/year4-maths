@@ -87,8 +87,8 @@ module.exports = (test) => {
       assert.ok(Math.abs(gap) <= 3, label + ': the new tab starts just under the strip (gap ' + gap + 'px)');
       // a control that takes focus is not left hidden behind the strip
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await page.focus('#nm');
-      const top = await page.evaluate(() => document.getElementById('nm').getBoundingClientRect().top - document.querySelector('.ptabsbar').getBoundingClientRect().bottom);
+      // (scrollIntoView, not focus(): WebKit's focus() does not scroll at all and Chromium's centres the field, and the scroll margin is what is being checked)
+      const top = await page.evaluate(() => { document.getElementById('nm').scrollIntoView({ block: 'nearest' }); return document.getElementById('nm').getBoundingClientRect().top - document.querySelector('.ptabsbar').getBoundingClientRect().bottom; });
       assert.ok(top >= -1, label + ': the focused field is below the strip (' + top + 'px)');
       await page.click('#ptab-progress');
       assert.ok(await page.locator('#needsPanel').isVisible());
