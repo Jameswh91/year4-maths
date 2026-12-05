@@ -527,6 +527,23 @@ if (M.rewards) (function rewards() {
   chk('bottoms: every one draws on every body shape', A.itemsFor('bottoms').every((it) => A.BODIES.every((n, b) => { const av = A.blank(); av.look.body = b; av.worn.bottoms = it.id; return !/undefined|NaN/.test(A.render(av)); })));
   chk('bottoms: they can be bought, worn and swapped, but not taken off', (() => { const p = A.fix({ stars: 0, coins: 100, earned: 100 }); return A.buy(p, 'bt-denim').ok && p.avatar.worn.bottoms === 'bt-denim' && p.coins === 60 && A.wear(p, 'bt-jeans') && p.avatar.worn.bottoms === 'bt-jeans' && !A.takeOff(p, 'bottoms') && p.avatar.worn.bottoms === 'bt-jeans'; })());
   chk('bottoms: a save from before them is wearing jeans, and the label names what is worn', A.sanitize({ worn: { top: 'top-blue' } }).worn.bottoms === 'bt-jeans' && /wearing Tartan skirt/.test(A.render(Object.assign(A.blank(), { worn: Object.assign(A.blank().worn, { bottoms: 'bt-tartan' }) }))));
+  // saving goals: one thing to save up for, only a reminder and a bar
+  (() => {
+    const crown = A.item('hat-crown'), cap = A.item('hat-cap');
+    const pl = (coins, goal) => { const p = A.fix({ stars: 0, coins, earned: coins }); if (goal) p.avatar.goal = goal; return p; };
+    chk('goal: a new learner has none', A.blank().goal === null && A.goalInfo(pl(50)) === null);
+    chk('goal: it can be set on something she does not own, and not on a free item or a made-up one', (() => { const p = pl(0); return A.setGoal(p, 'hat-crown').ok && p.avatar.goal === 'hat-crown' && !A.setGoal(p, 'top-blue').ok && !A.setGoal(p, 'nope').ok && p.avatar.goal === 'hat-crown'; })());
+    chk('goal: not on something she already owns', (() => { const p = pl(500); A.buy(p, 'hat-cap'); return A.setGoal(p, 'hat-cap').reason === 'owned'; })());
+    chk('goal: progress is her coins out of the price, capped at the price', (() => { const g = A.goalInfo(pl(20, 'hat-crown')); return g.item === crown && g.price === crown.price && g.have === 20 && g.need === crown.price - 20 && g.pct === Math.floor(2000 / crown.price) && !g.ready; })());
+    chk('goal: with enough coins it is ready, full, and nothing is still needed', (() => { const g = A.goalInfo(pl(crown.price + 40, 'hat-crown')); return g.ready && g.have === crown.price && g.need === 0 && g.pct === 100; })());
+    chk('goal: no coins are set aside: spending elsewhere just lowers the bar', (() => { const p = pl(100, 'hat-crown'); A.buy(p, 'hat-cap'); return p.coins === 100 - cap.price && A.goalInfo(p).have === p.coins && p.avatar.goal === 'hat-crown'; })());
+    chk('goal: buying the goal clears it', (() => { const p = pl(crown.price, 'hat-crown'); return A.buy(p, 'hat-crown').ok && p.avatar.goal === null && A.goalInfo(p) === null; })());
+    chk('goal: a failed purchase keeps it', (() => { const p = pl(5, 'hat-crown'); return !A.buy(p, 'hat-crown').ok && p.avatar.goal === 'hat-crown'; })());
+    chk('goal: it can be cleared', (() => { const p = pl(5, 'hat-crown'); A.clearGoal(p); return p.avatar.goal === null; })());
+    chk('goal: a saved goal that is not valid (unknown, free, owned, wrong type) is dropped', [{ goal: 'nope' }, { goal: 'top-blue' }, { goal: 7 }, { goal: { id: 1 } }, { goal: ['hat-crown'] }, { owned: ['hat-crown'], goal: 'hat-crown' }].every((r) => A.sanitize(r).goal === null) && A.sanitize({ goal: 'hat-crown' }).goal === 'hat-crown');
+    chk('goal: it survives a save and a backup', (() => { const p = pl(5, 'hat-crown'); return A.sanitize(JSON.parse(J(p.avatar))).goal === 'hat-crown'; })());
+    chk('goal: a save from before goals has none', A.fix({ stars: 0, avatar: { look: {}, owned: [], worn: {} } }).avatar.goal === null);
+  })();
   // coins
   const c = (o) => A.coinsFor(o).total;
   chk('coins: 10, 15 and 20 for 1, 2 and 3 stars', c({ stars: 1 }) === 10 && c({ stars: 2 }) === 15 && c({ stars: 3 }) === 20);

@@ -7,7 +7,7 @@
  * When you add, rename or remove a file the app loads, update PRECACHE (tests/pwa.test.js fails if the list and the files
  * on disk disagree) and bump VERSION so older saved copies are cleared. */
 'use strict';
-const VERSION = '7';
+const VERSION = '8';
 const CACHE = 'year4-maths-v' + VERSION;
 const PRECACHE = [
   './', 'index.html', 'manifest.webmanifest',
