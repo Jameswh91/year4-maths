@@ -130,4 +130,101 @@ module.exports = (test) => {
     await page.waitForSelector('#appearancePanel');
     assert.strictEqual(await page.locator('#speechTest, [data-appearance="readAuto"], #readAloudPanel').count(), 0);
   });
+
+  test('read aloud: after a wrong answer Listen reads the explanation in words, never after a right one', async ({ open, url }) => {
+    const page = await open();
+    await installVoice(page);
+    await H.load(page, url);
+    await H.nameIs(page, 'Mia');
+    await startPractice(page, 'place');
+    await H.answer(page, true);
+    assert.strictEqual(await page.locator('#fbListen').count(), 0, 'nothing to explain after a right answer');
+    await page.click('#next');
+    await H.answer(page, false);
+    await page.waitForSelector('#fbListen');
+    assert.strictEqual(await page.getAttribute('#fbListen', 'aria-pressed'), 'false');
+    assert.deepStrictEqual(await said(page), [], 'it waits to be asked');
+    await page.click('#fbListen');
+    const [first] = await said(page);
+    assert.match(first.text, /The answer is/, 'it reads the answer: ' + first.text);
+    assert.ok(!/[×÷−+=<>&→]/.test(first.text), 'in words, no symbols: ' + first.text);
+    assert.strictEqual(await page.getAttribute('#fbListen', 'aria-pressed'), 'true');
+    assert.match(await H.text(page, '#fbListen'), /Stop/);
+    await page.click('#fbListen');
+    assert.strictEqual(await page.getAttribute('#fbListen', 'aria-pressed'), 'false', 'pressing again stops it');
+    await page.click('#fbListen');
+    const before = await cancelled(page);
+    await page.click('#next');
+    assert.ok(await cancelled(page) > before, 'quiet once she moves on');
+  });
+
+  test('read aloud: a worked place value example is read as its words, not its picture', async ({ open, url }) => {
+    const page = await open();
+    await installVoice(page);
+    await H.load(page, url);
+    await H.nameIs(page, 'Mia');
+    // place value more/less has worked steps (a place value chart for each); practise just that skill and miss it
+    await page.click('.card[data-topic="place"]');
+    await page.click('[data-skill="pv-moreless"]');
+    await page.waitForSelector('#listenBtn');
+    await H.answer(page, false);
+    const seen = (await page.locator('.worked .wk-step').count()) > 0;
+    assert.ok(seen, 'a worked example came up');
+    await page.click('#fbListen');
+    const [first] = await said(page);
+    assert.match(first.text, /step by step/i, 'it starts with the title: ' + first.text);
+    const steps = await page.locator('.worked .wk-text').allInnerTexts();
+    assert.ok(steps.length >= 2);
+    assert.ok(!/ones\s+tens\s+hundreds\s+thousands/.test(first.text.replace(/[,.]/g, '')), 'the chart (its column headings and counters) is not read out');
+    assert.ok(!/\bO\b.*\bTh\b/.test(first.text), 'no chart headings: ' + first.text);
+    assert.match(first.text, /Start with/, 'the first step is read: ' + first.text);
+    assert.ok(!/place value chart/i.test(first.text), 'and not the description of the picture');
+  });
+
+  test('read aloud: a lesson page has Listen; it reads the idea, then only the steps shown so far', async ({ open, url }) => {
+    const prof = { name: 'Sam', skills: {}, diag: { skills: { 'as-add': { status: 'gap', lvl: 1, ts: 1 } } } };
+    const page = await open({ storage: { 'y4maths.v2': H.seedDB(prof) } });
+    await installVoice(page);
+    await H.load(page, url);
+    await H.goNav(page, 'Find my gaps');
+    await page.click('#diagLearn');
+    await page.waitForSelector('#lListen');
+    await page.click('#lListen');
+    let all = await said(page);
+    assert.match(all[0].text, /Adding with the column method/, 'the title: ' + all[0].text);
+    assert.match(all[0].text, /carry/, 'and the idea');
+    assert.ok(!/[×÷−+=<>&→]/.test(all[0].text), 'in words: ' + all[0].text);
+    await page.click('#lNext'); // the first example, no steps yet
+    await page.waitForSelector('.lkind:has-text("Example 1")');
+    assert.ok(!(await page.locator('#lListen[aria-pressed="true"]').count()), 'a new page starts quiet and the button is reset');
+    await page.click('#lStep'); await page.click('#lStep');
+    await page.click('#lListen');
+    all = await said(page);
+    const two = all[all.length - 1].text;
+    assert.match(two, /Example 1/);
+    await page.click('#lListen'); // stop
+    await page.click('#lStep');
+    await page.click('#lListen');
+    all = await said(page);
+    assert.ok(all[all.length - 1].text.length > two.length, 'a revealed step is read too: it is read when asked, not before');
+  });
+
+  test('read aloud: no voice, no Listen on feedback or lessons', async ({ open, url }) => {
+    const prof = { name: 'Sam', skills: {}, diag: { skills: { 'as-add': { status: 'gap', lvl: 1, ts: 1 } } } };
+    const page = await open({ storage: { 'y4maths.v2': H.seedDB(prof) } });
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true });
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: undefined, configurable: true });
+    });
+    await H.load(page, url);
+    await page.click('.card[data-topic="place"]');
+    await page.click('#go');
+    await H.answer(page, false);
+    assert.strictEqual(await page.locator('#fbListen').count(), 0);
+    await page.click('#quit');
+    await H.goNav(page, 'Find my gaps');
+    await page.click('#diagLearn');
+    await page.waitForSelector('#lBody');
+    assert.strictEqual(await page.locator('#lListen').count(), 0);
+  });
 };
