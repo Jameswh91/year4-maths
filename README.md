@@ -86,7 +86,7 @@ The home screen highlights the topics normally taught this term, with a **This t
 
 ## Rewards
 
-A finished round earns 1-3 stars: 1 for half right or more, 2 for 70%+ and 3 for 90%+. **Under half right earns no stars, no coins and no badge**, so answering at random for the rewards does not pay. That round is still recorded: it moves her levels and review schedule as usual and counts for the day streak (turning up counts), and the results screen says kindly what it takes to earn them. Check-ups always earn their stars, because an honest low result is the point of a check-up. There is a day streak with a calendar, and 19 badges (first round, perfect round, level 3, times tables check scores, and so on) on the **My trophies** page. The parent view shows which days she practised.
+A finished round earns 1-3 stars: 1 for half right or more, 2 for 70%+ and 3 for 90%+. **Under half right earns no stars, no coins and no badge**, so answering at random for the rewards does not pay. That round is still recorded: it moves her levels and review schedule as usual and counts for the day streak (turning up counts), and the results screen says kindly what it takes to earn them. Check-ups always earn their stars, because an honest low result is the point of a check-up. **Celebrations:** a perfect round (8 or more questions, all right) drops a big fall of confetti, a new badge a medium one and a level-up a small one; a check-up is only cheered for a new badge, and a 2-minute go never counts as perfect. The confetti is decoration: hidden from screen readers, it never takes a tap, and it is not drawn at all when the device asks for reduced motion or when **Parent view > Settings > Appearance > Celebrations** is set to Calm. `js/celebrate.js` decides what is worth a cheer (`tests/celebrate.test.js`) and draws it. There is a day streak with a calendar, and 19 badges (first round, perfect round, level 3, times tables check scores, and so on) on the **My trophies** page. The parent view shows which days she practised.
 
 **Coins and My character.** Finishing a round with at least one star also earns coins: 5 for finishing plus 5 per star, with small bonuses for each new badge, bouncing back after a mistake, and the first round on a day when she is on a streak. Coins are for finishing a round well enough to earn a star, never per answer, so rushing or guessing earns nothing, and they never affect her questions or level. She spends them in **My character** on a character she builds and dresses herself (35 items across hats, glasses, tops, trousers and skirts, shoes and backgrounds, from 20 to 120 coins; her look is free: 10 hairstyles, 8 hair colours, 6 skin tones, 4 faces and 3 body shapes, none labelled by gender). She can try anything on first and nothing is spent until she presses Buy. Each learner has their own coins and character, they are kept in backups, and the Parent view's Progress tab shows coins earned, spent and saved in one line. Learners saved before this existed start with 8 coins for each star they already had.
 
@@ -127,6 +127,7 @@ node tests/history.test.js      # progress log, baseline, journey figures, opera
 node tests/lessons.test.js      # mini-lessons: step builders checked against plain arithmetic, every lesson well formed
 node tests/pwa.test.js          # offline and install files agree: every file the page loads is saved, icons are the size the manifest says
 node tests/keypad.test.js       # number pad: keys per kind of question, what each key does, every right answer can be tapped in
+node tests/celebrate.test.js    # celebrations: which moments get confetti and how big, and none under reduced motion
 node tests/speech.test.js       # read aloud: the spoken wording of awkward questions, and no symbol or tag left in any generated question
 node tests/vercel.test.js       # vercel.json: strict Content-Security-Policy, sw.js never cached, nothing in the page the policy would block
 ```
@@ -341,6 +342,7 @@ See [ROADMAP.md](ROADMAP.md). Next are a printable one-page report for parents' 
 - `js/avatar.js`: coins, the shop and the character (drawn as SVG, no image files)
 - `js/keypad.js`: the number pad (which keys a question needs, what a key does, and the code that puts it on the page)
 - `js/speech.js`: read aloud (turns a question into spoken words, then uses the browser's voice)
+- `js/celebrate.js`: confetti for a perfect round, a new badge or a level-up (what deserves a cheer, and the drawing)
 - `js/theme.js`: dark mode, text size and font, applied before the page paints
 - `js/pwa.js`, `sw.js`, `manifest.webmanifest`, `icons/`: installing as an app, the offline worker, and asking the browser to keep the data. When you add a file the page loads, add it to `PRECACHE` in `sw.js` (`tests/pwa.test.js` fails if you forget) and bump `VERSION`
 - `js/analytics.js`: anonymous visit counting, public site only (see [Privacy](#privacy))

@@ -262,6 +262,11 @@ button { cursor: pointer; }
 @keyframes pop { 0% { transform: scale(.2) rotate(-30deg); opacity: 0; } 70% { transform: scale(1.3) rotate(8deg); opacity: 1; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
 .newbadge { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--gold-soft); border: 1px solid var(--gold-line); border-radius: var(--radius-sm); padding: 10px 14px; margin: 8px auto; max-width: 440px; animation: pop .5s .9s both; }
 .bi { font-size: 1.9rem; display: inline-grid; place-items: center; }
+/* Confetti (js/celebrate.js): decoration only, never takes a tap */
+.confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 70; }
+.confetti i { position: absolute; top: -20px; left: var(--x); width: var(--w); height: var(--h); background: var(--c); border-radius: 2px; animation: confettiFall var(--t) var(--d) cubic-bezier(.25, .5, .5, 1) both; }
+@keyframes confettiFall { from { opacity: 1; transform: translate3d(0, 0, 0) rotate(0); } 85% { opacity: 1; } to { opacity: 0; transform: translate3d(var(--dx), 105vh, 0) rotate(var(--r)); } }
+.chip.lvlup { animation: pop .5s .6s both; }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: .15em .75em; border-radius: 999px; background: var(--brand-soft); color: var(--brand-d); font-weight: 700; font-size: .88rem; margin: 2px 4px 2px 0; }
 .chip.streakchip { background: var(--fire-bg); color: var(--fire-ink); }
 .review { list-style: none; padding: 0; margin: 0; text-align: left; }
@@ -383,7 +388,8 @@ table.data thead th { background: var(--line-2); font-size: .8rem; text-transfor
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
-  .star.on, .newbadge, .ring-fill { animation: none !important; }
+  .star.on, .newbadge, .ring-fill, .chip.lvlup { animation: none !important; }
+  .confetti { display: none; }
   .timer > i { animation-duration: .01ms !important; }
 }
 
