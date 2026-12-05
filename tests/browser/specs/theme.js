@@ -91,30 +91,64 @@ module.exports = (test) => {
       assert.deepStrictEqual(bad, [], 'low contrast text:\n    ' + bad.join('\n    '));
     });
 
-    // The Parent view looks different once a learner has practised: accuracy pills (green / amber / red), status pills, "Practise weak spots"
+    // The Parent view looks different once a learner has practised: accuracy pills (green / amber / red), every check-up status,
+    // trend and "stuck" pills, reported questions, the journey and the printable report. Closed sections are opened first,
+    // because the scan skips anything not on screen.
     test('text is readable (WCAG AA contrast) in the Parent view for a learner with practice data: ' + colorScheme, async ({ open, url }) => {
       const page = await open({ colorScheme });
       await H.load(page, url);
       const all = await H.allSkills(page);
-      const topic = all[0].topic, [A, B, C, D] = all.filter((s) => s.topic === topic).slice(0, 4);
+      const topic = all[0].topic, [A, B, C, D, E, F] = all.filter((s) => s.topic === topic).slice(0, 6);
+      const G = all.find((s) => s.topic !== topic); // another topic, whose secure count goes down
+      const days = {};
+      const put = (d, id, e) => { (days[d] = days[d] || {})[id] = Object.assign({ n: 0, c: 0, sn: 0, sc: 0, l0: 1, l: 1 }, e); };
+      put('2026-11-05', A.id, { st: 'secure', l0: 2, l: 2 }); put('2026-11-05', D.id, { st: 'building' }); put('2026-11-05', G.id, { st: 'secure', l0: 2, l: 2 }); put('2026-11-05', C.id, { st: 'building' });
+      put('2026-11-10', A.id, { n: 5, c: 4, l0: 2, l: 3 }); put('2026-11-24', A.id, { n: 6, c: 6, l0: 3, l: 3 });
+      put('2026-11-20', C.id, { n: 4, c: 1 }); put('2026-11-27', C.id, { n: 4, c: 1 });
+      put('2026-11-12', D.id, { n: 3, c: 0, l0: 2, l: 1 });
+      const base = { [A.id]: { status: 'secure', lvl: 2, day: '2026-11-05' }, [C.id]: { status: 'building', lvl: 1, day: '2026-11-05' }, [D.id]: { status: 'building', lvl: 1, day: '2026-11-05' }, [G.id]: { status: 'secure', lvl: 2, day: '2026-11-05' } };
+      const ts = Date.now();
       const prof = {
         name: 'Mia', stars: 40, coins: 120,
         skills: {
-          [A.id]: { lvl: 2, n: 12, c: 12, streak: 6, recent: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] }, // 100%: green
-          [B.id]: { lvl: 1, n: 8, c: 6, streak: 1, recent: [1, 1, 0, 1, 1, 1, 0, 1] },          // amber
-          [C.id]: { lvl: 1, n: 8, c: 2, streak: 0, recent: [0, 0, 0, 1, 0, 0, 1, 0] },          // 25%: red
-          [D.id]: { lvl: 1, n: 3, c: 0, streak: 0, recent: [0, 0, 0] },                          // 0%: red, and a weak spot
+          [A.id]: { lvl: 3, n: 12, c: 12, streak: 6, recent: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] }, // 100%: green
+          [B.id]: { lvl: 2, n: 8, c: 6, streak: 1, recent: [1, 1, 0, 1, 1, 1, 0, 1] },          // 75%: amber
+          [C.id]: { lvl: 1, n: 8, c: 2, streak: 0, recent: [0, 0, 0, 1, 0, 0, 1, 0] },          // 25%: red, stuck, early indication
+          [D.id]: { lvl: 1, n: 3, c: 0, streak: 0, recent: [0, 0, 0] },                          // 0%: red
+          [F.id]: { lvl: 2, n: 8, c: 6, streak: 1, recent: [1, 1, 0, 1, 1, 1, 0, 1] },          // secure now, no start: the overview goes up
+          [G.id]: { lvl: 1, n: 6, c: 0, streak: 0, recent: [0, 0, 0, 0, 0, 0] },                 // secure at the start, not now: that topic goes down
         },
+        // one of each check-up status, and skill E is left unchecked ("Not checked" / "Not tried yet")
+        diag: { skills: { [A.id]: { status: 'strong', lvl: 3, ts }, [B.id]: { status: 'secure', lvl: 2, ts }, [C.id]: { status: 'building', lvl: 1, ts }, [D.id]: { status: 'gap', lvl: 1, ts }, [G.id]: { status: 'gap', lvl: 1, ts } } },
+        hist: { v: 1, start: '2026-11-01', seed: {}, base, days },
       };
-      await page.evaluate(([db]) => localStorage.setItem('y4maths.v2', db), [H.seedDB(prof)]);
+      const db = JSON.parse(H.seedDB(prof));
+      db.flags = [{ id: 'f1', uid: 'u1', ts, skill: A.id, skillName: A.name, topic: 'Fractions', level: 2, reason: 'answer', note: 'Looks wrong', kind: 'num', prompt: 'What is 1/2 + 1/4?', answer: '3/4', answerText: '3/4', given: '2/6', answered: true, explain: '', visualKind: '', visual: '' }];
+      await page.evaluate(([x]) => localStorage.setItem('y4maths.v2', x), [JSON.stringify(db)]);
       await H.reload(page);
       const bad = [];
-      const scan = async (where) => { for (const m of await H.lowContrast(page)) bad.push(where + ': ' + m); };
+      const openAll = () => page.evaluate(() => document.querySelectorAll('#app details').forEach((d) => { d.open = true; }));
+      const scan = async (where) => { await openAll(); for (const m of await H.lowContrast(page)) bad.push(where + ': ' + m); };
+      const seen = async (where, sels) => { for (const sel of sels) assert.ok(await page.locator('#app ' + sel + ':visible').count() > 0, where + ' shows ' + sel + ' (otherwise this scan proves nothing)'); };
       await page.evaluate(() => document.querySelector('#nav [data-go="parent"]').click());
       await page.waitForSelector('#appearancePanel');
+      await openAll();
       await scan('parent view');
-      for (const cls of ['.pill.g', '.pill.r', '.btn.alt']) assert.ok(await page.locator('#app ' + cls).count() > 0, 'the seeded learner shows ' + cls + ' (otherwise this scan proves nothing)');
-      await page.click('#pvJourney'); await page.waitForSelector('#journeyHero'); await scan('journey');
+      await seen('the Parent view', ['.pill.g', '.pill.a', '.pill.r', '.pill.n', '.pill.s-strong', '.pill.s-secure', '.pill.s-building', '.pill.s-gap', '.btn.alt', '#flagsPanel', '#diagPanel, .panel:has(h2:text("Check-up results"))']);
+      await page.click('#pvJourney'); await page.waitForSelector('#journeyHero'); await scan('journey overview');
+      await seen('the journey overview', ['.jtrend .pill.up', '.jtcount .pill.a']);
+      await page.click('[data-jtopic="' + topic + '"]'); await page.waitForSelector('#topicHero'); await scan('journey topic');
+      // one skill page per state; each has its own pill (and C is stuck, on a small sample)
+      for (const [sk, pill] of [[A, '.pill.s-strong'], [B, '.pill.s-secure'], [C, '.pill.s-building'], [D, '.pill.s-gap'], [E, '.pill.n']]) {
+        await page.click('[data-jskill="' + sk.id + '"]'); await page.waitForSelector('#skillHead'); await scan('journey skill ' + sk.name);
+        await seen('the skill page for ' + sk.name, [pill]);
+        if (sk === C) await seen('the skill page for ' + sk.name, ['.pill.a:text("stuck")', '.pill.n.early']);
+        await page.click('#back'); await page.waitForSelector('#topicHero');
+      }
+      await page.click('#back'); await page.waitForSelector('#journeyHero');
+      await page.click('#jReport'); await page.waitForSelector('#report'); await scan('printable report');
+      await page.click('#back').catch(() => {});
+      await page.evaluate(() => document.querySelector('#nav [data-go="diag"]').click()); await page.waitForTimeout(150); await scan('check-up hub');
       assert.deepStrictEqual(bad, [], 'low contrast text:\n    ' + bad.join('\n    '));
     });
   }
