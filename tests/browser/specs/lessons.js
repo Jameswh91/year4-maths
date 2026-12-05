@@ -19,7 +19,7 @@ async function spyCards(page) {
 }
 const cardQ = (page) => page.evaluate(() => {
   const shown = document.querySelector('.prompt').innerHTML, c = window.__lcards.find((x) => x.q && x.q.prompt === shown);
-  return c && { answer: c.q.answer, op: c.q.op || null, ladder: c.ladder ? c.ladder.length : 0, opOnly: !!c.opOnly };
+  return c && { kind: c.q.kind, answer: c.q.answer, op: c.q.op || null, ladder: c.ladder ? c.ladder.length : 0, opOnly: !!c.opOnly };
 });
 async function openLesson(page, url) {
   await H.load(page, url);
@@ -67,7 +67,7 @@ async function tryIt(page, right) {
     const sym = right ? q.op : ['+', '−', '×', '÷'].find((o) => o !== q.op);
     await page.click('[data-lop="' + sym + '"]');
   } else {
-    await page.fill('#lA', right ? String(q.answer) : 'zzz');
+    await page.fill('#lA', right ? String(q.answer) : H.wrongFor(q));
     await page.click('#lCheck');
   }
   await page.waitForSelector('#lFb .fb.' + (right ? 'ok' : 'bad'));
@@ -85,7 +85,7 @@ async function guidedRun(page, plan, last, from) {
     else {
       if (how === 'hinted') { await page.click('#gHint'); assert.strictEqual(await page.locator('#gSteps .lstep').count(), 1, 'one hint at a time'); }
       if (q.opOnly) await page.click('[data-lop="' + (how === 'wrong' ? ['+', '−', '×', '÷'].find((o) => o !== q.op) : q.op) + '"]');
-      else { await page.fill('#lA', how === 'wrong' ? 'zzz' : String(q.answer)); await page.click('#lCheck'); }
+      else { await page.fill('#lA', how === 'wrong' ? H.wrongFor(q) : String(q.answer)); await page.click('#lCheck'); }
     }
     await page.waitForSelector('#lFb .fb.' + (how === 'clean' || how === 'hinted' ? 'ok' : 'bad'));
     if (from + k === 2 && last) assert.match(await H.text(page, '#lDone'), last);
@@ -348,7 +348,7 @@ module.exports = (test) => {
     // second: wrong answer, so the answer is shown and she moves on
     await page.waitForSelector('.lkind:has-text("Guided practice 2 of 3")');
     const q2 = await cardQ(page);
-    await page.fill('#lA', 'zzz');
+    await page.fill('#lA', H.wrongFor(q2));
     await page.click('#lCheck');
     await page.waitForSelector('#lFb .fb.bad');
     const bad = await H.text(page, '#lFb');

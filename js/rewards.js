@@ -28,8 +28,11 @@
   };
 
   /* ---------- stars ---------- */
-  /* Everyone earns at least 1 star for finishing a round; 3 for 90%+, 2 for 70%+ */
-  R.starsFor = (score, total) => { const p = total ? score / total : 0; return p >= 0.9 ? 3 : p >= 0.7 ? 2 : 1; };
+  /* A round earns stars only if at least half of it was right: 1 star for 50%+, 2 for 70%+, 3 for 90%+. Below that it earns
+     nothing (so answering at random for coins does not pay), but the round still counts toward her levels and review schedule. */
+  R.FLOOR = 0.5;
+  R.earns = (score, total) => total > 0 && score / total >= R.FLOOR;
+  R.starsFor = (score, total) => { const p = total ? score / total : 0; return p >= 0.9 ? 3 : p >= 0.7 ? 2 : p >= R.FLOOR ? 1 : 0; };
   /* Stars per skill (0-3) used for progress meters and the topic badges */
   R.skillStars = function (r) {
     if (!r || !r.n) return 0;
@@ -39,7 +42,8 @@
   };
 
   /* ---------- badges ---------- */
-  const sessionsDone = (s) => s.sessions.length + s.mtc.history.length;
+  // only rounds that earned something count as rounds finished (a check-up always does)
+  const sessionsDone = (s) => s.sessions.filter((x) => x.diag || R.earns(x.score, x.total)).length + s.mtc.history.filter((x) => R.earns(x.score, x.total)).length;
   const checkedTopics = (s) => M.topics.filter((t) => t.skills.every((k) => s.diag && s.diag.skills[k.id])).length;
   const topicTried = (s, t) => t.skills.some((k) => (s.skills[k.id] || {}).n);
   R.BADGES = [
