@@ -46,6 +46,7 @@
   let db = loadDB();
   let store = db.profiles[db.current]; // the current learner's progress
   const SP = M.speech && M.speech.supported() ? M.speech : null; // read aloud (the device's own voice), or nothing if it has none
+  const RK = M.ranks;                 // the rank ladder, from coins earned (see js/ranks.js)
   const CE = M.celebrate || null;     // confetti for the big moments (decoration; see js/celebrate.js)
   const TH = window.Y4Theme || { apply() {}, resolved: () => 'light', THEMES: [], SIZES: [], FONTS: [] };
   const prefs = db.prefs;              // device settings shared by every learner
@@ -226,8 +227,8 @@
         ${item('shop', 'data-go="shop"', ico('shirt', 18), 'My character', { coins: store.coins, tip: store.coins + (store.coins === 1 ? ' coin' : ' coins') })}
         ${item('trophies', 'data-go="trophies"', ico('trophy', 18), 'Trophies')}
         ${item('parent', 'data-go="parent"', ico('user', 18), 'Parent view')}
-        <button class="nme" data-go="profiles" aria-label="${nm}, ${plural(store.stars, 'star')}, ${streak} day streak. Switch learner" data-tip-label="${nm}" data-tip="Switch learner"><span class="avatar" aria-hidden="true"${store.name ? ` data-i="${esc(store.name.trim().charAt(0).toUpperCase())}"` : ''}>${store.name ? '' : ico('user', 16)}</span>
-          <span class="nlabel nmeta"><b>${nm}</b> <small>${plural(store.stars, 'star')} <span class="sep"></span>${streak} day streak</small></span></button>
+        <button class="nme" data-go="profiles" aria-label="${nm}, ${plural(store.stars, 'star')}, ${streak} day streak, ${rankNow().name} rank. Switch learner" data-tip-label="${nm}" data-tip="Switch learner"><span class="avatar" aria-hidden="true"${store.name ? ` data-i="${esc(store.name.trim().charAt(0).toUpperCase())}"` : ''}>${store.name ? '' : ico('user', 16)}</span>
+          <span class="nlabel nmeta"><b data-rk="${esc(rankNow().name)}">${nm}</b> <small>${plural(store.stars, 'star')} <span class="sep"></span>${streak} day streak</small></span></button>
       </div>`;
   }
   function closeDrawer() { shellEl.classList.remove('open'); const b = document.getElementById('menuBtn'); if (b) b.setAttribute('aria-expanded', 'false'); }
@@ -448,7 +449,7 @@
   /* ---------- REWARDS ---------- */
   /* Called when a round is finished: logs the day, awards stars and any new badges */
   function reward(ctx) {
-    const key = RW.dayKey(new Date());
+    const key = RW.dayKey(new Date()), earnedBefore = store.earned;
     store.days[key] = (store.days[key] || 0) + 1; // turning up still counts for the day streak
     const firstToday = store.days[key] === 1;
     const n = ctx.stars != null ? ctx.stars : RW.starsFor(ctx.score, ctx.total);
@@ -461,7 +462,7 @@
     const coins = M.avatar.coinsFor({ stars: n, badges: fresh.length, recovered: ctx.recovered, firstToday, streak });
     M.avatar.award(store, coins.total);
     save();
-    return { stars: n, fresh, streak, coins: coins.total, coinParts: coins.parts };
+    return { stars: n, fresh, streak, coins: coins.total, coinParts: coins.parts, rankUp: RK.crossed(earnedBefore, store.earned) };
   }
   const rewardHTML = (r) => r.below ? `
     ${r.streak >= 2 ? `<p><span class="chip streakchip">${ico('flame', 14)} ${r.streak} days in a row</span></p>` : ''}
@@ -470,17 +471,32 @@
     ${r.streak >= 2 ? `<p><span class="chip streakchip">${ico('flame', 14)} ${r.streak} days in a row</span></p>` : ''}
     <p class="coinline"><span class="chip coinchip">${ico('coin', 14)} +${r.coins} coins</span><br><small class="muted">${r.coinParts.map((x) => x.coins + ' for ' + x.label).join(' + ')}</small></p>
     ${r.fresh.map((b) => `<div class="newbadge"><span class="bi">${b.icon}</span><div><b>New badge: ${esc(b.name)}</b><br><small>${esc(b.desc)}</small></div></div>`).join('')}
+    ${r.rankUp ? rankUpHTML(r.rankUp) : ''}
     <p><button class="btn ghost small" data-shop>${ico('shirt', 16)}Spend my coins</button></p>`;
+  /* A new rank: shown once, on the results screen of the round that crossed the line */
+  const rankUpHTML = (k) => `<div class="rankup" role="status"><span class="bi" aria-hidden="true">${k.icon}</span><div><b>New rank: ${esc(k.name)}!</b><br><small>${k.max ? 'You have reached the top rank.' : esc(k.next.name) + ' is next, ' + plural(k.next.at - k.at, 'coin') + ' away.'}</small></div></div>`;
+  /* Where she is on the ladder: used on the home screen, Trophies and the Parent view */
+  const rankNow = () => RK.forCoins(store.earned);
+  const rankLine = (k) => k.max ? 'You have reached the top rank!' : plural(k.toNext, 'more coin') + ' to ' + k.next.name;
   /* A cheer for a perfect round, a new badge or a level-up. Switched off by Calm in Parent view, and by reduced motion. */
   function celebrate(rw, e) {
     if (!CE || prefs.celebrate === 'off') return;
-    const kind = CE.kind({ score: e.score, total: e.total, fresh: rw.fresh.length, ups: e.ups, noPerfect: e.noPerfect });
+    const kind = CE.kind({ score: e.score, total: e.total, fresh: rw.fresh.length, ups: e.ups, noPerfect: e.noPerfect, rankUp: !!rw.rankUp });
     if (kind) CE.burst(kind);
   }
   const calendarHTML = (n) => `<div class="cal" role="img" aria-label="Days practised in the last ${n} days">${RW.recentDays(store.days, n).map((d) =>
     `<span class="calday"><i class="${d.on ? 'on' : ''}${d.today ? ' today' : ''}" data-tip="${d.key}"></i><small>${d.label}</small></span>`).join('')}</div>`;
   const badgeCount = () => Object.keys(store.badges).length;
 
+  /* The whole ladder, her place on it marked, with what the next step needs */
+  function ranksPanel() {
+    const k = rankNow();
+    return `<section class="panel" id="ranksPanel"><h2 class="ptitle">My rank</h2>
+      <p class="rankhead"><span class="rkicon" aria-hidden="true">${k.icon}</span><span><b>${esc(k.name)}</b> <span class="muted">· rank ${k.n} of ${RK.RANKS.length}</span><br><small class="muted">${esc(rankLine(k))}</small></span></p>
+      <div class="meter" role="img" aria-label="${k.max ? 'Top rank reached' : k.pct + ' percent of the way to ' + esc(k.next.name)}"><i style="width:${k.pct}%"></i></div>
+      <ol class="ranks">${RK.RANKS.map((r) => `<li class="${r.n < k.n ? 'done' : r.n === k.n ? 'now' : ''}"${r.n === k.n ? ' aria-current="step"' : ''}><span class="rkicon" aria-hidden="true">${r.n <= k.n ? r.icon : ico('lock', 18)}</span><b>${esc(r.name)}</b><small>${r.at ? r.at + ' coins' : 'where you start'}</small></li>`).join('')}</ol>
+      ${how('<p>Your rank goes up as you earn coins, and coins are earned for finishing rounds well (never for a single answer). Spending coins in the shop does not lower your rank.</p>')}</section>`;
+  }
   function trophies() {
     stopMtc();
     screen = { name: 'trophies' };
@@ -488,6 +504,7 @@
     set(`
       ${backBtn('Back')}
       ${pageHead('🏆', 'My trophies', `${plural(store.stars, 'star')} · ${streak} day${streak === 1 ? '' : 's'} in a row · ${badgeCount()} of ${RW.BADGES.length} badges`, '#f59f00')}
+      ${ranksPanel()}
       <section class="panel"><h2 class="ptitle">Last 14 days</h2>${calendarHTML(14)}
         <p class="hint">A filled circle means you practised that day. Even one round counts!</p></section>
       <section class="panel"><h2 class="ptitle">Badges</h2><div class="trophy-grid">${RW.BADGES.map((b) => {
@@ -603,10 +620,17 @@
   function coinsLine() {
     return `<div class="panel" id="coinsPanel"><h2 class="ptitle">Coins</h2>
       <p><b>${store.earned}</b> coins earned · <b>${AV.spent(store.avatar)}</b> spent in the shop · <b>${store.coins}</b> saved</p>
-      ${how('<p>Coins are earned for finishing a round (more for more stars, plus small bonuses for a new badge, bouncing back and practising days in a row), never per answer, so rushing or guessing earns nothing extra. They never change the questions or her level.</p>')}</div>`;
+      <p id="rankLine">Rank: <b>${esc(rankNow().name)}</b> (${rankNow().n} of ${RK.RANKS.length})${rankNow().max ? '' : '. ' + esc(rankLine(rankNow())) + '.'}</p>
+      ${how('<p>Her rank (Spark up to Legend) goes up with the coins earned in total, so spending coins never lowers it. It is different from a skill\'s Level 1 to 3, which is how hard its questions are.</p><p>Coins are earned for finishing a round (more for more stars, plus small bonuses for a new badge, bouncing back and practising days in a row), never per answer, so rushing or guessing earns nothing extra. They never change the questions or her level.</p>')}</div>`;
   }
 
   /* ---------- HOME ---------- */
+  function rankBar() {
+    const k = rankNow();
+    return `<section class="rankbar" aria-label="Your rank"><span class="rkicon" aria-hidden="true">${k.icon}</span>
+      <div class="rkbody"><div class="rkname"><b>${esc(k.name)}</b><span class="rknext">${esc(rankLine(k))}</span></div>
+        <div class="meter" role="img" aria-label="${k.max ? 'Top rank reached' : k.pct + ' percent of the way to ' + esc(k.next.name)}"><i style="width:${k.pct}%"></i></div></div></section>`;
+  }
   const action = (id, icon, title, sub, color, extra) => `<button class="action${extra || ''}" id="${id}" style="--c:${color}"><span class="tile">${ico(icon, 22)}</span><span class="atext"><b>${title}</b><small>${sub}</small></span></button>`;
 
   function home() {
@@ -639,6 +663,7 @@
       ${brandNew
         ? `<button class="hero" id="diagGo"><span class="tile">${ico('search', 30)}</span><span class="htext"><b>Find my gaps</b><small>Start here</small></span><span class="hgo" aria-hidden="true">${ico('play', 26)}</span></button>`
         : `<button class="hero" id="todayGo"><span class="tile">${ico('history', 30)}</span><span class="htext"><b>Today's practice</b><small>${dueNow.length ? plural(dueNow.length, 'skill') + ' to review' : 'A quick mix of questions'}</small></span><span class="hgo" aria-hidden="true">${ico('play', 26)}</span></button>`}
+      ${rankBar()}
       <section class="rewardbar" aria-label="Your progress">
         <div class="stat"><span class="si gold">${ico('star', 20)}</span><span><b>${store.stars}</b> star${store.stars === 1 ? '' : 's'}</span></div>
         <div class="stat"><span class="si coin">${ico('coin', 20)}</span><span><b>${store.coins}</b> coins</span></div>
@@ -1201,6 +1226,7 @@
       ? { text: 'No practice was recorded in the last 7 days.' }
       : { text: `Practised on ${w.activeDays} of the last 7 days${w.cur.n ? `, answering ${plural(w.cur.n, 'question')} first time with ${pct(w.cur.acc)} right${cmp}` : ''}.`, early: w.cur.n > 0 && w.early };
     const mostly = w.topics.length ? { text: 'Most practice: ' + w.topics.map((t) => t.title).join(', ') + '.' } : null;
+    const rk = rankNow(), rank = { text: `Rank: ${rk.name} (${rk.n} of ${RK.RANKS.length}), from coins earned for finishing rounds.` };
     // 2. what clicked
     const clicked = w.clicked.slice(0, 4).map((m) => ({
       text: m.kind === 'level' ? `${nameOf(m.id)}: moved up from Level ${m.from} to Level ${m.to}`
@@ -1227,7 +1253,8 @@
     const text = [
       `${title} (${range})`, '',
       practised.text + (practised.early ? ' (an early indication: only a few questions)' : ''),
-      mostly ? mostly.text : null, '',
+      mostly ? mostly.text : null,
+      rank.text, '',
       'What clicked',
       ...(clicked.length ? clicked.map((x) => '- ' + x.text).concat(moreClicked ? [`- and ${moreClicked} more`] : []) : [noneClicked]),
       tables ? '' : null, tables ? tables.text : null, '',
@@ -1236,13 +1263,14 @@
       idea ? `Away from the screen, "${idea.title}": ${idea.text}` : null,
       nothing,
     ].filter((x) => x !== null).join('\n');
-    return { w, title, range, practised, mostly, clicked, moreClicked, noneClicked, tables, skillLine, idea, nothing, nx, text };
+    return { w, title, range, practised, mostly, rank, clicked, moreClicked, noneClicked, tables, skillLine, idea, nothing, nx, text };
   }
   /* The summary's body as HTML. The same for the card and the printed page. */
   function weekBody(m) {
     const li = (x) => `<li><span class="mark y">${ico('check', 16)}</span><div>${esc(x.text)}</div></li>`;
     return `<p>${esc(m.practised.text)}${m.practised.early ? ' ' + earlyTag : ''}</p>
       ${m.mostly ? `<p>${esc(m.mostly.text)}</p>` : ''}
+      <p>${esc(m.rank.text)}</p>
       <h3 class="melabel">What clicked</h3>
       ${m.clicked.length ? `<ul class="review">${m.clicked.map(li).join('')}</ul>${m.moreClicked ? `<p class="hint">And ${m.moreClicked} more.</p>` : ''}` : `<p>${esc(m.noneClicked)}</p>`}
       ${m.tables ? `<p>${esc(m.tables.text)}</p>` : ''}
@@ -1592,7 +1620,7 @@
       </div>
       <p class="hint noprint">This is how the page will look on paper (A4). In the print window choose "Save as PDF" to keep a copy.</p>
       <article class="report" id="report" aria-label="Progress report">
-        <header class="rhead"><div><h1>Year 4 maths: progress report</h1><p class="rwho"><b>${who}</b></p></div><p class="rdate">${longDay(today())}</p></header>
+        <header class="rhead"><div><h1>Year 4 maths: progress report</h1><p class="rwho"><b>${who}</b> · rank ${esc(rankNow().name)}</p></div><p class="rdate">${longDay(today())}</p></header>
         ${headline}
         <section>${summary}${st.all.n ? weeksChart(st.weeks, true) : ''}</section>
         <section><h2>By topic: skills secure, at the start and now</h2>

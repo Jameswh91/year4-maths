@@ -247,10 +247,10 @@ module.exports = (test) => {
     for (const id of ['needsPanel', 'daysPanel', 'mtcPanel', 'sessionsPanel', 'journeyPanel', 'coinsPanel']) assert.ok(got.includes(id), id + ' is on Progress');
     assert.strictEqual(got[0], 'needsPanel');
     assert.match(await H.text(page, '#mtcPanel h2'), /Times tables check/);
-    // coins: one line, and the reasoning is folded away
+    // coins: one line, plus the rank line, and the reasoning is folded away
     const coins = await H.text(page, '#coinsPanel');
     assert.match(coins, /\d+ coins earned · \d+ spent in the shop · \d+ saved/);
-    assert.strictEqual(await page.locator('#coinsPanel p:visible').count(), 1, 'one line');
+    assert.strictEqual(await page.locator('#coinsPanel p:visible').count(), 2, 'coins line and rank line');
     assert.strictEqual(await page.locator('#ppanel-progress select, #ppanel-progress #backupPanel, #ppanel-progress #resetPanel').count(), 0, 'nothing from the other tabs');
   });
 
