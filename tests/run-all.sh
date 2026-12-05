@@ -12,6 +12,7 @@ run node tests/keypad.test.js
 run node tests/speech.test.js
 run node tests/celebrate.test.js
 run node tests/sound.test.js
+run node tests/mascot.test.js
 run node tests/ranks.test.js
 run node tests/summary.test.js
 run node tests/vercel.test.js
