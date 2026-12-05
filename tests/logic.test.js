@@ -682,18 +682,24 @@ if (M.rewards) (function rewards() {
 /* ---------- Quick facts in backups ---------- */
 (function quickFacts() {
   const B = M.backup;
-  const good = { facts: { add: { '3+4': { n: 4, c: 3, recent: [0, 1, 1, 1], t: [1500, 1800, 2000] } }, sub: { '7-3': { n: 1, c: 1, recent: [1], t: [900] } }, div: { '56/7': { n: 2, c: 2, recent: [1, 1] } } }, best: { add: 21400, mix: 60500 }, history: [{ ts: 5, op: 'add', ms: 21400, score: 9, total: 10 }] };
+  const good = { facts: { add: { '3+4': { n: 4, c: 3, recent: [0, 1, 1, 1], t: [1500, 1800, 2000] }, 'n8+7': { n: 1, c: 1, recent: [1] }, 'm8+7': { n: 1, c: 1, recent: [1] }, '37+63': { n: 1, c: 1, recent: [1] }, '400+600': { n: 1, c: 1, recent: [1] } }, sub: { '7-3': { n: 1, c: 1, recent: [1], t: [900] }, 'n2-7': { n: 1, c: 1, recent: [1] }, '1000-300': { n: 1, c: 1, recent: [1] } }, div: { '56/7': { n: 2, c: 2, recent: [1, 1] } } },
+    miss: { add: { '3+4': { n: 2, c: 1, recent: [0, 1], t: [3000] } }, sub: {}, mul: { '7x8': { n: 1, c: 1, recent: [1] } }, div: {} },
+    best: { add: 21400, add2m: 30000, sub3x: 50000, mix: 60500, mix23: 70000, mulm: 40000 }, history: [{ ts: 5, op: 'add2', ms: 21400, score: 9, total: 10 }], level: { add: 2, sub: 3 }, style: 'missing' };
   const a = B.sanitizeProfile({ name: 'Q', fluency: good });
-  chk('backup: Quick facts survive unchanged', JSON.stringify(a.fluency) === JSON.stringify({ facts: { add: { '3+4': { n: 4, c: 3, recent: [0, 1, 1, 1], t: [1500, 1800, 2000] } }, sub: { '7-3': { n: 1, c: 1, recent: [1], t: [900] } }, div: { '56/7': { n: 2, c: 2, recent: [1, 1] } } }, best: { add: 21400, mix: 60500 }, history: [{ ts: 5, op: 'add', ms: 21400, score: 9, total: 10 }] }), JSON.stringify(a.fluency));
+  chk('backup: Quick facts survive unchanged (every kind of fact, level and style)', JSON.stringify(a.fluency) === JSON.stringify(good), JSON.stringify(a.fluency));
   chk('backup: a backup from before Quick facts has none, and is not given one (the app adds a blank on load)', B.sanitizeProfile({ name: 'Q' }).fluency === undefined);
   const bad = B.sanitizeProfile({ name: 'Q', fluency: {
     facts: { add: { '__proto__': { n: 1, c: 1, recent: [1] }, 'x+y': { n: 1 }, '3+4': { n: 2, c: 99, recent: [1, 0, 1, 1, 1, 1, 1, 1, 1], t: [1, 'x', 99999999, 2000, 2000, 2000, 2000] }, '3+': 5 }, sub: 'nope', div: { '56/7': 'x', '7x8': { n: 1, c: 1, recent: [1] } }, constructor: { x: 1 } },
-    best: { add: -5, sub: 'fast', mul: 25000.6, div: 99999999999, mix: 0, bogus: 5 },
+    best: { add: -5, sub: 'fast', mul: 25000.6, div: 99999999999, mix: 0, bogus: 5, add4: 5, mixm: 20000, __proto__x: 4 },
     history: [{ op: 'bogus', ms: 5 }, { ts: 1, op: 'sub', ms: -3, score: 50, total: 10 }, 'x', null],
+    miss: { add: { '3+4': { n: 2, c: 99, recent: [1] }, 'q8+7': { n: 1 } }, mul: { '7+8': { n: 1 }, '7x8': { n: 1, c: 1, recent: [1] } }, constructor: { x: 1 } },
+    level: { add: 9, sub: 'x' }, style: 'sideways',
   } });
   chk('backup: Quick facts keys that are not facts are dropped (and no prototype tricks)', Object.keys(bad.fluency.facts.add).join() === '3+4' && Object.getPrototypeOf(bad.fluency.facts.add) === Object.prototype && ({}).n === undefined && Object.keys(bad.fluency.facts.div).length === 0 && Object.keys(bad.fluency.facts.sub).length === 0, JSON.stringify(bad.fluency.facts));
   chk('backup: Quick facts counts and times are clamped', bad.fluency.facts.add['3+4'].c === 2 && bad.fluency.facts.add['3+4'].recent.length === 6 && bad.fluency.facts.add['3+4'].t.length === 5 && bad.fluency.facts.add['3+4'].t.every((x) => x >= 300 && x <= 20000), JSON.stringify(bad.fluency.facts.add['3+4']));
-  chk('backup: best times are kept only when they are real times, for known modes', JSON.stringify(bad.fluency.best) === JSON.stringify({ mul: 25001, div: 3600000 }), JSON.stringify(bad.fluency.best));
+  chk('backup: best times are kept only when they are real times, for known modes', JSON.stringify(bad.fluency.best) === JSON.stringify({ mul: 25001, div: 3600000, mixm: 20000 }), JSON.stringify(bad.fluency.best));
+  chk('backup: missing-number facts are checked the same way', Object.keys(bad.fluency.miss.add).join() === '3+4' && bad.fluency.miss.add['3+4'].c === 2 && Object.keys(bad.fluency.miss.mul).join() === '7x8', JSON.stringify(bad.fluency.miss));
+  chk('backup: a level out of range or not a number, and a style that is not one, come back as the defaults', bad.fluency.level.add === 3 && bad.fluency.level.sub === 1 && bad.fluency.style === 'normal', JSON.stringify([bad.fluency.level, bad.fluency.style]));
   chk('backup: a round with an unknown mode is dropped, scores clamped to the total', bad.fluency.history.length === 1 && bad.fluency.history[0].score === 10 && bad.fluency.history[0].ms === 0, JSON.stringify(bad.fluency.history));
   chk('backup: at most 40 Quick facts rounds are kept', B.sanitizeProfile({ fluency: { history: Array.from({ length: 90 }, (_, i) => ({ ts: i, op: 'mul', ms: 1000, score: 1, total: 10 })) } }).fluency.history.length === 40);
   chk('backup: Quick facts that are not an object are ignored', [null, 5, 'x', []].every((v) => B.sanitizeProfile({ fluency: v }).fluency === undefined));
@@ -701,8 +707,8 @@ if (M.rewards) (function rewards() {
     const R2 = M.rewards, fresh = () => ({ skills: {}, sessions: [], mtc: { history: [], facts: {} }, days: {}, stars: 0, badges: {}, diag: { skills: {} }, fluency: { best: {} } });
     const s1 = fresh(); const none = R2.evaluate(s1, { kind: 'fluency', score: 10, total: 10, newBest: false }).map((b) => b.id);
     const s2 = fresh(); const yes = R2.evaluate(s2, { kind: 'fluency', score: 10, total: 10, newBest: true }).map((b) => b.id);
-    const s3 = fresh(); s3.fluency.best = { add: 1, sub: 1, mul: 1 }; const three = R2.evaluate(s3, { kind: 'fluency', score: 5, total: 10 }).map((b) => b.id);
-    s3.fluency.best.div = 1; const four = R2.evaluate(s3, { kind: 'fluency', score: 5, total: 10 }).map((b) => b.id);
+    const s3 = fresh(); s3.fluency.best = { add2: 1, sub3m: 1, mul: 1 }; const three = R2.evaluate(s3, { kind: 'fluency', score: 5, total: 10 }).map((b) => b.id);
+    s3.fluency.best.divx = 1; const four = R2.evaluate(s3, { kind: 'fluency', score: 5, total: 10 }).map((b) => b.id);
     const s4 = fresh(); const noStore = R2.evaluate({ ...s4, fluency: undefined }, { kind: 'session', score: 5, total: 10 }).map((b) => b.id);
     return !none.includes('beat-clock') && yes.includes('beat-clock') && !three.includes('fact-fan') && four.includes('fact-fan') && !noStore.includes('fact-fan');
   })());

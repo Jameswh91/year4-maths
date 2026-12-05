@@ -61,7 +61,7 @@
     { id: 'mtc-20', icon: '⏱️', name: 'Quick thinker', desc: 'Score 20 or more in a timed times tables check', test: (s, c) => c.kind === 'mtc' && c.mode === 'timed' && !c.focus && c.score >= 20 },
     { id: 'mtc-25', icon: '🏆', name: 'Tables champion', desc: 'Get 25 out of 25 in a timed times tables check', test: (s, c) => c.kind === 'mtc' && c.mode === 'timed' && !c.focus && c.score === 25 },
     { id: 'beat-clock', icon: '⚡', name: 'Beat the clock', desc: 'Beat your own best time in Quick facts', test: (s, c) => c.kind === 'fluency' && !!c.newBest },
-    { id: 'fact-fan', icon: '🎯', name: 'Fact fan', desc: 'Finish a Quick facts round of adding, taking away, times and dividing', test: (s) => !!(s.fluency && s.fluency.best && ['add', 'sub', 'mul', 'div'].every((o) => s.fluency.best[o] > 0)) },
+    { id: 'fact-fan', icon: '🎯', name: 'Fact fan', desc: 'Finish a Quick facts round of adding, taking away, times and dividing', test: (s) => !!(s.fluency && s.fluency.best && ['add', 'sub', 'mul', 'div'].every((o) => Object.keys(s.fluency.best).some((k) => k.indexOf(o) === 0 && s.fluency.best[k] > 0))) },
     { id: 'bounce', icon: '💪', name: 'Bounce back', desc: 'Get a similar question right after a mistake', test: (s, c) => (c.recovered || 0) >= 1 },
     { id: 'long-memory', icon: '🧠', name: 'Long memory', desc: 'Pass a review of a skill after two weeks or more', test: (s, c) => !!c.longReview },
     { id: 'checkup', icon: '🔍', name: 'Gap finder', desc: 'Finish a check-up in one topic', test: (s) => checkedTopics(s) >= 1 },

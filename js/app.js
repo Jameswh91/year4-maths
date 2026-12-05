@@ -18,8 +18,7 @@
     const b = blank(), o = Object.assign(b, p);
     if (p.coins == null) o.coins = undefined; // saved before the shop existed: starting coins for the stars she already has
     o.mtc = Object.assign(blank().mtc, p.mtc || {});
-    o.fluency = Object.assign(M.fluency.blank(), p.fluency || {});
-    o.fluency.facts = Object.assign({ add: {}, sub: {}, div: {} }, o.fluency.facts);
+    o.fluency = M.fluency.fix(p.fluency);
     o.diag = Object.assign({ skills: {} }, p.diag || {});
     // history: keep what is saved; older saves get one seeded from the totals they already have (once, then it grows)
     o.hist = M.history.sanitize(p.hist, new Set(ALL)) || M.history.create(todayKey(), o.skills, o.diag.skills);
@@ -2515,31 +2514,47 @@
   const FL_INFO = { add: ['➕', 'Add', '#4263eb'], sub: ['➖', 'Subtract', '#e8590c'], mul: ['✖️', 'Times', '#12a35e'], div: ['➗', 'Divide', '#7950f2'], mix: ['🎲', 'Mixed', '#0ea5e9'] };
   const upText = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   /* every fact of the operations a mode uses, with its colour band now: what "moved up" is measured against */
-  const flBands = (mode) => { const out = {}; (mode === 'mix' ? FLU.OPS : [mode]).forEach((op) => { const facts = FLU.record(store, op); FLU.facts(op).forEach((f) => { out[op + ':' + f.key] = FLU.band(op, facts, f.key); }); }); return out; };
+  const flBands = (mode, o) => { const out = {}, missing = o.style === 'missing'; (mode === 'mix' ? FLU.OPS : [mode]).forEach((op) => { const facts = FLU.record(store, op, missing), bo = { level: o.levels[op], missing }; FLU.facts(op, bo.level).forEach((f) => { out[op + ':' + f.key] = FLU.band(op, facts, f.key, bo); }); }); return out; };
 
-  function fluencyView() {
+  function fluencyView(focusId) {
     stopMtc();
     screen = { name: 'fluency' };
-    const best = store.fluency.best;
+    const fl = store.fluency, o = FLU.options(store), best = fl.best;
     const card = (mode) => {
       const [tile, name, color] = FL_INFO[mode];
-      const sub = mode === 'mix' ? 'A bit of each' : (() => { const c = FLU.counts(mode, FLU.record(store, mode)); return c.fast + ' of ' + FLU.total(mode) + ' facts fast'; })();
-      return `<button class="option" id="fl-${mode}" data-mode="${mode}" style="--c:${color}"><span class="tile" aria-hidden="true">${tile}</span><b>${name}</b>
-        <small>${best[mode] ? 'Best time ' + FLU.fmt(best[mode]) : 'No time yet'}</small><small>${sub}</small></button>`;
+      const lvl = (mode === 'add' || mode === 'sub') && o.levels[mode] > 1 ? ' · Level ' + o.levels[mode] : '';
+      const sub = mode === 'mix' ? 'A bit of each' : (() => { const c = FLU.counts(mode, FLU.record(store, mode, o.style === 'missing'), { level: o.levels[mode], missing: o.style === 'missing' }); return c.fast + ' of ' + FLU.total(mode, o.levels[mode]) + ' facts fast'; })();
+      const t = best[FLU.modeKey(mode, o)];
+      return `<button class="option" id="fl-${mode}" data-mode="${mode}" style="--c:${color}"><span class="tile" aria-hidden="true">${tile}</span><b>${name}${lvl}</b>
+        <small>${t ? 'Best time ' + FLU.fmt(t) : 'No time yet'}</small><small>${sub}</small>${FLU.ready(fl.history, mode, o) ? `<small class="tryit">Quick and accurate: try Level ${o.levels[mode] + 1}</small>` : ''}</button>`;
     };
+    const radios = (name, legend, items, cur, next) => `<fieldset class="lvlset"><legend>${legend}</legend><div class="lvlrow">${items.map((it) => `<label class="lvl"><input type="radio" name="${name}" value="${it.v}"${it.v === cur ? ' checked' : ''}><span><b>${it.title}</b><small>${it.sub}</small>${it.v === next ? '<em class="tryit">Try this next</em>' : ''}</span></label>`).join('')}</div></fieldset>`;
+    const lvlItems = (op) => FLU.LEVELS.map((v) => ({ v, title: 'Level ' + v, sub: FLU.LEVEL_NAME[v] + ' · ' + FLU.LEVEL_EG[op][v] }));
     set(`
       ${backBtn('Back')}
       ${pageHead('⚡', 'Quick facts', '10 facts, as fast as you can. Beat your best time!', '#e8590c')}
       <section class="options">${FLU.MODES.map(card).join('')}</section>
+      <section class="panel" id="flOptions"><h2 class="ptitle">Make it harder</h2>
+        ${radios('lvl-add', 'Adding', lvlItems('add'), o.levels.add, FLU.ready(fl.history, 'add', o) ? o.levels.add + 1 : 0)}
+        ${radios('lvl-sub', 'Taking away', lvlItems('sub'), o.levels.sub, FLU.ready(fl.history, 'sub', o) ? o.levels.sub + 1 : 0)}
+        ${radios('style', 'Style of question', FLU.STYLES.map((v) => ({ v, title: FLU.STYLE_NAME[v], sub: FLU.STYLE_EG[v] })), o.style, 0)}
+        <p class="hint">Each level and style keeps its own best time. Missing numbers are harder: you have to turn the fact round.</p></section>
       <p class="note">Getting one wrong shows the answer and it comes back a bit later, so it adds to your time. Facts you know well turn green as you get quicker.</p>`);
     on('#back', 'click', home);
     onAll('.option[data-mode]', 'click', (el) => fluencyStart(el.dataset.mode));
+    onAll('#flOptions input[type=radio]', 'change', (el) => {
+      if (el.name === 'style') store.fluency.style = el.value;
+      else store.fluency.level[el.name === 'lvl-add' ? 'add' : 'sub'] = Number(el.value);
+      save(); fluencyView(el.name);
+    });
+    if (focusId) { const el = $app.querySelector('#flOptions input[name="' + focusId + '"]:checked'); if (el) el.focus({ preventScroll: true }); }
   }
 
   function fluencyStart(mode) {
     stopMtc();
-    const rest = FLU.round(mode, (op) => FLU.record(store, op), FLU.COUNT);
-    FL = { mode, rest, total: rest.length, q: null, done: 0, results: [], spent: 0, shownAt: 0, running: false, answered: false, before: flBands(mode), prevBest: store.fluency.best[mode] };
+    const o = FLU.options(store), key = FLU.modeKey(mode, o);
+    const rest = FLU.round(mode, (op, missing) => FLU.record(store, op, missing), FLU.COUNT, o);
+    FL = { mode, o, key, label: FLU.describe(mode, o), rest, total: rest.length, q: null, done: 0, results: [], spent: 0, shownAt: 0, running: false, answered: false, before: flBands(mode, o), prevBest: store.fluency.best[key] };
     FL.tick = setInterval(flTick, 250);
     flShow();
   }
@@ -2563,7 +2578,7 @@
         <div class="counter" aria-hidden="true"><b id="flClock">${upText(flElapsed())}</b></div>
       </div>
       <div class="qcard mtc">
-        <div class="qmeta">Quick facts · ${FL_INFO[FL.mode][1]} · ${FL.done + 1} of ${FL.total}${best ? ' · Best ' + FLU.fmt(best) : ''}</div>
+        <div class="qmeta">Quick facts · ${FL.label} · ${FL.done + 1} of ${FL.total}${best ? ' · Best ' + FLU.fmt(best) : ''}</div>
         <form id="ans" autocomplete="off">
           <div class="mtc-row"><span class="mtc-q">${FLU.text(q)}</span>
             <input id="a" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer"></div>
@@ -2584,7 +2599,7 @@
     const ok = /^\d+$/.test(val) && Number(val) === q.answer, ms = Date.now() - FL.shownAt;
     FL.spent += ms; FL.running = false;
     // a fact she has just seen the answer to is not recalled quickly, so a second go counts as a right answer but sets no speed
-    TM.record(FLU.record(store, q.op), q.key, ok, q.again ? undefined : ms);
+    TM.record(FLU.record(store, q.op, !!q.missing), q.key, ok, q.again ? undefined : ms);
     FL.results.push({ q, given: val, ok, ms });
     save();
     sfx(ok ? 'right' : 'wrong');
@@ -2593,7 +2608,7 @@
     FL.answered = true;
     input.disabled = true;
     $app.querySelector('#fb').innerHTML = `<div class="fb bad"><span class="fbicon">${ico('close', 18)}</span><div>
-      <strong class="t">${U.pick(TRY)}</strong><div>${FLU.text(q)} <b>${q.answer}</b></div>
+      <strong class="t">${U.pick(TRY)}</strong><div>${q.missing ? esc(FLU.full(q)) + '<br>The missing number is <b>' + q.answer + '</b>' : esc(FLU.text(q)) + ' <b>' + q.answer + '</b>'}</div>
       ${q.misses < FLU.MAX_MISSES ? '<div class="why">This one comes back in a moment.</div>' : ''}</div></div>
       <div class="actions"><button class="btn big" id="next" type="button">Next${ico('arrow', 18)}</button></div>`;
     const chk = $app.querySelector('#check'); if (chk) chk.classList.add('hide');
@@ -2604,24 +2619,24 @@
     const g = FL; if (!g) return;
     stopFl();
     const sum = FLU.summary(g.results, g.total), fl = store.fluency, nb = FLU.newBest(g.prevBest, sum.ms);
-    fl.best[g.mode] = nb.best;
-    fl.history.push({ ts: Date.now(), op: g.mode, ms: sum.ms, score: sum.score, total: sum.total });
+    fl.best[g.key] = nb.best;
+    fl.history.push({ ts: Date.now(), op: g.key, ms: sum.ms, score: sum.score, total: sum.total });
     if (fl.history.length > FLU.TIME_KEPT) fl.history.shift();
     save();
-    const rw = reward({ kind: 'fluency', mode: g.mode, score: sum.score, total: sum.total, newBest: nb.isBest });
-    const after = flBands(g.mode);
+    const rw = reward({ kind: 'fluency', mode: g.key, score: sum.score, total: sum.total, newBest: nb.isBest });
+    const after = flBands(g.mode, g.o);
     const nUp = Object.keys(after).filter((k) => TM.BAND_RANK[after[k]] > TM.BAND_RANK[g.before[k]]).length;
     const msg = sum.score === sum.total ? 'Perfect!' : sum.score >= sum.total * 0.8 ? 'Fantastic!' : sum.score >= sum.total * 0.6 ? 'Really good effort!' : 'Good practice. These will stick!';
     screen = { name: 'fluency-results' };
     set(`
       <section class="panel result">
-        <div class="qmeta">Quick facts · ${FL_INFO[g.mode][1]}</div>
+        <div class="qmeta">Quick facts · ${g.label}</div>
         <p class="jbig"><b>${FLU.fmt(sum.ms)}</b></p>
         <h2>${msg}</h2>
         <p>${nb.first ? "That's your time to beat." : nb.isBest ? `<span class="chip lvlup">New best!</span> It was ${FLU.fmt(nb.was)}.` : `Your best is ${FLU.fmt(nb.best)}. Can you beat it?`}</p>
         <p>${sum.score} of ${sum.total} right first time${nUp ? ` <span class="chip">${plural(nUp, 'fact')} got quicker</span>` : ''}</p>
         ${rewardHTML(rw)}
-        ${sum.missed.length ? `<div class="flmiss"><h3>Look at these again</h3><p>${sum.missed.map((q) => `<span class="chip">${esc(FLU.text(q))} ${q.answer}</span>`).join('')}</p></div>` : ''}
+        ${sum.missed.length ? `<div class="flmiss"><h3>Look at these again</h3><p>${sum.missed.map((q) => `<span class="chip">${esc(FLU.full(q))}</span>`).join('')}</p></div>` : ''}
         <div class="cta-row center"><button class="btn big" id="again">Go again</button><button class="btn big ghost" id="home">Quick facts</button></div>
       </section>`);
     celebrate(rw, { score: sum.score, total: sum.total });

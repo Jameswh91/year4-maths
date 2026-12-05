@@ -232,6 +232,139 @@ module.exports = (test) => {
     assert.deepStrictEqual(page.errors, []);
   });
 
+  /* a question written as the child sees it, with a number hidden or not: { text, hidden: 'a' | 'b' | null, answer } */
+  const readQ = async (page) => {
+    const m = (await page.innerText('.mtc-q')).match(/(\d+|\?)\s*([+−×÷])\s*(\d+|\?)(?:\s*=\s*(\d+))?/);
+    const a = m[1] === '?' ? null : Number(m[1]), b = m[3] === '?' ? null : Number(m[3]), r = m[4] == null ? null : Number(m[4]);
+    if (r == null) return { hidden: null, answer: SUM[m[2]](a, b), op: m[2], a, b, text: m[0] };
+    const answer = a == null ? { '+': r - b, '−': r + b, '×': r / b, '÷': r * b }[m[2]] : { '+': r - a, '−': a - r, '×': r / a, '÷': a / r }[m[2]];
+    return { hidden: a == null ? 'a' : 'b', answer, op: m[2], a, b, result: r, text: m[0] };
+  };
+  const saved = (extra) => ({ 'y4maths.v2': H.seedDB({ name: 'Mia', skills: {}, badges: { 'first-steps': 1 }, stars: 5, coins: 20, earned: 20, ...extra }) });
+  const choose = async (page, name, value) => { await page.check('#flOptions input[name="' + name + '"][value="' + value + '"]'); await page.waitForSelector('#flOptions input[name="' + name + '"][value="' + value + '"]:checked'); };
+
+  test('quick facts: Level 2 and 3 of adding and taking away ask harder questions, and each level keeps its own best time', async ({ open, url }) => {
+    const page = await open({ storage: saved() });
+    await H.load(page, url);
+    await openFacts(page);
+    assert.strictEqual(await page.locator('#flOptions input[name="lvl-add"]').count(), 3);
+    assert.strictEqual(await page.locator('#flOptions input[name="lvl-add"]:checked').getAttribute('value'), '1', 'everyone starts at Level 1');
+    await choose(page, 'lvl-add', 2);
+    assert.match(await H.text(page, '#fl-add'), /Add · Level 2/);
+    assert.match(await H.text(page, '#fl-sub'), /Subtract No time yet/, 'taking away is its own choice');
+    await page.click('#fl-add');
+    await page.waitForSelector('.mtc-q');
+    const seen = [];
+    for (let i = 0; i < 10; i++) { const q = await readQ(page); seen.push(q.text); assert.ok(q.a > 10 || q.b > 10, 'bigger than Level 1: ' + q.text); await page.clock.fastForward(1000); await say(page, q.answer); }
+    await page.waitForSelector('.result');
+    assert.match(await H.text(page, '.qmeta'), /Add · Level 2/i);
+    const me = await stored(page);
+    assert.deepStrictEqual(Object.keys(me.fluency.best), ['add2'], 'saved under its own name');
+    assert.strictEqual(me.fluency.history[0].op, 'add2');
+    assert.ok(Object.keys(me.fluency.facts.add).every((k) => /^n\d\+\d$/.test(k) || /^\d+\+\d+$/.test(k)), Object.keys(me.fluency.facts.add).join());
+    assert.strictEqual(me.fluency.level.add, 2, 'and the level is remembered');
+    await page.click('#home');
+    await page.waitForSelector('#fl-add');
+    assert.match(await H.text(page, '#fl-add'), /Add · Level 2 Best time \d+\.\d s/);
+    await choose(page, 'lvl-add', 1);
+    assert.match(await H.text(page, '#fl-add'), /Add No time yet/, 'Level 1 has no time of its own yet');
+    await choose(page, 'lvl-sub', 3);
+    await page.click('#fl-sub'); await page.waitForSelector('.mtc-q');
+    for (let i = 0; i < 10; i++) { const q = await readQ(page); assert.ok(q.a >= 11, 'Level 3 subtraction starts from a two-digit or hundreds number: ' + q.text); await say(page, q.answer); }
+    await page.waitForSelector('.result');
+    assert.ok((await stored(page)).fluency.best.sub3 > 0);
+  });
+
+  test('quick facts: the missing-number style hides a number, accepts the missing number, and keeps its own record and best time', async ({ open, url }) => {
+    const page = await open({ storage: saved() });
+    await H.load(page, url);
+    await openFacts(page);
+    await choose(page, 'style', 'missing');
+    assert.match(await H.text(page, '#fl-mul'), /No time yet/);
+    await page.click('#fl-mul');
+    await page.waitForSelector('.mtc-q');
+    const first = await readQ(page);
+    assert.ok(first.hidden, 'a number is hidden: ' + first.text);
+    assert.match(await page.innerText('.mtc-q'), /\?/);
+    await page.clock.fastForward(1200);
+    await say(page, first.answer);
+    const miss = await readQ(page);
+    await say(page, miss.answer + 1);
+    await page.waitForSelector('#next');
+    assert.match(await H.text(page, '#fb'), /The missing number is/);
+    assert.match(await H.text(page, '#fb'), new RegExp(String(miss.answer)));
+    await page.click('#next');
+    for (let i = 0; i < 14 && !(await page.locator('.result').count()); i++) { const q = await readQ(page); assert.ok(q.hidden); await say(page, q.answer); }
+    await page.waitForSelector('.result');
+    const me = await stored(page);
+    assert.deepStrictEqual(Object.keys(me.fluency.best), ['mulm']);
+    assert.deepStrictEqual(me.mtc.facts, {}, 'a missing-number round does not colour the times tables map');
+    assert.ok(Object.keys(me.fluency.miss.mul).length >= 2, 'it has its own record');
+    assert.match(await H.text(page, '.result'), /Look at these again/);
+    assert.match(await H.text(page, '.result'), /\d+ × \d+ = \d+/, 'missed facts are written out in full');
+    await page.click('#home');
+    await page.waitForSelector('#fl-mul');
+    assert.match(await H.text(page, '#fl-mul'), /Best time \d/);
+    await choose(page, 'style', 'normal');
+    assert.match(await H.text(page, '#fl-mul'), /No time yet/, 'the usual style has its own time');
+  });
+
+  test('quick facts: "both" mixes the two styles, in every mode', async ({ open, url }) => {
+    const page = await open({ storage: saved({ fluency: { level: { add: 2, sub: 2 }, style: 'both' } }) });
+    await H.load(page, url);
+    await openFacts(page);
+    assert.strictEqual(await page.locator('#flOptions input[name="style"]:checked').getAttribute('value'), 'both');
+    await page.click('#fl-mix');
+    await page.waitForSelector('.mtc-q');
+    const hidden = [], ops = new Set();
+    for (let i = 0; i < 10; i++) { const q = await readQ(page); hidden.push(!!q.hidden); ops.add(q.op); await say(page, q.answer); }
+    await page.waitForSelector('.result');
+    assert.deepStrictEqual(page.errors, []);
+    assert.ok(ops.size === 4, 'a bit of each operation');
+    assert.ok((await stored(page)).fluency.best.mix22x > 0, 'named for both levels and the style');
+    assert.match(await H.text(page, '.qmeta'), /Mixed · Both/i);
+  });
+
+  test('quick facts: two quick, accurate rounds suggest the next level; choosing it clears the nudge', async ({ open, url }) => {
+    const rounds = [1, 2].map((i) => ({ ts: 1000 * i, op: 'add', ms: 22000, score: 10, total: 10 }));
+    const page = await open({ storage: saved({ fluency: { best: { add: 22000 }, history: rounds } }) });
+    await H.load(page, url);
+    await openFacts(page);
+    assert.match(await H.text(page, '#fl-add'), /Quick and accurate: try Level 2/);
+    assert.match(await H.text(page, '#flOptions'), /Try this next/);
+    assert.doesNotMatch(await H.text(page, '#fl-sub'), /try Level/);
+    await choose(page, 'lvl-add', 2);
+    assert.doesNotMatch(await H.text(page, '#fl-add'), /try Level/, 'Level 2 has no rounds of its own yet');
+  });
+
+  test('quick facts: choosing a level with the keyboard works and keeps the focus; an old save from before levels loads', async ({ open, url }) => {
+    const old = { best: { add: 21400 }, history: [{ ts: 5, op: 'add', ms: 21400, score: 9, total: 10 }], facts: { add: { '3+4': { n: 1, c: 1, recent: [1] } }, sub: {}, div: {} } }; // exactly what the first version saved
+    const page = await open({ storage: saved({ fluency: old }) });
+    await H.load(page, url);
+    await openFacts(page);
+    assert.match(await H.text(page, '#fl-add'), /Best time 21\.4 s/, 'her old time is still there');
+    await page.focus('#flOptions input[name="lvl-sub"]:checked');
+    await page.keyboard.press('ArrowRight');
+    assert.strictEqual(await page.locator('#flOptions input[name="lvl-sub"]:checked').getAttribute('value'), '2');
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.name), 'lvl-sub', 'focus stays on the radio after the page redraws');
+    assert.strictEqual((await stored(page)).fluency.level.sub, 2);
+    assert.deepStrictEqual(page.errors, []);
+  });
+
+  test('quick facts: restoring a backup keeps the levels, the style and the missing-number record', async ({ open, url }) => {
+    const page = await open({ storage: saved() });
+    await H.load(page, url);
+    await openFacts(page);
+    await choose(page, 'lvl-add', 3); await choose(page, 'style', 'missing');
+    await page.click('#fl-add'); await page.waitForSelector('.mtc-q');
+    for (let i = 0; i < 10; i++) await say(page, (await readQ(page)).answer);
+    await page.waitForSelector('.result');
+    const before = await stored(page);
+    const out = await page.evaluate((p) => JSON.stringify(window.Maths.backup.sanitizeProfile(JSON.parse(p)).fluency), JSON.stringify(before));
+    assert.deepStrictEqual(JSON.parse(out), before.fluency);
+    assert.strictEqual(before.fluency.style, 'missing');
+  });
+
   test('quick facts: restoring a backup keeps her times and facts', async ({ open, url }) => {
     const page = await open();
     await H.load(page, url);
