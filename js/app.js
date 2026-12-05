@@ -49,6 +49,7 @@
   const RK = M.ranks;                 // the rank ladder, from coins earned (see js/ranks.js)
   const CE = M.celebrate || null;     // confetti for the big moments (decoration; see js/celebrate.js)
   const SD = M.sound && M.sound.supported() ? M.sound : null; // short synthesised sounds, off until a parent switches them on (see js/sound.js)
+  const MA = M.mascot || null;        // the tiger, Tango: a hello on the home screen and a word after a round (see js/mascot.js)
   const sfx = (name) => { if (SD && prefs.sound === 'on') SD.play(name); };
   const TH = window.Y4Theme || { apply() {}, resolved: () => 'light', THEMES: [], SIZES: [], FONTS: [] };
   const prefs = db.prefs;              // device settings shared by every learner
@@ -675,6 +676,17 @@
       ${how('<p>Her rank (Spark up to Legend) goes up with the coins earned in total, so spending coins never lowers it. It is different from a skill\'s Level 1 to 3, which is how hard its questions are.</p><p>Coins are earned for finishing a round (more for more stars, plus small bonuses for a new badge, bouncing back and practising days in a row), never per answer, so rushing or guessing earns nothing extra. They never change the questions or her level.</p>')}</div>`;
   }
 
+  /* ---------- the tiger: a few kind words, switched off in the Parent view's Appearance ---------- */
+  /* kind: 'home' or 'results'. For the home screen o is { brandNew, streak, due }; for a round it is { score, total, noPerfect }. */
+  function mascotHTML(kind, o) {
+    if (!MA || prefs.mascot === 'off') return '';
+    let group, pick;
+    if (kind === 'home') { group = MA.homeKind(o); const day = Math.floor(Date.now() / 864e5); pick = (a) => a[day % a.length]; } // the same hello all day
+    else group = MA.resultKind(o.score, o.total, o.noPerfect);
+    const say = MA.say(group, o, pick);
+    return `<div class="mascot ${kind}"><span class="tiger">${MA.art(say.mood)}</span><p class="bubble"><b>${MA.NAME} says:</b> ${esc(say.text)}</p></div>`;
+  }
+
   /* ---------- HOME ---------- */
   function rankBar() {
     const k = rankNow();
@@ -711,6 +723,7 @@
       <section class="welcome hasme"><div><h1>${nm ? 'Hi ' + esc(nm) + '!' : 'Welcome!'}</h1>
         <p>Ready to practise?</p></div>
         <button class="homeme" id="meGo" aria-label="My character: ${store.coins} coins to spend">${M.avatar.render(store.avatar, { crop: 'me', hidden: true })}<span class="coinpill">${ico('coin', 14)}${store.coins}</span></button></section>
+      ${mascotHTML('home', { brandNew, streak: RW.dayStreak(store.days, new Date()), due: dueNow.length })}
       ${brandNew
         ? `<button class="hero" id="diagGo"><span class="tile">${ico('search', 30)}</span><span class="htext"><b>Find my gaps</b><small>Start here</small></span><span class="hgo" aria-hidden="true">${ico('play', 26)}</span></button>`
         : `<button class="hero" id="todayGo"><span class="tile">${ico('history', 30)}</span><span class="htext"><b>Today's practice</b><small>${dueNow.length ? plural(dueNow.length, 'skill') + ' to review' : 'A quick mix of questions'}</small></span><span class="hgo" aria-hidden="true">${ico('play', 26)}</span></button>`}
@@ -1057,6 +1070,7 @@
         <div class="qmeta">${esc(label)}</div>
         ${ring(score, S.total)}
         <h2>${msg}</h2>
+        ${mascotHTML('results', { score, total: S.total })}
         ${rewardHTML(rw)}
         <p class="muted">Best streak: <b>${S.best}</b> in a row</p>
         ${ups.map((c) => `<span class="chip lvlup">Level ${c.lvl}: ${esc(SK[c.id].skill.name)}</span>`).join('')}
@@ -1785,11 +1799,12 @@
     ['theme', 'auto', 'Colour', [['auto', 'Automatic', 'follows this device'], ['light', 'Light', ''], ['dark', 'Dark', 'easier on the eyes in the evening']]],
     ['textSize', 'normal', 'Text size', [['normal', 'Normal', ''], ['large', 'Large', ''], ['larger', 'Larger', '']]],
     ['font', 'default', 'Font', [['default', 'Standard', ''], ['readable', 'Easy-read', 'clearer letter shapes']]],
+    ['mascot', 'on', 'Tiger mascot', [['on', 'On', 'says hello and cheers you on'], ['off', 'Off', 'no tiger']], 'mascot'],
     ['celebrate', 'on', 'Celebrations', [['on', 'On', 'confetti for big moments'], ['off', 'Calm', 'no confetti']]],
     ['sound', 'off', 'Sounds', [['off', 'Off', 'silent'], ['on', 'On', 'short sounds for answers and big moments']], 'sound'],
     ['readAuto', 'off', 'Read every question aloud', [['off', 'Off', 'tap Listen to hear one'], ['on', 'On', 'as each question appears']], 'speech'],
     ['readSpeed', 'normal', 'Speaking speed', [['normal', 'Normal', ''], ['slow', 'Slower', '']], 'speech'],
-  ].filter((r) => (r[4] !== 'speech' || SP) && (r[4] !== 'sound' || SD));
+  ].filter((r) => (r[4] !== 'speech' || SP) && (r[4] !== 'sound' || SD) && (r[4] !== 'mascot' || MA));
   const choiceRows = (rows) => rows.map(([key, dflt, label, opts]) => `<p class="plabel" id="ap-${key}">${label}</p>
       <div class="choices" role="group" aria-labelledby="ap-${key}">${opts.map(([v, t, sub]) => `<button type="button" class="choicebtn" data-appearance="${key}" data-value="${v}" aria-pressed="${(prefs[key] || dflt) === v ? 'true' : 'false'}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`).join('');
   function appearancePanel() {
@@ -2473,6 +2488,7 @@
         <div class="qmeta">2-minute go</div>
         <p class="jbig"><b>${score}</b> right</p>
         <h2>${msg}</h2>
+        ${mascotHTML('results', { score, total, noPerfect: true })}
         ${rewardHTML(rw)}
         ${nUp ? `<p><span class="chip">${plural(nUp, 'square')} moved up</span></p>` : ''}
         <div class="cta-row center"><button class="btn big" id="again">Go again</button><button class="btn big ghost" id="home">My map</button></div>
@@ -2595,6 +2611,7 @@
         <div class="qmeta">${mode === 'timed' ? 'Timed check' : focus ? 'Tricky facts' : 'Practice'}</div>
         ${ring(score, total)}
         <h2>${msg}</h2>
+        ${mascotHTML('results', { score, total })}
         ${rewardHTML(rw)}
         ${newBest ? '<p><span class="chip">New personal best!</span></p>' : ''}
         <div class="cta-row center">

@@ -1019,3 +1019,12 @@ details.how[open] > summary::after { margin-top: 3px; transform: rotate(-135deg)
 .melabel.season { margin-top: 16px; }
 .seasonhint { margin: 0 0 4px; }
 .seasonnow { display: inline-block; margin-left: 6px; padding: 1px 9px; border-radius: 999px; background: var(--gold-bg); color: var(--gold-ink); border: 1px solid var(--gold-line); font-size: .8rem; font-weight: 700; vertical-align: 1px; }
+
+/* The tiger mascot (js/mascot.js): a small cub and a speech bubble. Decoration with a few kind words. */
+.mascot { display: flex; align-items: center; gap: 12px; margin: 10px auto 14px; max-width: 520px; }
+.mascot .tiger { flex: none; width: 84px; line-height: 0; }
+.mascot .tigersvg { width: 100%; height: auto; display: block; }
+.mascot .bubble { position: relative; margin: 0; padding: 10px 14px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); font-size: 1rem; line-height: 1.4; color: var(--ink); }
+.mascot .bubble::before { content: ""; position: absolute; left: -8px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: var(--surface); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+.mascot.home { margin: 0 0 14px; max-width: none; }
+.mascot.results { margin-bottom: 8px; }
