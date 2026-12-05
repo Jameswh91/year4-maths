@@ -90,6 +90,33 @@ module.exports = (test) => {
       await page.click('#quit').catch(() => {});
       assert.deepStrictEqual(bad, [], 'low contrast text:\n    ' + bad.join('\n    '));
     });
+
+    // The Parent view looks different once a learner has practised: accuracy pills (green / amber / red), status pills, "Practise weak spots"
+    test('text is readable (WCAG AA contrast) in the Parent view for a learner with practice data: ' + colorScheme, async ({ open, url }) => {
+      const page = await open({ colorScheme });
+      await H.load(page, url);
+      const all = await H.allSkills(page);
+      const topic = all[0].topic, [A, B, C, D] = all.filter((s) => s.topic === topic).slice(0, 4);
+      const prof = {
+        name: 'Mia', stars: 40, coins: 120,
+        skills: {
+          [A.id]: { lvl: 2, n: 12, c: 12, streak: 6, recent: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] }, // 100%: green
+          [B.id]: { lvl: 1, n: 8, c: 6, streak: 1, recent: [1, 1, 0, 1, 1, 1, 0, 1] },          // amber
+          [C.id]: { lvl: 1, n: 8, c: 2, streak: 0, recent: [0, 0, 0, 1, 0, 0, 1, 0] },          // 25%: red
+          [D.id]: { lvl: 1, n: 3, c: 0, streak: 0, recent: [0, 0, 0] },                          // 0%: red, and a weak spot
+        },
+      };
+      await page.evaluate(([db]) => localStorage.setItem('y4maths.v2', db), [H.seedDB(prof)]);
+      await H.reload(page);
+      const bad = [];
+      const scan = async (where) => { for (const m of await H.lowContrast(page)) bad.push(where + ': ' + m); };
+      await page.evaluate(() => document.querySelector('#nav [data-go="parent"]').click());
+      await page.waitForSelector('#appearancePanel');
+      await scan('parent view');
+      for (const cls of ['.pill.g', '.pill.r', '.btn.alt']) assert.ok(await page.locator('#app ' + cls).count() > 0, 'the seeded learner shows ' + cls + ' (otherwise this scan proves nothing)');
+      await page.click('#pvJourney'); await page.waitForSelector('#journeyHero'); await scan('journey');
+      assert.deepStrictEqual(bad, [], 'low contrast text:\n    ' + bad.join('\n    '));
+    });
   }
 
   test('text size: Large and Larger scale the page and nothing runs off a small phone', async ({ open, url }) => {
