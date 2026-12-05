@@ -99,9 +99,11 @@ module.exports = (test) => {
   test('seasonal: the first-time "make your character" screen has no tabs and no seasonal items', async ({ open, url }) => {
     const page = await open();
     await H.load(page, url);
-    await H.nameIs(page, 'Mia');
-    await page.waitForSelector('.shop');
+    await page.fill('#nm', 'Mia');
+    await page.click('#nameForm button[type=submit]');
+    await page.waitForSelector('#charStart');
     assert.strictEqual(await page.locator('[data-tab="season"]').count(), 0);
+    assert.strictEqual(await page.locator('[data-item]').count(), 0);
   });
 
   test('seasonal: the tab passes the accessibility and contrast scans in light and dark', async ({ open, url }) => {
