@@ -643,6 +643,12 @@
         const now = new Date(), live = AV.SEASONS.filter((x) => AV.inSeason(x.id, now)), rest = AV.SEASONS.filter((x) => !AV.inSeason(x.id, now));
         body = `<p class="hint seasonhint">Everything here is for sale all year. The things for the time of year are at the top.</p>` + live.concat(rest).map((x) => `<h3 class="melabel season"><span aria-hidden="true">${x.icon}</span> ${x.label}${live.includes(x) ? ' <span class="seasonnow">In season now</span>' : ''}</h3>
           <div class="shopgrid">${AV.seasonal().filter((it) => it.season === x.id).map(itemBtn).join('')}</div>`).join('');
+      } else if (tab === 'bg') {
+        // whole rooms are backgrounds too, so they are sold here, under their own heading
+        const all = AV.itemsFor('bg', av);
+        body = `<div class="shopgrid">${all.filter((it) => !it.room).map(itemBtn).join('')}</div>
+          <h3 class="melabel season">Rooms</h3><p class="hint seasonhint">A whole room to stand in, instead of the sky.</p>
+          <div class="shopgrid">${all.filter((it) => it.room).map(itemBtn).join('')}</div>`;
       } else body = `<div class="shopgrid">${AV.itemsFor(tab, av).map(itemBtn).join('')}</div>`;
     }
     root.innerHTML = `

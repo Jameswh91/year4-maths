@@ -527,6 +527,18 @@ if (M.rewards) (function rewards() {
   chk('bottoms: every one draws on every body shape', A.itemsFor('bottoms').every((it) => A.BODIES.every((n, b) => { const av = A.blank(); av.look.body = b; av.worn.bottoms = it.id; return !/undefined|NaN/.test(A.render(av)); })));
   chk('bottoms: they can be bought, worn and swapped, but not taken off', (() => { const p = A.fix({ stars: 0, coins: 100, earned: 100 }); return A.buy(p, 'bt-denim').ok && p.avatar.worn.bottoms === 'bt-denim' && p.coins === 60 && A.wear(p, 'bt-jeans') && p.avatar.worn.bottoms === 'bt-jeans' && !A.takeOff(p, 'bottoms') && p.avatar.worn.bottoms === 'bt-jeans'; })());
   chk('bottoms: a save from before them is wearing jeans, and the label names what is worn', A.sanitize({ worn: { top: 'top-blue' } }).worn.bottoms === 'bt-jeans' && /wearing Tartan skirt/.test(A.render(Object.assign(A.blank(), { worn: Object.assign(A.blank().worn, { bottoms: 'bt-tartan' }) }))));
+  // rooms: whole rooms for backgrounds
+  (() => {
+    const rooms = A.ITEMS.filter((i) => i.room), prices = rooms.map((i) => i.price);
+    chk('rooms: six, all backgrounds, 80 to 120 coins', rooms.length === 6 && rooms.every((i) => i.slot === 'bg' && i.price >= 80 && i.price <= 120) && Math.min(...prices) === 80 && Math.max(...prices) === 120, rooms.map((i) => i.name + ' ' + i.price));
+    chk('rooms: they are sold in the Backgrounds tab, with the sky and meadow', rooms.every((i) => A.tabFor(i) === 'bg') && rooms.every((i) => A.itemsFor('bg').includes(i)));
+    chk('rooms: they are bought and worn like any background, and replace the sky', (() => { const p = A.fix({ stars: 0, coins: 100, earned: 100 }); return A.buy(p, 'bg-room-bedroom').ok && p.avatar.worn.bg === 'bg-room-bedroom' && p.coins === 20 && A.wear(p, 'bg-sky') && p.avatar.worn.bg === 'bg-sky' && A.wear(p, 'bg-room-bedroom'); })());
+    chk('rooms: a saved one is kept only if she owns it', A.sanitize({ worn: { bg: 'bg-room-castle' } }).worn.bg === 'bg-sky' && A.sanitize({ owned: ['bg-room-castle'], worn: { bg: 'bg-room-castle' } }).worn.bg === 'bg-room-castle');
+    chk('rooms: they draw behind her on every body shape, and with a pet and a hat, with no junk text', rooms.every((it) => A.BODIES.every((n, b) => { const av = A.blank(); av.look.body = b; av.worn.bg = it.id; av.worn.pet = 'pet-puppy'; av.worn.hat = 'hat-crown'; const svg = A.render(av); return !/undefined|NaN|\[object/.test(svg) && svg.indexOf(it.art().slice(0, 40)) !== -1; })));
+    chk('rooms: the description names the room', /wearing Spaceship/.test((() => { const av = A.blank(); av.worn.bg = 'bg-room-spaceship'; return A.render(av); })()));
+    chk('rooms: the floor starts at y 232 so her feet stand on it', rooms.every((it) => /y="23\d(\.\d+)?"|y="228"|y="230"/.test(it.art())));
+    chk('rooms: they can be a saving goal', (() => { const p = A.fix({ stars: 0, coins: 20, earned: 20 }); return A.setGoal(p, 'bg-room-castle').ok && A.goalInfo(p).need === 100; })());
+  })();
   // pets: one at a time, beside her right foot
   (() => {
     const pets = A.itemsFor('pet');
