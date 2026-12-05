@@ -44,7 +44,7 @@
   :root[data-theme="dark"] {
     color-scheme: dark;
     --bg: #0e1322; --surface: #171d31; --ink: #e9edf8; --ink-2: #c5cde2; --muted: #a0abc6; --line: #2b3453; --line-2: #222a45;
-    --brand: #4263eb; --brand-d: #a9b8ff; --brand-soft: #232d5a; --brand-hover: #5473f0;
+    --brand: #4263eb; --brand-d: #a9b8ff; --brand-soft: #232d5a; --brand-hover: #3552d4;
     --good: #4fd698; --good-d: #7ee0b0; --good-soft: #12301f;
     --bad: #ff8a73; --bad-soft: #3a1d19;
     --warn: #f5b13d; --shade: #5b78f0;
