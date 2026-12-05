@@ -103,6 +103,21 @@
         });
       });
     }
+    // My path: the topic checkpoints she has passed. Only written when the backup has them.
+    if (isObj(raw.path)) {
+      p.path = { topics: {}, history: [] };
+      const ids = M.topics.map((t) => t.id);
+      if (isObj(raw.path.topics)) ids.forEach((id) => {
+        const x = raw.path.topics[id]; if (!own(raw.path.topics, id) || !isObj(x)) return;
+        const total = int(x.total, 1, 100, 1);
+        p.path.topics[id] = { best: Math.min(total, int(x.best, 0, 100, 0)), total, tries: int(x.tries, 1, 100000, 1), passed: x.passed === true };
+      });
+      if (Array.isArray(raw.path.history)) raw.path.history.slice(-60).forEach((h) => {
+        if (!isObj(h) || ids.indexOf(h.topic) === -1) return;
+        const total = int(h.total, 0, 100, 0);
+        p.path.history.push({ ts: int(h.ts, 0, 4102444800000, 0), topic: h.topic, score: Math.min(total, int(h.score, 0, 100, 0)), total, ms: int(h.ms, 0, 36000000, 0) });
+      });
+    }
     p.term = TERMS.indexOf(raw.term) !== -1 ? raw.term : 'auto';
     p.stars = int(raw.stars, 0, 1000000, 0);
     // coins and the character; a backup from before the shop gets starting coins for the stars it already has

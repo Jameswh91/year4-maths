@@ -99,13 +99,17 @@
   /* gen(skillId, level) -> a question, as the app's skills make them. Returns the paper's questions, each tagged with its skill and
      level: a spread across topics, no skill too often, never the same skill twice running, never the same question twice. */
   P.build = function (type, stepNo, gen) {
-    const st = P.step(type, stepNo), bp = P.BLUEPRINT[type];
+    const st = P.step(type, stepNo);
+    return P.buildFrom(P.BLUEPRINT[type], st.count, P.levels(st.count, stepNo), gen);
+  };
+  /* The same from any list of [skill id, weight] and a list of levels (one per question): the topic checkpoints use this too */
+  P.buildFrom = function (bp, count, levels, gen) {
     const total = bp.reduce((s, b) => s + b[1], 0), cap = {}, used = {};
-    bp.forEach(([id, w]) => { cap[id] = Math.max(1, Math.ceil(1.5 * st.count * w / total)); used[id] = 0; });
-    const levels = P.levels(st.count, stepNo), out = [], seen = new Set();
-    for (let i = 0; i < st.count; i++) {
-      let cands = bp.filter(([id]) => used[id] < cap[id] && (!out.length || out[out.length - 1].skill !== id));
-      if (!cands.length) cands = bp.filter(([id]) => !out.length || out[out.length - 1].skill !== id);
+    bp.forEach(([id, w]) => { cap[id] = Math.max(1, Math.ceil(1.5 * count * w / total)); used[id] = 0; });
+    const out = [], seen = new Set();
+    for (let i = 0; i < count; i++) {
+      let cands = bp.filter(([id]) => used[id] < cap[id] && (!out.length || bp.length < 2 || out[out.length - 1].skill !== id));
+      if (!cands.length) cands = bp.filter(([id]) => !out.length || bp.length < 2 || out[out.length - 1].skill !== id);
       let x = Math.random() * cands.reduce((s, c) => s + c[1] / (1 + used[c[0]]), 0), id = cands[cands.length - 1][0];
       for (const [cid, w] of cands) { x -= w / (1 + used[cid]); if (x <= 0) { id = cid; break; } }
       let q, tries = 0;

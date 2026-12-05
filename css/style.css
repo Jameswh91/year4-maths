@@ -932,7 +932,7 @@ details.panel > summary { cursor: pointer; font-weight: 700; color: var(--brand-
 .mast { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 9em; padding: .25em .8em; border-radius: 999px; font-weight: 700; font-size: .92rem; }
 .mast.new { background: var(--line-2); color: var(--muted); }
 .mast.going { background: var(--gold-bg); color: var(--gold-ink); }
-.mast.got { background: var(--good-soft); color: var(--good-d); }
+.mast.got { background: var(--good-soft); color: var(--good-ink); }
 .charcta { align-items: center; gap: 18px; margin-top: 18px; }
 
 /* Bigger questions on laptop and desktop screens: the sum is the thing she is looking at */
@@ -1062,6 +1062,9 @@ details.how[open] > summary::after { margin-top: 3px; transform: rotate(-135deg)
 .rungtext small { color: var(--muted); }
 .ppq { margin-bottom: 2px; }
 .ppreview .visual { margin: 6px 0; max-width: 360px; }
+/* My path made the menu one item longer: tighter on laptop heights, so it still fits (the rail especially) */
+@media (min-width: 900px) and (max-height: 860px) { .shell.collapsed .nitem { padding-top: 3px; padding-bottom: 3px; } }
+@media (min-width: 900px) and (max-height: 790px) { .nitem { padding-top: 4px; padding-bottom: 4px; } .ngroup { padding-top: 8px; } }
 /* a little tighter again so the longer menu still never scrolls on a short window */
 @media (min-width: 900px) and (max-height: 700px) {
   .nitem { padding-top: 2px; padding-bottom: 2px; }
@@ -1073,3 +1076,26 @@ details.how[open] > summary::after { margin-top: 3px; transform: rotate(-135deg)
   .nico { width: 22px; height: 22px; }
   .sbrand { padding-bottom: 2px; }
 }
+
+/* My path: the card on the home screen, the next step, and the trail through the topics */
+.pathcard { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; color: var(--ink); background: var(--surface); border: 2px solid var(--brand); border-radius: 18px; padding: 14px 18px; margin-bottom: 14px; cursor: pointer; transition: background .15s, transform .08s; }
+.pathcard:hover { background: var(--brand-soft); }
+.pathcard:active { transform: translateY(1px); }
+.pathcard .tile { flex: none; width: 48px; height: 48px; border-radius: 15px; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; }
+.pathcard .ptext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pathcard .ptext b { font-size: 1.2rem; line-height: 1.2; }
+.pathcard .ptext small { color: var(--muted); }
+.pathcard .meter { margin: 2px 0; }
+.pathcard .hgo { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--brand); color: #fff; }
+.pathnext { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border: 2px solid var(--brand); }
+.pathnext h2 { margin: 2px 0 4px; font-size: 1.35rem; }
+.pathnext p { margin: 0; }
+.trail .rung.stop { align-items: flex-start; flex-wrap: wrap; }
+.trail .rung.stop .rungtext { flex: 1 1 220px; gap: 3px; }
+.trail .rung.stop .meter { margin: 2px 0; max-width: 320px; }
+.trail .rung.passed { border-color: var(--brand); background: var(--brand-soft); }
+.trail .rung.passed .rungicon { background: var(--brand); color: #fff; }
+.trail .rung.now { box-shadow: 0 0 0 2px var(--brand); }
+.stopbtns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cpcard.done { border-color: var(--brand); }
+.cpcard p { margin: 2px 0 6px; }

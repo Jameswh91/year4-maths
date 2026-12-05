@@ -242,7 +242,7 @@ module.exports = (test) => {
     await someProgress(page, 'Mia');
     await H.goNav(page, 'Parent view');
     const got = await ids(page, 'progress');
-    const want = ['needsPanel', 'recoCard', 'weekCard', 'papersPanel', 'daysPanel', 'mtcPanel', 'sessionsPanel', 'journeyPanel', 'reportPanel', 'coinsPanel'].filter((id) => got.includes(id));
+    const want = ['needsPanel', 'recoCard', 'weekCard', 'pathPanel', 'papersPanel', 'daysPanel', 'mtcPanel', 'sessionsPanel', 'journeyPanel', 'reportPanel', 'coinsPanel'].filter((id) => got.includes(id));
     assert.deepStrictEqual(got, want, 'order: ' + got.join(', '));
     for (const id of ['needsPanel', 'daysPanel', 'mtcPanel', 'sessionsPanel', 'journeyPanel', 'coinsPanel']) assert.ok(got.includes(id), id + ' is on Progress');
     assert.strictEqual(got[0], 'needsPanel');

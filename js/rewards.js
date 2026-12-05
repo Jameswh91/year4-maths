@@ -64,6 +64,8 @@
     { id: 'fact-fan', icon: '🎯', name: 'Fact fan', desc: 'Finish a Quick facts round of adding, taking away, times and dividing', test: (s) => !!(s.fluency && s.fluency.best && ['add', 'sub', 'mul', 'div'].every((o) => Object.keys(s.fluency.best).some((k) => k.indexOf(o) === 0 && s.fluency.best[k] > 0))) },
     { id: 'paper-step', icon: '🪜', name: 'Paper climber', desc: 'Pass a step of a practice paper', test: (s, c) => c.kind === 'paper' && !!c.passed },
     { id: 'paper-full', icon: '📜', name: 'Full paper', desc: 'Pass a full practice paper', test: (s, c) => c.kind === 'paper' && !!c.passed && c.step === 4 },
+    { id: 'checkpoint', icon: '🚩', name: 'Checkpoint', desc: 'Pass a topic checkpoint', test: (s, c) => c.kind === 'checkpoint' && !!c.passed },
+    { id: 'path-done', icon: '🗺️', name: 'Whole path', desc: 'Pass the checkpoint in every topic', test: (s) => !!(s.path && s.path.topics) && M.topics.every((t) => !!(s.path.topics[t.id] && s.path.topics[t.id].passed)) },
     { id: 'bounce', icon: '💪', name: 'Bounce back', desc: 'Get a similar question right after a mistake', test: (s, c) => (c.recovered || 0) >= 1 },
     { id: 'long-memory', icon: '🧠', name: 'Long memory', desc: 'Pass a review of a skill after two weeks or more', test: (s, c) => !!c.longReview },
     { id: 'checkup', icon: '🔍', name: 'Gap finder', desc: 'Finish a check-up in one topic', test: (s) => checkedTopics(s) >= 1 },
