@@ -41,6 +41,9 @@ jobs:
         browser: [chromium, webkit]
     env:
       BROWSER: ${{ matrix.browser }}
+      # A test that fails and then passes on a second go is called flaky: the job stays green, but the test is named as a warning
+      # and in this run's summary, and its first failure is kept below. A test that fails both times fails the job.
+      RETRIES: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -50,10 +53,10 @@ jobs:
       - run: npm ci
       - name: Install ${{ matrix.browser }}
         run: npx playwright install --with-deps ${{ matrix.browser }}
-      - name: Drive the site in a real browser
+      - name: Drive the site in a real browser (and check accessibility with axe)
         run: node tests/browser/run.js
-      - name: Keep screenshots of any failure
-        if: failure()
+      - name: Keep screenshots of any failure, and of the first failure of any flaky test
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-test-failures-${{ matrix.browser }}

@@ -6,6 +6,7 @@
  */
 'use strict';
 const assert = require('assert');
+const fs = require('fs');
 
 const START_TIME = '2026-12-02T12:00:00'; // a Wednesday in the autumn term; the clock then runs normally from here
 const SEED = Number(process.env.SEED) || 20261202;
@@ -210,7 +211,21 @@ function lowContrast(page, scope) {
   }, scope);
 }
 
+/* Accessibility problems on the screen as it is now, found by axe-core (the engine behind most accessibility checkers), against
+ * WCAG 2.x levels A and AA. axe is run inside the page through the browser's own protocol, so the site's strict
+ * Content-Security-Policy is not weakened for it. Returns [{ rule, impact, where, help }], one per element. */
+const AXE_SRC = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+async function axeViolations(page, opts) {
+  opts = opts || {};
+  if (!(await page.evaluate(() => !!window.axe))) await page.evaluate(AXE_SRC);
+  return page.evaluate(async ([tags, scope, skip]) => {
+    const r = await window.axe.run(scope ? document.querySelector(scope) : document, { runOnly: { type: 'tag', values: tags }, rules: Object.fromEntries(skip.map((id) => [id, { enabled: false }])), resultTypes: ['violations'] });
+    return r.violations.flatMap((v) => v.nodes.map((n) => ({ rule: v.id, impact: v.impact, where: n.target.join(' '), help: v.help })));
+  }, [AXE_TAGS, opts.scope || null, opts.skip || []]);
+}
+
 /* Anything the app wrote into the page that looks like a bug rather than content */
 const BAD_TEXT = /\bundefined\b|\bNaN\b|\[object |\bnull\b|Infinity/;
 
-module.exports = { START_TIME, SEED, openPage, load, reload, currentQuestion, wrongFor, answer, playRound, text, nameIs, navShown, goNav, goParent, parentTab, goMtc, goLearners, allSkills, seedDB, lowContrast, BAD_TEXT };
+module.exports = { START_TIME, SEED, openPage, load, reload, currentQuestion, wrongFor, answer, playRound, text, nameIs, navShown, goNav, goParent, parentTab, goMtc, goLearners, allSkills, seedDB, lowContrast, axeViolations, BAD_TEXT };
