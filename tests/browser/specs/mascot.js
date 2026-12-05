@@ -36,7 +36,7 @@ module.exports = (test) => {
   });
 
   test('tiger: three days in a row gets a streak line and a cheer', async ({ open, url }) => {
-    const page = await open({ storage: withProf({ days: { '2026-12-02': 1, '2026-12-01': 1, '2026-11-30': 1 } }) });
+    const page = await open({ storage: withProf({ sessions: [{ ts: 1, label: 'Place value', score: 7, total: 10 }], days: { '2026-12-02': 1, '2026-12-01': 1, '2026-11-30': 1 } }) });
     await H.load(page, url);
     assert.match(await say(page), /3 days in a row/);
     assert.ok((await art(page)).includes(CHEER), 'cheering');
