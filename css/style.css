@@ -569,6 +569,11 @@ button.nme:hover { background: var(--line-2); }
   .nitem.sub { padding-top: 2px; padding-bottom: 2px; }
   .nme { padding-top: 4px; }
 }
+/* very short windows (a laptop with the browser toolbars showing): a touch tighter again so the menu still never scrolls */
+@media (min-width: 900px) and (max-height: 640px) {
+  .nitem { padding-top: 2px; padding-bottom: 2px; }
+  .nico { width: 24px; height: 24px; }
+}
 
 /* ---------- Report a problem ---------- */
 .qhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
@@ -1019,6 +1024,10 @@ details.how[open] > summary::after { margin-top: 3px; transform: rotate(-135deg)
 .melabel.season { margin-top: 16px; }
 .seasonhint { margin: 0 0 4px; }
 .seasonnow { display: inline-block; margin-left: 6px; padding: 1px 9px; border-radius: 999px; background: var(--gold-bg); color: var(--gold-ink); border: 1px solid var(--gold-line); font-size: .8rem; font-weight: 700; vertical-align: 1px; }
+
+/* Quick facts: the facts she missed, on the results screen */
+.flmiss { margin: 14px 0 6px; }
+.flmiss h3 { font-size: 1rem; margin: 0 0 4px; }
 
 /* The tiger mascot (js/mascot.js): a small cub and a speech bubble. Decoration with a few kind words. */
 .mascot { display: flex; align-items: center; gap: 12px; margin: 10px auto 14px; max-width: 520px; }

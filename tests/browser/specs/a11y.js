@@ -21,6 +21,14 @@ async function tour(page, label) {
   await scan('home');
   for (const g of ['today', 'diag', 'tables', 'trophies', 'shop', 'profiles']) { await go(g); await scan(g); }
   await go('tables'); await page.click('#checkGo'); await page.waitForTimeout(150); await scan('times tables check');
+  // Quick facts: its page, a question, the answer shown after a miss, and the results
+  const factAnswer = () => page.evaluate(() => { const m = document.querySelector('.mtc-q').textContent.match(/(\d+)\s*([+−×÷])\s*(\d+)/); const a = +m[1], b = +m[3]; return { '+': a + b, '−': a - b, '×': a * b, '÷': a / b }[m[2]]; });
+  await go('fluency'); await scan('quick facts');
+  await page.click('#fl-mix'); await page.waitForSelector('.mtc-q'); await scan('a quick facts question');
+  await page.fill('#a', String((await factAnswer()) + 1)); await page.press('#a', 'Enter'); await page.waitForSelector('#next'); await scan('quick facts, a wrong answer');
+  await page.click('#next');
+  for (let i = 0; i < 14 && !(await page.locator('.result').count()); i++) { await page.fill('#a', String(await factAnswer())); await page.press('#a', 'Enter'); }
+  await page.waitForSelector('.result'); await scan('quick facts results');
   await go('parent');
   for (const tab of ['progress', 'skills', 'settings']) { await H.parentTab(page, tab); await openAll(); await scan('parent view, ' + tab); }
   await H.parentTab(page, 'progress');

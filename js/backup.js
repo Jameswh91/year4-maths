@@ -57,6 +57,28 @@
         if (Array.isArray(f.t)) p.mtc.facts[k].t = f.t.slice(-5).map((x) => int(x, 300, 20000, 20000)); // how long her last right answers took
       });
     }
+    // Quick facts: her record for adding, taking away and dividing (times is in mtc.facts above), best times and recent rounds.
+    // Only written when the backup has them, so a backup from before Quick facts comes back exactly as it was.
+    if (isObj(raw.fluency)) {
+      const fl = raw.fluency, KEY = { add: /^\d{1,3}\+\d{1,3}$/, sub: /^\d{1,3}-\d{1,3}$/, div: /^\d{1,3}\/\d{1,3}$/ }, MODES = ['add', 'sub', 'mul', 'div', 'mix'];
+      p.fluency = { facts: { add: {}, sub: {}, div: {} }, best: {}, history: [] };
+      if (isObj(fl.facts)) Object.keys(KEY).forEach((op) => {
+        if (!own(fl.facts, op) || !isObj(fl.facts[op])) return;
+        Object.keys(fl.facts[op]).slice(0, 300).forEach((k) => {
+          const f = fl.facts[op][k];
+          if (!KEY[op].test(k) || !isObj(f)) return;
+          const n = int(f.n, 0, 100000, 0);
+          p.fluency.facts[op][k] = { n, c: Math.min(n, int(f.c, 0, 100000, 0)), recent: bits(f.recent, 6) };
+          if (Array.isArray(f.t)) p.fluency.facts[op][k].t = f.t.slice(-5).map((x) => int(x, 300, 20000, 20000));
+        });
+      });
+      if (isObj(fl.best)) MODES.forEach((m) => { if (own(fl.best, m) && int(fl.best[m], 0, 3600000, 0) > 0) p.fluency.best[m] = int(fl.best[m], 1, 3600000, 1); });
+      if (Array.isArray(fl.history)) fl.history.slice(-40).forEach((h) => {
+        if (!isObj(h) || MODES.indexOf(h.op) === -1) return;
+        const total = int(h.total, 0, 100, 0);
+        p.fluency.history.push({ ts: int(h.ts, 0, 4102444800000, 0), op: h.op, ms: int(h.ms, 0, 3600000, 0), score: Math.min(total, int(h.score, 0, 100, 0)), total });
+      });
+    }
     p.term = TERMS.indexOf(raw.term) !== -1 ? raw.term : 'auto';
     p.stars = int(raw.stars, 0, 1000000, 0);
     // coins and the character; a backup from before the shop gets starting coins for the stars it already has
