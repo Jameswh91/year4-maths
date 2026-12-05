@@ -240,6 +240,9 @@ button { cursor: pointer; }
 .fb.ok .fbicon { background: var(--good-fill); }
 .fb.bad .fbicon { background: var(--bad-fill); }
 .fb strong.t { display: block; font-size: 1.15rem; margin-bottom: 2px; }
+.nudge { margin: 10px 0 0; padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid var(--brand); background: var(--brand-soft); color: var(--ink); font-weight: 600; }
+.nudge[hidden] { display: none; }
+.noreward { margin: 10px 0; }
 .fb .why { margin-top: 6px; color: var(--ink-2); }
 .shake { animation: shake .3s; }
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }

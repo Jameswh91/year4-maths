@@ -173,6 +173,72 @@ chk('fraction equivalence', M.check(T('fraction', '3/4'), '6/8') && !M.check(T('
 chk('text plural/case', M.check(T('text', 'isosceles'), 'Isosceles') && M.check(T('text', 'kite'), 'kites') && M.check(T('text', 'XLVII'), 'xlvii'));
 chk('text right-angled', M.check(T('text', 'right-angled', { accept: ['right angle'] }), 'Right angled') && M.check(T('text', 'right-angled', { accept: ['right angle'] }), 'right angle'));
 
+/* Marking: harmless slips are accepted, or sent back to be written again (never marked wrong); a wrong unit is not accepted */
+const mk = (q, i) => M.mark(q, i);
+const verdict = (q, i) => { const m = mk(q, i); return m.ok ? 'ok' : m.retry || 'no'; };
+const table = (name, q, rows) => rows.forEach(([input, want]) => { const got = verdict(q, input); if (got !== want) { failures++; console.log(`FAIL marking ${name}: "${input}" gave ${got}, wanted ${want}`); } });
+table('coords', T('coords', '3, 4'), [['(3, 4)', 'ok'], ['3,4', 'ok'], ['3 4', 'ok'], ['( 3 ,4 )', 'ok'], ['4, 3', 'no'], ['3', 'format'], ['three four', 'format'], ['', 'no']]);
+table('negative coords', T('coords', '-2, 5'), [['-2 5', 'ok'], ['(−2, 5)', 'ok'], ['2 5', 'no']]);
+table('text shapes', T('text', 'isosceles'), [['isosceles triangle', 'ok'], ['an isosceles', 'ok'], ['the Isosceles triangle', 'ok'], ['scalene', 'no'], ['triangle', 'no'], ['isoceles', 'no']]);
+table('text square', T('text', 'square'), [['a square', 'ok'], ['square shape', 'ok'], ['squares', 'ok'], ['rectangle', 'no'], ['a', 'no'], ['shape', 'no']]);
+table('text triangle is itself the answer', T('text', 'triangle'), [['triangle', 'ok'], ['a triangle', 'ok'], ['triangle shape', 'ok'], ['shape', 'no'], ['a shape', 'no'], ['quadrilateral', 'no']]);
+table('text angle', T('text', 'obtuse'), [['obtuse angle', 'ok'], ['an obtuse angle', 'ok'], ['acute angle', 'no'], ['angle', 'no']]);
+table('time am', T('time', '11:00am'), [['11:00am', 'ok'], ['11am', 'ok'], ['11:00 AM', 'ok'], ['11:00', 'ampm'], ['11', 'ampm'], ['11:00pm', 'no'], ['11:30am', 'no'], ['eleven', 'format']]);
+table('time pm', T('time', '2:30pm'), [['2:30pm', 'ok'], ['14:30', 'ok'], ['2:30', 'ampm'], ['2:30am', 'no']]);
+table('time midnight', T('time', '12:30am'), [['00:30', 'ok'], ['0:30', 'ok'], ['12:30am', 'ok'], ['12:30', 'ampm']]);
+table('time 24h answer', T('time', '06:15'), [['06:15', 'ok'], ['6:15', 'ok'], ['6:15am', 'ok'], ['18:15', 'no']]);
+table('money', T('money', '0.50'), [['0.50', 'ok'], ['0.5', 'ok'], ['£0.50', 'ok'], ['£.50', 'ok'], ['50p', 'ok'], ['50 p', 'ok'], ['50', 'no'], ['£5', 'no'], ['£50p', 'format'], ['fifty pence', 'format']]);
+table('money pounds', T('money', '3.20'), [['£3.20', 'ok'], ['320p', 'ok'], ['3.2', 'ok'], ['£3.2', 'ok'], ['32p', 'no']]);
+table('pence answer', T('number', '50', { suffix: 'p' }), [['50', 'ok'], ['50p', 'ok'], ['£0.50', 'ok'], ['0.50', 'no'], ['50m', 'unit']]);
+table('metres answer', T('number', '3000', { suffix: 'm' }), [['3000', 'ok'], ['3000 m', 'ok'], ['3,000m', 'ok'], ['3000 metres', 'ok'], ['3000 km', 'unit'], ['3000km', 'unit'], ['3000 cm', 'unit'], ['3000 kg', 'unit'], ['3001 m', 'no'], ['3000 apples', 'format'], ['lots', 'format']]);
+table('area answer', T('number', '24', { suffix: 'cm²' }), [['24', 'ok'], ['24 cm²', 'ok'], ['24cm2', 'ok'], ['24 cm', 'unit'], ['24 m²', 'unit']]);
+table('minutes answer', T('number', '90', { suffix: 'minutes' }), [['90', 'ok'], ['90 minutes', 'ok'], ['90 mins', 'ok'], ['90 min', 'ok'], ['90 hours', 'unit'], ['90 seconds', 'unit']]);
+table('litres answer', T('number', '2', { suffix: 'litres' }), [['2', 'ok'], ['2 l', 'ok'], ['2L', 'ok'], ['2 litres', 'ok'], ['2 ml', 'unit']]);
+table('temperature answer', T('number', '-3', { suffix: '°C' }), [['-3', 'ok'], ['-3°C', 'ok'], ['−3°', 'ok'], ['-3 °c', 'ok'], ['-3 cm', 'unit']]);
+table('angle answer', T('number', '90', { suffix: '°' }), [['90', 'ok'], ['90°', 'ok'], ['90 degrees', 'ok'], ['90°C', 'unit']]);
+table('no unit expected', T('number', '45'), [['45', 'ok'], ['45 cm', 'ok'], ['forty five', 'format']]);
+table('fraction', T('fraction', '3/4'), [['3/4', 'ok'], ['6/8', 'ok'], ['0.75', 'format'], ['3/5', 'no'], ['3 / 4', 'ok']]);
+chk('check() is plain yes/no: a retry is not right', M.check(T('time', '7:40pm'), '7:40') === false && M.check(T('time', '7:40pm'), '7:40pm') === true);
+chk('retries always come with a message, and never leak the answer', (() => { const m = mk(T('number', '3000', { suffix: 'm' }), '3000 km'); return !!m.msg && !/3000/.test(m.msg); })());
+
+/* Over everything the generators make */
+(function markingSweep() {
+  const WRONG_UNITS = ['km', 'm', 'cm', 'mm', 'kg', 'g', 'ml', 'l', 'minutes', 'hours', 'seconds', 'days', 'weeks', 'cm²', '%', 'p'];
+  const canon = { km: 'km', m: 'm', cm: 'cm', mm: 'mm', kg: 'kg', g: 'g', ml: 'ml', litres: 'l', l: 'l', minutes: 'minute', hours: 'hour', seconds: 'second', days: 'day', weeks: 'week', 'cm²': 'cm2', '%': '%', p: 'p' };
+  const textByskill = {};
+  let units = 0, times = 0, coords = 0, tooFussy = 0;
+  M.topics.forEach((t) => t.skills.forEach((sk) => [1, 2, 3].forEach((L) => { for (let i = 0; i < 120; i++) {
+    const q = sk.gen(L);
+    if (q.kind === 'number' && q.suffix && canon[q.suffix]) {
+      units++;
+      WRONG_UNITS.filter((u) => canon[u] !== canon[q.suffix]).forEach((u) => { const v = verdict(q, q.answer + ' ' + u); if (v !== 'unit') { fail(sk.id, L, `wrong unit "${u}" on a ${q.suffix} answer gave ${v}`, q); } });
+    }
+    if (q.kind === 'time' && /(am|pm)$/i.test(q.answer)) {
+      times++;
+      const bare = q.answer.replace(/\s*(am|pm)$/i, '');
+      if (verdict(q, bare) !== 'ampm') fail(sk.id, L, `time "${bare}" without am/pm gave ${verdict(q, bare)}`, q);
+      if (verdict(q, q.answer.toUpperCase()) !== 'ok') fail(sk.id, L, 'upper-case am/pm rejected', q);
+    }
+    if (q.kind === 'coords') {
+      coords++;
+      const [x, y] = q.answer.split(',').map((v) => v.trim());
+      ['(' + x + ', ' + y + ')', x + ',' + y, x + ' ' + y, '( ' + x + ' , ' + y + ' )'].forEach((v) => { if (verdict(q, v) !== 'ok') { tooFussy++; fail(sk.id, L, `coordinates written as "${v}" rejected`, q); } });
+    }
+    if (q.kind === 'text') { (textByskill[sk.id] = textByskill[sk.id] || new Set()).add(q.answer); }
+  } })));
+  // one answer must never be accepted for another in the same skill, however it is dressed up with "a", "triangle" or "shape"
+  Object.keys(textByskill).forEach((id) => {
+    const answers = [...textByskill[id]];
+    answers.forEach((a) => answers.forEach((b) => {
+      if (a === b) return;
+      ['', 'a ', 'the ', 'an '].forEach((pre) => ['', ' triangle', ' shape', ' angle'].forEach((post) => {
+        if (verdict(T('text', a), pre + b + post) === 'ok') fail(id, 0, `"${pre}${b}${post}" accepted for "${a}"`, T('text', a));
+      }));
+    }));
+  });
+  chk(`marking sweep ran over unit (${units}), time (${times}) and coordinate (${coords}) questions`, units > 500 && times > 200 && coords > 100);
+})();
+
 /* The operation step should actually appear in both word-problem skills at every level */
 ['as-word', 'md-word'].forEach((id) => [1, 2, 3].forEach((L) => {
   const r = results.find((x) => x.id === id && x.L === L);

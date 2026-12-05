@@ -79,6 +79,17 @@ function currentQuestion(page) {
   return page.evaluate(() => { const q = window.__q; return q && { kind: q.kind, answer: q.answer, prompt: q.prompt, skill: q.skill, lvl: q.lvl, op: q.op || null, opWhy: q.opWhy || null }; });
 }
 
+/* A wrong answer that is still written the way the question asks for it. (Typing letters into a number question is not
+ * marked wrong, it is sent back to be written again, so a test that wants a mark of "wrong" must type a real wrong answer.) */
+function wrongFor(q) {
+  const a = String(q.answer);
+  if (q.kind === 'number' || q.kind === 'money') return String(Number(a) + 1);
+  if (q.kind === 'fraction') return '99/100';
+  if (q.kind === 'coords') return '99, 99';
+  if (q.kind === 'time') return /(am|pm)$/i.test(a) ? '4:56am' : '04:56';
+  return 'zzz';
+}
+
 /* Answer the question on screen, right or wrong, and wait for the feedback. Returns the question.
  * A word problem has an operation step first: by default the right operation is chosen, so "right" means the
  * whole question is right. opts.wrongOp chooses a wrong operation instead (the question is then wrong whatever is typed). */
@@ -92,7 +103,7 @@ async function answer(page, right, opts) {
     await page.click('#opStep [data-op="' + sym + '"]');
     await page.waitForFunction(() => !document.getElementById('a').disabled);
   }
-  await page.fill('#a', right ? String(q.answer) : 'zzz');
+  await page.fill('#a', right ? String(q.answer) : wrongFor(q));
   await page.click('#check');
   await page.waitForSelector(right && !opts.wrongOp ? '#fb .fb.ok' : '#fb .fb.bad');
   return q;
@@ -189,4 +200,4 @@ function lowContrast(page) {
 /* Anything the app wrote into the page that looks like a bug rather than content */
 const BAD_TEXT = /\bundefined\b|\bNaN\b|\[object |\bnull\b|Infinity/;
 
-module.exports = { START_TIME, SEED, openPage, load, reload, currentQuestion, answer, playRound, text, nameIs, navShown, goNav, goLearners, allSkills, seedDB, lowContrast, BAD_TEXT };
+module.exports = { START_TIME, SEED, openPage, load, reload, currentQuestion, wrongFor, answer, playRound, text, nameIs, navShown, goNav, goLearners, allSkills, seedDB, lowContrast, BAD_TEXT };
