@@ -178,7 +178,7 @@ module.exports = (test) => {
   test('number pad: the times tables check uses it too, practice and timed', async ({ open, url }) => {
     const page = await open({ touch: true, viewport: TABLET });
     await H.load(page, url);
-    await H.goNav(page, 'Times tables check');
+    await H.goMtc(page);
     await page.click('#mtcPractice');
     await page.waitForSelector('.mtc-q');
     assert.deepStrictEqual((await keys(page)).slice(9), ['0', 'back'], 'whole numbers only: no point, no slash');
@@ -187,7 +187,7 @@ module.exports = (test) => {
     await page.tap('#check');
     await page.waitForSelector('#fb .fb.ok');
     await page.click('#quit').catch(() => {});
-    await H.goNav(page, 'Times tables check');
+    await H.goMtc(page);
     await page.click('#mtcTimed');
     await page.waitForSelector('.mtc-q');
     const [x, y] = (await H.text(page, '.mtc-q')).match(/\d+/g).map(Number);

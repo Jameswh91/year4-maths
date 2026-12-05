@@ -177,7 +177,7 @@
     switch (screen.name) {
       case 'home': return 'home';
       case 'topic': return 'topic:' + screen.id;
-      case 'mtc': case 'mtc-results': return 'mtc';
+      case 'tables': case 'tables-results': case 'mtc': case 'mtc-results': return 'tables';
       case 'diag': case 'diag-results': case 'lesson': return 'diag';
       case 'trophies': return 'trophies';
       case 'shop': return 'shop';
@@ -210,7 +210,7 @@
         ${term ? item('term', 'data-go="term"', ico('pin', 18), 'This term', { tip: SC.terms[term].label + ' topics' }) : ''}
         ${item('mixed', 'data-go="mixed"', ico('shuffle', 18), 'Mixed practice')}
         ${item('weak', 'data-go="weak"', ico('target', 18), 'Weak spots', hasWeakData() ? {} : { dim: true, tip: 'Unlocks after a few rounds' })}
-        ${item('mtc', 'data-go="mtc"', ico('clock', 18), 'Times tables check')}
+        ${item('tables', 'data-go="tables"', ico('clock', 18), 'Times tables')}
         <div class="ngroup">Browse</div>
         <button class="nitem${act && act.indexOf('topic:') === 0 && !topicsOpen ? ' on-soft' : ''}" data-act="topics" aria-expanded="${topicsOpen}" aria-controls="navTopics" aria-label="Topics" data-tip-label="Topics"${term && !topicsOpen ? ' data-tip="Some are taught this term" aria-describedby="navdTopics"' : ''}>
           <span class="nico">${ico('grid', 18)}</span><span class="nlabel">Topics</span>${term && !topicsOpen ? '<span class="ndot"></span><span class="vh" id="navdTopics">Some are taught this term</span>' : ''}<span class="nchev${topicsOpen ? ' open' : ''}">${ico('chev', 16)}</span></button>
@@ -314,7 +314,7 @@
     if (t.id === 'navToggle') { prefs.navCollapsed = !prefs.navCollapsed; save(); renderNav(); return; }
     closeDrawer();
     if (t.dataset.topic) { topicView(t.dataset.topic); return; }
-    ({ home, today: goToday, term: goTerm, mixed: goMixed, weak: goWeak, mtc: mtcHome, diag: diagHub, profiles: profilesView, trophies, shop, parent: parentView }[t.dataset.go] || home)();
+    ({ home, today: goToday, term: goTerm, mixed: goMixed, weak: goWeak, tables: tablesView, mtc: mtcHome, diag: diagHub, profiles: profilesView, trophies, shop, parent: parentView }[t.dataset.go] || home)();
   });
   $app.addEventListener('click', (e) => { if (e.target.closest('[data-shop]')) shop(); });
   document.getElementById('menuBtn').addEventListener('click', () => {
@@ -636,7 +636,7 @@
         <section class="actions-grid">
           ${term ? action('term', 'pin', 'This term', `${SC.terms[term].label} topics`, '#7950f2') : ''}
           ${brandNew ? action('todayTile', 'history', "Today's practice", 'A quick mix of questions', '#0ea5e9') : action('diagTile', 'search', 'Find my gaps', 'Short check-ups', '#7950f2')}
-          ${action('mtc', 'clock', 'Times tables check', '25 questions, 6 seconds each', '#12a35e')}
+          ${action('mtc', 'clock', 'Times tables', 'Fill in your map', '#12a35e')}
           ${action('weak', 'target', 'Weak spots', hasWeakData() ? 'Extra practice where it is needed' : 'Unlocks after a few rounds', '#f76707', hasWeakData() ? '' : ' dim')}
           ${action('mixed', 'shuffle', 'Mixed practice', '10 questions from every topic', '#4263eb')}
         </section>
@@ -649,7 +649,7 @@
     on('#skipName', 'click', () => { store.name = ''; save(); shop({ first: true }); });
     on('#mixed', 'click', goMixed);
     on('#weak', 'click', goWeak);
-    on('#mtc', 'click', mtcHome);
+    on('#mtc', 'click', tablesView);
     on('#diagGo', 'click', diagHub);
     on('#todayGo', 'click', goToday);
     on('#todayTile', 'click', goToday);
@@ -669,13 +669,13 @@
       ${backBtn('All topics')}
       ${pageHead(t.icon, t.title, t.blurb, t.color)}
       <div class="cta-row"><button class="btn big" id="go">${ico('play', 18)}Start 10 questions</button>
-        ${id === 'muldiv' ? `<button class="btn big good" id="mtcGo">${ico('clock', 18)}Times tables check</button>` : ''}</div>
+        ${id === 'muldiv' ? `<button class="btn big good" id="mtcGo">${ico('clock', 18)}Times tables</button>` : ''}</div>
       <section class="panel"><h2 class="ptitle">Pick a skill</h2>
         ${t.skills.some((s) => inTerm(s.id)) ? `<p class="hint" style="margin:-2px 0 6px">${ico('pin', 13, 'inline')} = taught this term</p>` : ''}
         ${t.skills.map((s) => `<div class="skill"><span class="nm">${inTerm(s.id) ? `<span class="pinmark" data-tip="Taught this term" aria-label="Taught this term">${ico('pin', 14)}</span>` : ''}${esc(s.name)}</span>${masteryTag(s.id)}<button class="btn ghost small" data-skill="${s.id}">Practise</button></div>`).join('')}</section>`);
     on('#back', 'click', home);
     on('#go', 'click', () => start(t.title, t.skills.map((s) => s.id)));
-    on('#mtcGo', 'click', mtcHome);
+    on('#mtcGo', 'click', tablesView);
     onAll('[data-skill]', 'click', (el) => start(SK[el.dataset.skill].skill.name, [el.dataset.skill]));
   }
 
@@ -2042,7 +2042,130 @@
   /* ---------- TIMES TABLES CHECK ---------- */
   const TM = M.mtc;
   let MT = null; // current times-tables-check run
-  function stopMtc() { if (MT) { clearTimeout(MT.timer); clearTimeout(MT.pause); MT = null; } }
+  function stopMtc() { if (MT) { clearTimeout(MT.timer); clearTimeout(MT.pause); MT = null; } stopGo(); }
+
+  /* ---------- TIMES TABLES: the map and the 2-minute go ---------- */
+  /* The map: one square per fact, coloured by how quickly she answers it right (see Maths.mtc.band). Squares are read out in words. */
+  function tableMap(up) {
+    up = up || {};
+    const facts = store.mtc.facts;
+    return `<div class="tmapwrap"><table class="tmap"><caption class="vh">Times tables map. Each square is one fact, coloured by how fast she answers it.</caption>
+      <thead><tr><th><span class="vh">times</span></th>${TM.TABLES.map((n) => `<th scope="col">${n}</th>`).join('')}</tr></thead>
+      <tbody>${TM.TABLES.map((a) => `<tr><th scope="row">${a}</th>${TM.TABLES.map((b) => { const k = TM.key(a, b), band = TM.band(facts, k); return `<td class="tm-${band}${up[k] ? ' tm-up' : ''}"><span class="vh">${a} times ${b}: ${TM.BAND_LABEL[band]}${up[k] ? ', moved up' : ''}</span></td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  const mapLegend = (secs) => `<ul class="tmlegend" aria-label="Colours">${['new', 'slow', 'good', 'fast'].map((b) => `<li><i class="tm-${b}" aria-hidden="true"></i>${TM.BAND_LABEL[b]}${secs ? ' ' + ({ new: '(no right answer yet)', slow: '(over ' + TM.GOOD_MS / 1000 + ' s)', good: '(' + TM.FAST_MS / 1000 + ' to ' + TM.GOOD_MS / 1000 + ' s)', fast: '(under ' + TM.FAST_MS / 1000 + ' s)' }[b]) : ''}</li>`).join('')}</ul>`;
+
+  function tablesView() {
+    stopMtc();
+    screen = { name: 'tables' };
+    const c = TM.counts(store.mtc.facts), started = c.fast + c.good + c.slow > 0;
+    set(`
+      ${backBtn('Back')}
+      ${pageHead(ico('clock', 26), 'Times tables', 'Answer quickly to turn the squares green.', '#12a35e')}
+      <button class="hero" id="goStart"><span class="tile">${ico('clock', 30)}</span><span class="htext"><b>2-minute go</b><small>As many as you can</small></span><span class="hgo" aria-hidden="true">${ico('play', 26)}</span></button>
+      <section class="panel"><h2 class="ptitle">My map</h2>
+        <p class="mapsum">${started ? `<b>${c.fast}</b> of ${TM.TABLES.length * TM.TABLES.length} squares fast` : 'Every square starts grey. Do a 2-minute go to fill it in.'}</p>
+        ${tableMap()}${mapLegend()}</section>
+      <div class="cta-row"><button class="btn ghost" id="checkGo">${ico('clock', 18)}Times tables check</button><span class="note" style="margin:0;align-self:center">25 questions, 6 seconds each</span></div>`);
+    on('#back', 'click', home);
+    on('#goStart', 'click', goStart);
+    on('#checkGo', 'click', mtcHome);
+  }
+
+  /* The 2-minute go: as many questions as she can in two minutes, mostly on facts still being learnt (Maths.mtc.nextGo).
+     A right answer moves straight on. A wrong one shows the answer and a trick, and the clock waits while she looks. */
+  let GO = null;
+  function stopGo() { if (GO) { clearInterval(GO.tick); GO = null; } }
+  function goStart() {
+    stopMtc();
+    const before = {};
+    TM.allKeys().forEach((k) => { before[k] = TM.band(store.mtc.facts, k); });
+    GO = { before, total: TM.go.seconds * 1000, left: TM.go.seconds * 1000, last: null, q: null, results: [], answered: false, running: false, clockFrom: 0, shownAt: 0 };
+    GO.tick = setInterval(goTick, 250);
+    goShow();
+  }
+  const clockText = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  function goTick() {
+    if (!GO) return;
+    if (screen.name !== 'play') { stopGo(); return; } // she went somewhere else
+    if (GO.running) { const now = Date.now(); GO.left -= now - GO.clockFrom; GO.clockFrom = now; }
+    const el = $app.querySelector('#goClock'), bar = $app.querySelector('.progress > i');
+    if (el) el.textContent = clockText(GO.left);
+    if (bar) bar.style.width = Math.max(0, Math.round((GO.left / GO.total) * 100)) + '%';
+    if (GO.left <= 0) goFinish();
+  }
+  function goShow() {
+    if (!GO) return;
+    screen = { name: 'play' };
+    const q = GO.q = TM.nextGo(store.mtc.facts, GO.last);
+    GO.last = q.key; GO.answered = false;
+    const right = GO.results.filter((r) => r.ok).length;
+    set(`
+      <div class="playbar">
+        <button class="iconbtn" id="quit" aria-label="Finish">${ico('close', 20)}</button>
+        <div class="progress" role="img" aria-label="Time left"><i style="width:${Math.max(0, Math.round((GO.left / GO.total) * 100))}%"></i></div>
+        <div class="counter"><b id="goClock">${clockText(GO.left)}</b></div>
+      </div>
+      <div class="qcard mtc">
+        <div class="qmeta">2-minute go · ${right} right</div>
+        <form id="ans" autocomplete="off">
+          <div class="mtc-row"><span class="mtc-q">${q.a} × ${q.b} =</span>
+            <input id="a" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer"></div>
+          <div class="actions"><button class="btn big" id="check" type="submit">Check</button></div>
+        </form>
+        <div id="fb" role="status"></div>
+      </div>`);
+    on('#quit', 'click', goFinish);
+    on('#ans', 'submit', (e) => { e.preventDefault(); if (GO && GO.answered) goShow(); else goSubmit(); });
+    mountPad({ kind: 'whole' });
+    const input = $app.querySelector('#a'); if (input) input.focus();
+    GO.shownAt = GO.clockFrom = Date.now(); GO.running = true;
+  }
+  function goSubmit() {
+    if (!GO || GO.answered) return;
+    const input = $app.querySelector('#a'), val = input ? input.value.trim() : '', q = GO.q;
+    if (!val) { input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus(); return; }
+    const ok = /^\d+$/.test(val) && Number(val) === q.answer, ms = Date.now() - GO.shownAt;
+    TM.record(store.mtc.facts, q.key, ok, ms);
+    GO.results.push({ q, given: val, ok, ms });
+    save();
+    if (ok) { goTick(); if (GO) goShow(); return; }
+    GO.answered = true; GO.running = false; // the clock waits while she looks at the answer
+    input.disabled = true;
+    $app.querySelector('#fb').innerHTML = `<div class="fb bad"><span class="fbicon">${ico('close', 18)}</span><div>
+      <strong class="t">${U.pick(TRY)}</strong><div>${q.a} × ${q.b} = <b>${q.answer}</b></div>
+      <div class="why">Memory trick: ${TM.tip(q.a, q.b)}</div></div></div>
+      <div class="actions"><button class="btn big" id="next" type="button">Next${ico('arrow', 18)}</button></div>`;
+    const chk = $app.querySelector('#check'); if (chk) chk.classList.add('hide');
+    const next = $app.querySelector('#next'); next.addEventListener('click', goShow);
+    setTimeout(() => next.focus(), 30);
+  }
+  function goFinish() {
+    const g = GO; if (!g) return;
+    stopGo();
+    if (!g.results.length) { tablesView(); return; }
+    const score = g.results.filter((r) => r.ok).length, total = g.results.length;
+    store.mtc.history.push({ ts: Date.now(), mode: 'practice', focus: false, go: true, score, total });
+    if (store.mtc.history.length > 40) store.mtc.history.shift();
+    save();
+    const rw = reward({ kind: 'mtc', mode: 'practice', focus: false, score, total });
+    const up = {};
+    TM.allKeys().forEach((k) => { if (TM.BAND_RANK[TM.band(store.mtc.facts, k)] > TM.BAND_RANK[g.before[k]]) up[k] = true; });
+    const nUp = Object.keys(up).length, msg = score === total ? 'Perfect!' : score >= total * 0.85 ? 'Fantastic!' : score >= total * 0.6 ? 'Really good effort!' : 'Good practice. These will stick!';
+    screen = { name: 'tables-results' };
+    set(`
+      <section class="panel result">
+        <div class="qmeta">2-minute go</div>
+        <p class="jbig"><b>${score}</b> right</p>
+        <h2>${msg}</h2>
+        ${rewardHTML(rw)}
+        ${nUp ? `<p><span class="chip">${plural(nUp, 'square')} moved up</span></p>` : ''}
+        <div class="cta-row center"><button class="btn big" id="again">Go again</button><button class="btn big ghost" id="home">My map</button></div>
+      </section>
+      <section class="panel"><h2 class="ptitle">My map</h2>${tableMap(up)}${mapLegend()}${nUp ? '<p class="hint">Squares with a blue outline moved up.</p>' : ''}</section>`);
+    on('#again', 'click', goStart);
+    on('#home', 'click', tablesView);
+  }
 
   function mtcHome() {
     stopMtc();
@@ -2051,7 +2174,7 @@
     const best = timedRuns.length ? Math.max(...timedRuns.map((x) => x.score)) : null;
     const tricky = TM.tricky(store.mtc.facts);
     set(`
-      ${backBtn('All topics')}
+      ${backBtn('Times tables')}
       ${pageHead(ico('clock', 26), 'Times tables check', 'The real Year 4 check is on a screen: 25 questions, 6 seconds for each, with a short pause in between. Practise here first, with no pressure.', '#12a35e')}
       <section class="options">
         <button class="option" id="mtcPractice" style="--c:#4263eb"><span class="tile">🧠</span><b>Practice</b><small>No timer. Shows the answer and a memory trick after every question.</small></button>
@@ -2062,7 +2185,7 @@
         <p>${tricky.slice(0, 12).map((k) => `<span class="chip">${TM.label(k)}</span>`).join('')}</p>
         <button class="btn good" id="mtcTricky">${ico('target', 18)}Practise tricky facts</button></section>` : ''}
       <p class="note">This is practice, not the official check, so the score is just for you.</p>`);
-    on('#back', 'click', home);
+    on('#back', 'click', tablesView);
     on('#mtcPractice', 'click', () => mtcStart('practice'));
     on('#mtcTimed', 'click', () => mtcStart('timed'));
     on('#mtcTricky', 'click', () => mtcStart('practice', tricky.slice(0, 10)));
@@ -2099,6 +2222,7 @@
     on('#ans', 'submit', (e) => { e.preventDefault(); if (MT.answered) { mtcNext(); } else { mtcSubmit(false); } });
     mountPad({ kind: 'whole', enter: timed }); // the timed check has no Check button, so its pad has an Enter key
     const input = $app.querySelector('#a'); if (input) input.focus();
+    MT.shownAt = Date.now();
     if (timed) MT.timer = setTimeout(() => mtcSubmit(true), TM.timing.answerMs);
   }
 
@@ -2112,7 +2236,7 @@
     MT.answered = true;
     const ok = /^\d+$/.test(val) && Number(val) === q.answer;
     MT.results.push({ q, given: val, ok });
-    TM.record(store.mtc.facts, q.key, ok);
+    TM.record(store.mtc.facts, q.key, ok, Date.now() - MT.shownAt); // how long a right answer took is what colours her map
     save();
     if (input) input.disabled = true;
     const bar = $app.querySelector('.progress > i'); if (bar) bar.style.width = Math.round(((MT.i + 1) / MT.qs.length) * 100) + '%';
@@ -2174,10 +2298,15 @@
     const best = timed.length ? Math.max(...timed.map((x) => x.score)) : null;
     const tricky = TM.tricky(store.mtc.facts);
     const recent = h.slice(-5).reverse();
-    return `<div class="panel"><h2 class="ptitle">Times tables check</h2>
+    const c = TM.counts(store.mtc.facts);
+    return `<div class="panel"><h2 class="ptitle">Times tables</h2>
+      <p><b>${c.fast}</b> of ${TM.TABLES.length * TM.TABLES.length} squares fast · ${c.good} good · ${c.slow} getting quicker · ${c.new} not yet</p>
+      ${tableMap()}${mapLegend(true)}
+      <p class="hint">Each square is one fact (7 × 8 and 8 × 7 share a colour). It is coloured by how quickly she has answered it <em>right</em> recently: the average of her last three right answers, under ${TM.FAST_MS / 1000} seconds is Fast, under ${TM.GOOD_MS / 1000} is Good (the real check's limit), slower is Getting quicker. Wrong answers never change a colour, but a fact she keeps missing is practised more in the 2-minute go. In England, Year 4 pupils take the official multiplication tables check in June; this is practice for it, not a prediction.</p>
+      <h3 class="melabel">Check and 2-minute go history</h3>
       ${h.length ? `<p>Best timed score: <b>${best === null ? '–' : best + ' / ' + TM.COUNT}</b> · attempts: ${h.length}</p>
         <div class="tablewrap"><table class="stats"><thead><tr><th>When</th><th>Mode</th><th>Score</th></tr></thead><tbody>${recent.map((x) =>
-          `<tr><td>${new Date(x.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${x.mode === 'timed' ? 'Timed' : x.focus ? 'Tricky facts' : 'Practice'}</td><td>${x.score}/${x.total}</td></tr>`).join('')}</tbody></table></div>`
+          `<tr><td>${new Date(x.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${x.mode === 'timed' ? 'Timed' : x.go ? '2-minute go' : x.focus ? 'Tricky facts' : 'Practice'}</td><td>${x.score}/${x.total}</td></tr>`).join('')}</tbody></table></div>`
         : '<p>No attempts yet.</p>'}
       ${tricky.length ? `<p style="margin-top:10px"><b>Tricky facts:</b> ${tricky.slice(0, 12).map((k) => `<span class="chip">${TM.label(k)}</span>`).join('')}</p>` : ''}
     </div>`;
@@ -2189,6 +2318,7 @@
     if (e.target && e.target.closest && e.target.closest('.flagpanel')) return;
     if (S && S.answered) { e.preventDefault(); advance(); }
     else if (MT && MT.mode === 'practice' && MT.answered) { e.preventDefault(); mtcNext(); }
+    else if (GO && GO.answered) { e.preventDefault(); goShow(); }
   });
 
   window.MathsApp = { get session() { return S; }, get mtc() { return MT; }, get store() { return store; }, start, home, mtcHome, mtcStart, trophies, diagHub, diagStart, get diag() { return DG; }, get db() { return db; }, get pad() { return PAD; }, parentView };

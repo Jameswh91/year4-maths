@@ -130,7 +130,7 @@ module.exports = (test) => {
     const bad = [];
     const check = async (where) => { for (const t of await titles()) bad.push(where + ': ' + t); };
     await check('home');
-    for (const g of ['trophies', 'shop', 'parent', 'diag', 'today', 'mtc']) { await page.evaluate((g) => document.querySelector('#nav [data-go="' + g + '"]').click(), g); await page.waitForTimeout(100); await check(g); }
+    for (const g of ['trophies', 'shop', 'parent', 'diag', 'today', 'tables']) { await page.evaluate((g) => document.querySelector('#nav [data-go="' + g + '"]').click(), g); await page.waitForTimeout(100); await check(g); }
     await page.evaluate(() => document.querySelector('#nav [data-go="home"]').click());
     await page.click('.card[data-topic="place"]'); await check('topic');
     await page.click('#go'); await page.click('#workBtn'); await page.waitForSelector('#padUndo'); await check('practice with the workings pad');

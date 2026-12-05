@@ -566,5 +566,60 @@ if (M.rewards) (function rewards() {
   chk('backup: earned never lags the coins in the bank', B.sanitizeProfile({ stars: 0, coins: 50, earned: 10 }).earned === 50);
 })();
 
+/* ---------- Times tables map and the 2-minute go ---------- */
+(function tablesMap() {
+  const T = M.mtc, B = M.backup;
+  const rec = (facts, key, oks, ms) => oks.forEach((ok, i) => T.record(facts, key, ok, ms == null ? undefined : Array.isArray(ms) ? ms[i] : ms));
+  let facts = {};
+  chk('map: a fact never answered is not yet', T.band(facts, '7x8') === 'new');
+  rec(facts, '7x8', [false, false], 1000);
+  chk('map: wrong answers never colour a square, however quick', T.band(facts, '7x8') === 'new' && !facts['7x8'].t, JSON.stringify(facts['7x8']));
+  rec(facts, '7x8', [true], 2000);
+  chk('map: a right answer in 2s is fast', T.band(facts, '7x8') === 'fast');
+  rec(facts, '7x8', [false], 500);
+  chk('map: a wrong answer afterwards leaves the colour alone', T.band(facts, '7x8') === 'fast' && facts['7x8'].t.length === 1);
+  rec(facts, '3x4', [true], 4500); chk('map: 4.5s is good', T.band(facts, '3x4') === 'good');
+  rec(facts, '3x6', [true], 9000); chk('map: 9s is still getting quicker', T.band(facts, '3x6') === 'slow');
+  rec(facts, '3x9', [true], 3000); chk('map: exactly 3s is fast', T.band(facts, '3x9') === 'fast');
+  rec(facts, '3x12', [true], 6000); chk('map: exactly 6s is good', T.band(facts, '3x12') === 'good');
+  rec(facts, '2x2', [true], 10); chk('map: a mashed key is not faster than 0.3s', facts['2x2'].t[0] === T.TIME_MIN);
+  rec(facts, '2x3', [true], 600000); chk('map: a very long wait is capped, so it counts as slow and no worse', facts['2x3'].t[0] === T.TIME_MAX && T.band(facts, '2x3') === 'slow');
+  rec(facts, '4x4', [true, true, true, true, true, true, true], [9000, 9000, 9000, 9000, 1000, 1000, 1000]);
+  chk('map: only the last 5 times are kept, and the last 3 decide', facts['4x4'].t.length === 5 && T.band(facts, '4x4') === 'fast', JSON.stringify(facts['4x4'].t));
+  rec(facts, '5x5', [true], undefined); chk('map: a right answer from before times were kept is "getting quicker" until she answers again', T.band(facts, '5x5') === 'slow');
+  chk('map: T.record without a time still counts the answer', facts['5x5'].n === 1 && facts['5x5'].c === 1 && !facts['5x5'].t);
+  chk('map: 11 tables x 11 = 121 squares and 66 facts', T.counts({}).new === 121 && T.allKeys().length === 66);
+  const cs = T.counts(facts); chk('map: counts add up to 121', cs.new + cs.slow + cs.good + cs.fast === 121);
+
+  // the go: never the same fact twice running, only 2..12, mostly facts she is still learning
+  let last = null, bad = 0;
+  for (let i = 0; i < 2000; i++) { const q = T.nextGo({}, last); if (q.key === last || q.a < 2 || q.a > 12 || q.b < 2 || q.b > 12 || q.answer !== q.a * q.b || T.key(q.a, q.b) !== q.key) bad++; last = q.key; }
+  chk('go: never repeats the previous fact, stays in 2..12 with right answers', bad === 0, bad);
+  // a brand-new learner meets the easy tables first
+  const first = new Set(); for (let i = 0; i < 400; i++) { const q = T.nextGo({}, null); first.add(q.key); }
+  chk('go: a new learner is not thrown at the hardest facts first', !first.has('12x12') && !first.has('7x8') && !first.has('8x9') && first.has('2x2'), [...first].sort().join(' '));
+  // with everything known except a few facts, the go leans on those
+  const known = {}; T.allKeys().forEach((k) => rec(known, k, [true, true, true], 1500));
+  rec(known, '6x7', [false, false, false]); delete known['6x7'].t; known['6x7'].c = 0; // never right
+  rec(known, '7x8', [true], 9000); known['7x8'].t = [9000, 9000, 9000]; // slow
+  let hits = 0, N = 3000; last = null;
+  for (let i = 0; i < N; i++) { const q = T.nextGo(known, last); if (q.key === '6x7' || q.key === '7x8') hits++; last = q.key; }
+  chk('go: mostly the facts she is still learning, a few known ones as well', hits / N > 0.6 && hits / N < 0.95, hits / N);
+  // every fact known: it still asks (from the known ones)
+  const all = {}; T.allKeys().forEach((k) => rec(all, k, [true, true, true], 1500));
+  chk('go: when everything is known it still asks something', T.nextGo(all, null).answer > 0);
+  // a fact she keeps missing is asked more than one she has just got slowly right
+  const mix = {}; T.allKeys().forEach((k) => rec(mix, k, [true, true, true], 1500));
+  rec(mix, '6x8', [false, false, false, false]); rec(mix, '6x9', [true], 9000); mix['6x9'].t = [9000, 9000, 9000]; mix['6x9'].recent = [1, 1, 1];
+  const seen = {}; last = null; for (let i = 0; i < 4000; i++) { const q = T.nextGo(mix, last); seen[q.key] = (seen[q.key] || 0) + 1; last = q.key; }
+  chk('go: a fact she keeps missing comes up more than one she is merely slow on', seen['6x8'] > seen['6x9'], JSON.stringify([seen['6x8'], seen['6x9']]));
+
+  // backups keep the times, and clean up anything silly
+  const p = B.sanitizeProfile({ name: 'X', mtc: { history: [{ ts: 1, mode: 'practice', go: true, score: 8, total: 10 }, { ts: 2, mode: 'practice', score: 1, total: 2 }], facts: { '7x8': { n: 3, c: 3, recent: [1, 1, 1], t: [1500, 'x', 99999999, -4, 2000, 2200, 2400] }, '3x4': { n: 1, c: 1, recent: [1] } } } });
+  chk('backup: kept times are clamped, at most 5, and non-numbers fixed', p.mtc.facts['7x8'].t.length === 5 && p.mtc.facts['7x8'].t.every((x) => x >= 300 && x <= 20000), JSON.stringify(p.mtc.facts['7x8'].t));
+  chk('backup: a fact with no times stays without', p.mtc.facts['3x4'].t === undefined);
+  chk('backup: the go flag on a round is kept (and absent means not a go)', p.mtc.history[0].go === true && p.mtc.history[1].go === false);
+})();
+
 console.log(failures ? `\n${failures} FAILURES` : '\nlogic tests passed ✔');
 process.exit(failures ? 1 : 0);

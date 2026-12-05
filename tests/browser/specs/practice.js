@@ -275,7 +275,7 @@ module.exports = (test) => {
   test('times tables check: practice mode accepts right answers and shows a trick for wrong ones', async ({ open, url }) => {
     const page = await open();
     await H.load(page, url);
-    await H.goNav(page, 'Times tables check');
+    await H.goMtc(page);
     await page.click('#mtcPractice');
     for (let i = 0; i < 3; i++) {
       await page.waitForSelector('.mtc-q');
@@ -293,7 +293,7 @@ module.exports = (test) => {
   test('times tables check: the timed check marks an unanswered question wrong when the 6 seconds run out', async ({ open, url }) => {
     const page = await open();
     await H.load(page, url);
-    await H.goNav(page, 'Times tables check');
+    await H.goMtc(page);
     await page.click('#mtcTimed');
     await page.waitForSelector('.mtc-q');
     assert.match(await H.text(page, '.counter'), /1\s*\/\s*25/);
@@ -360,7 +360,7 @@ module.exports = (test) => {
   test('workings pad is left out of the times tables check', async ({ open, url }) => {
     const page = await open();
     await H.load(page, url);
-    await H.goNav(page, 'Times tables check');
+    await H.goMtc(page);
     await page.click('#mtcPractice');
     await page.waitForSelector('.mtc-q');
     assert.strictEqual(await page.locator('#workBtn, #padCanvas').count(), 0);
