@@ -92,7 +92,7 @@ module.exports = (test) => {
     const page = await open();
     await H.load(page, url);
     await H.nameIs(page, 'Mia');
-    await H.goNav(page, 'Parent view');
+    await H.goParent(page, 'settings');
     assert.strictEqual(await page.getAttribute('[data-keypad="auto"]', 'aria-pressed'), 'true');
     await page.click('[data-keypad="on"]');
     assert.strictEqual(await page.getAttribute('[data-keypad="on"]', 'aria-pressed'), 'true');
@@ -106,7 +106,7 @@ module.exports = (test) => {
     await page.click('.kpad .kkey[data-k="' + q.answer[0] + '"]'); // and it works with a mouse
     assert.strictEqual(await page.inputValue('#a'), q.answer[0]);
     await page.click('#quit'); await page.waitForSelector('.welcome');
-    await H.goNav(page, 'Parent view');
+    await H.goParent(page, 'settings');
     await page.click('[data-keypad="off"]');
     await H.goNav(page, 'Home');
     await startPlace(page);

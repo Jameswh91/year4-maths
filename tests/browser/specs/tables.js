@@ -147,7 +147,9 @@ module.exports = (test) => {
     assert.strictEqual(me.mtc.facts[f.key].t.length, 1, 'a right answer in the check has its time kept');
     await page.click('#quit');
     await H.goNav(page, 'Parent view');
-    const panel = await H.text(page, '.panel:has(.tmap)');
+    await page.click('#mtcPanel summary');
+    const panel = await H.text(page, '#mtcPanel');
+    assert.match(panel, /Times tables check/);
     assert.match(panel, /squares fast/);
     assert.match(panel, /official multiplication tables check in June/);
     assert.strictEqual(await page.locator('.panel:has(.tmap) td').count() >= 121, true);

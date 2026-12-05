@@ -463,7 +463,7 @@ module.exports = (test) => {
     await afterTry(page, ['clean', 'hinted', 'shown']);
     await page.waitForSelector('#a');
     await page.click('#quit');
-    await H.goNav(page, 'Parent view');
+    await H.goParent(page, 'settings');
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bkAll')]);
     const text = require('fs').readFileSync(await dl.path(), 'utf8');
     const file = JSON.parse(text);
@@ -471,7 +471,7 @@ module.exports = (test) => {
     assert.deepStrictEqual([1, 1, 1], ['gc', 'gh', 'gs'].map((k) => file.learners[0].hist.days['2026-12-02']['as-add'][k]), 'guided practice is in the backup');
     const other = await open();
     await H.load(other, url);
-    await H.goNav(other, 'Parent view');
+    await H.goParent(other, 'settings');
     await other.setInputFiles('#restoreFile', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(text) });
     await other.click('#rsAdd');
     await other.waitForSelector('.notice');

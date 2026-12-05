@@ -98,6 +98,7 @@ module.exports = (test) => {
     await H.load(page, url);
     await H.nameIs(page, 'Mia');
     await page.evaluate(() => document.querySelector('#nav [data-go="parent"]').click());
+    await H.parentTab(page, 'settings');
     await page.waitForSelector('#speechTest');
     await page.click('#speechTest');
     assert.strictEqual((await said(page))[0].text, '3 times 4 equals what.');
@@ -105,6 +106,7 @@ module.exports = (test) => {
     await page.click('[data-appearance="readSpeed"][data-value="slow"]');
     await H.reload(page);
     await page.evaluate(() => document.querySelector('#nav [data-go="parent"]').click());
+    await H.parentTab(page, 'settings');
     await page.waitForSelector('#speechTest');
     assert.strictEqual(await page.getAttribute('[data-appearance="readAuto"][data-value="on"]', 'aria-pressed'), 'true');
     assert.strictEqual(await page.getAttribute('[data-appearance="readSpeed"][data-value="slow"]', 'aria-pressed'), 'true');
@@ -124,7 +126,8 @@ module.exports = (test) => {
     assert.strictEqual(await page.locator('#listenBtn').count(), 0);
     await page.click('#quit');
     await page.evaluate(() => document.querySelector('#nav [data-go="parent"]').click());
+    await H.parentTab(page, 'settings');
     await page.waitForSelector('#appearancePanel');
-    assert.strictEqual(await page.locator('#speechTest, [data-appearance="readAuto"]').count(), 0);
+    assert.strictEqual(await page.locator('#speechTest, [data-appearance="readAuto"], #readAloudPanel').count(), 0);
   });
 };

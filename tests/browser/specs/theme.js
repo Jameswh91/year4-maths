@@ -7,7 +7,7 @@ const H = require('../helpers');
 const theme = (page) => page.evaluate(() => document.documentElement.dataset.theme);
 const bodyBg = (page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 const barColour = (page) => page.evaluate(() => document.querySelector('meta[name="theme-color"]').content);
-const openParent = async (page) => { await page.evaluate(() => document.querySelector('#nav [data-go="parent"]').click()); await page.waitForSelector('#appearancePanel'); };
+const openParent = async (page) => { await page.evaluate(() => document.querySelector('#nav [data-go="parent"]').click()); await H.parentTab(page, 'settings'); await page.waitForSelector('#appearancePanel'); };
 const choose = (page, key, value) => page.click('[data-appearance="' + key + '"][data-value="' + value + '"]');
 const pressed = (page, key, value) => page.getAttribute('[data-appearance="' + key + '"][data-value="' + value + '"]', 'aria-pressed');
 
@@ -134,10 +134,20 @@ module.exports = (test) => {
       const scan = async (where) => { await openAll(); for (const m of await H.lowContrast(page)) bad.push(where + ': ' + m); };
       const seen = async (where, sels) => { for (const sel of sels) assert.ok(await page.locator('#app ' + sel + ':visible').count() > 0, where + ' shows ' + sel + ' (otherwise this scan proves nothing)'); };
       await page.evaluate(() => document.querySelector('#nav [data-go="parent"]').click());
-      await page.waitForSelector('#appearancePanel');
-      await openAll();
-      await scan('parent view');
-      await seen('the Parent view', ['.pill.g', '.pill.a', '.pill.r', '.pill.n', '.pill.s-strong', '.pill.s-secure', '.pill.s-building', '.pill.s-gap', '.btn.alt', '#flagsPanel', '#diagPanel, .panel:has(h2:text("Check-up results"))']);
+      await page.waitForSelector('#ptab-progress');
+      // the Parent view is three tabs, and only the one showing can be scanned, so each gets its turn
+      const tabs = {
+        progress: ['.btn.alt', '#needsPanel', '#recoCard', '#weekCard', '#mtcPanel', '#coinsPanel'],
+        skills: ['.pill.g', '.pill.a', '.pill.r', '.pill.n', '.pill.s-strong', '.pill.s-secure', '.pill.s-building', '.pill.s-gap', '#diagPanel'],
+        settings: ['#appearancePanel', '#flagsPanel', '#backupPanel', '#resetPanel'],
+      };
+      for (const tab of Object.keys(tabs)) {
+        await H.parentTab(page, tab);
+        await openAll();
+        await scan('parent view, ' + tab + ' tab');
+        await seen('the ' + tab + ' tab', tabs[tab]);
+      }
+      await H.parentTab(page, 'progress');
       await page.click('#pvJourney'); await page.waitForSelector('#journeyHero'); await scan('journey overview');
       await seen('the journey overview', ['.jtrend .pill.up', '.jtcount .pill.a']);
       await page.click('[data-jtopic="' + topic + '"]'); await page.waitForSelector('#topicHero'); await scan('journey topic');

@@ -150,6 +150,15 @@ async function goNav(page, label) {
 async function settleNav(page) {
   if (await page.locator('#menuBtn').isVisible()) await page.waitForFunction(() => document.getElementById('nav').getBoundingClientRect().right <= 1);
 }
+/* Open the Parent view, and then one of its tabs ('progress' opens first by itself; 'skills' and 'settings' are one click away) */
+async function goParent(page, tab) {
+  await goNav(page, 'Parent view');
+  if (tab) await parentTab(page, tab);
+}
+async function parentTab(page, tab) {
+  await page.click('#ptab-' + tab);
+  await page.waitForSelector('#ppanel-' + tab + ':not([hidden])');
+}
 /* The learner button at the bottom of the sidebar (opens the "Who's practising?" screen) */
 async function goLearners(page) {
   await openNav(page);
@@ -204,4 +213,4 @@ function lowContrast(page, scope) {
 /* Anything the app wrote into the page that looks like a bug rather than content */
 const BAD_TEXT = /\bundefined\b|\bNaN\b|\[object |\bnull\b|Infinity/;
 
-module.exports = { START_TIME, SEED, openPage, load, reload, currentQuestion, wrongFor, answer, playRound, text, nameIs, navShown, goNav, goMtc, goLearners, allSkills, seedDB, lowContrast, BAD_TEXT };
+module.exports = { START_TIME, SEED, openPage, load, reload, currentQuestion, wrongFor, answer, playRound, text, nameIs, navShown, goNav, goParent, parentTab, goMtc, goLearners, allSkills, seedDB, lowContrast, BAD_TEXT };

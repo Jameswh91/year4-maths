@@ -62,9 +62,9 @@ module.exports = (test) => {
     const ideas = await page.evaluate((t) => window.Maths.together.IDEAS[t].map((i) => i.title), topic);
     assert.ok(ideas.some((t) => card.includes('Away from the screen: ' + t)), 'an idea for that topic: ' + card);
     assert.match(card, /early indication/, 'only 14 questions, so it says so');
-    // it sits straight after "Recommended next" and does not repeat its button
-    const order = await page.$$eval('#app .panel', (els) => els.slice(0, 2).map((e) => e.id));
-    assert.deepStrictEqual(order, ['recoCard', 'weekCard']);
+    // it sits straight after "Recommended next" (which follows "Needs most practice") and does not repeat its button
+    const order = await page.$$eval('#ppanel-progress > .panel', (els) => els.slice(0, 3).map((e) => e.id));
+    assert.deepStrictEqual(order, ['needsPanel', 'recoCard', 'weekCard']);
     assert.strictEqual(await page.locator('#wkPractise').count(), 0);
   });
 

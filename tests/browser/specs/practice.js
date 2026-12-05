@@ -323,7 +323,7 @@ module.exports = (test) => {
     assert.strictEqual(db.flags[0].note, 'Looks odd');
     assert.ok(!JSON.stringify(db.flags[0]).includes('"name"'), 'reports hold no learner name');
     await page.click('#quit');
-    await H.goNav(page, 'Parent view');
+    await H.goParent(page, 'settings');
     assert.match(await H.text(page, '#flagsPanel'), /Reported questions\s*1/);
     assert.ok(await page.locator('#flagCopy').isVisible());
     assert.ok(q.prompt.length > 0);

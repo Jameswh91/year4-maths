@@ -24,8 +24,8 @@ module.exports = (test) => {
     assert.match(card, /2 of 4 right after a worked example/, 'help figures are shown too');
     assert.match(card, /early indication/, 'eight questions is a small sample');
     assert.ok(!H.BAD_TEXT.test(card));
-    const firstPanel = await page.$eval('#app .panel', (el) => el.id);
-    assert.strictEqual(firstPanel, 'recoCard', 'it is the first thing in the Parent view');
+    const panels = await page.$$eval('#ppanel-progress > .panel', (els) => els.map((el) => el.id));
+    assert.deepStrictEqual(panels.slice(0, 2), ['needsPanel', 'recoCard'], 'it comes straight after "Needs most practice", at the top of Progress');
     await page.click('#pvJourney');
     const next = await H.text(page, '.panel:has(h2:has-text("What to do next"))');
     const strip = (t) => t.replace(/Recommended next|What to do next|Practise this skill/g, '').trim();
