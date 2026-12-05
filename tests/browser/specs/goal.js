@@ -142,7 +142,8 @@ module.exports = (test) => {
       await toShop(page);
       assert.deepStrictEqual(await H.axeViolations(page), [], theme + ' shop');
       assert.deepStrictEqual(await H.lowContrast(page), [], theme + ' shop contrast');
-      await page.click('#home');
+      await page.click('#back'); // the shop's Back goes home
+      await page.waitForSelector('.welcome');
       await startPlace(page);
       await H.playRound(page, MIXED);
       assert.deepStrictEqual(await H.axeViolations(page), [], theme + ' results');
