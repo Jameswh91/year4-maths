@@ -30,7 +30,7 @@ const RETRIES = Math.max(0, Number(process.env.RETRIES) || 0);
 
 const specs = [];
 const test = (name, fn) => specs.push({ name, fn });
-['smoke', 'practice', 'wordproblems', 'parent', 'layout', 'privacy', 'lessons', 'shop', 'report', 'reco', 'pwa', 'keypad', 'headers', 'theme', 'speech', 'tooltips', 'journey', 'kidui', 'tables', 'week', 'celebrate', 'a11y', 'ranks', 'sound', 'goal', 'seasonal', 'pets', 'rooms', 'mascot', 'fluency'].forEach((f) => require('./specs/' + f)(test));
+['smoke', 'practice', 'wordproblems', 'parent', 'layout', 'privacy', 'lessons', 'shop', 'report', 'reco', 'pwa', 'keypad', 'headers', 'theme', 'speech', 'tooltips', 'journey', 'kidui', 'tables', 'week', 'celebrate', 'a11y', 'ranks', 'sound', 'goal', 'seasonal', 'pets', 'rooms', 'mascot', 'fluency', 'papers'].forEach((f) => require('./specs/' + f)(test));
 
 const grep = process.argv.includes('-g') ? process.argv[process.argv.indexOf('-g') + 1] : null;
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);

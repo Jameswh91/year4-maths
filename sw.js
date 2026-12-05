@@ -7,14 +7,14 @@
  * When you add, rename or remove a file the app loads, update PRECACHE (tests/pwa.test.js fails if the list and the files
  * on disk disagree) and bump VERSION so older saved copies are cleared. */
 'use strict';
-const VERSION = '14';
+const VERSION = '16';
 const CACHE = 'year4-maths-v' + VERSION;
 const PRECACHE = [
   './', 'index.html', 'manifest.webmanifest',
   'css/font.css', 'css/font-readable.css', 'css/style.css',
   'fonts/figtree-latin-wght-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
-  'js/theme.js', 'js/core.js', 'js/visuals.js', 'js/support.js', 'js/skills-number.js', 'js/skills-other.js', 'js/lessons.js', 'js/mtc.js', 'js/fluency.js',
+  'js/theme.js', 'js/core.js', 'js/visuals.js', 'js/support.js', 'js/skills-number.js', 'js/skills-other.js', 'js/lessons.js', 'js/mtc.js', 'js/fluency.js', 'js/papers.js',
   'js/diagnostic.js', 'js/scheme.js', 'js/rewards.js', 'js/avatar.js', 'js/ranks.js', 'js/review.js', 'js/history.js', 'js/together.js', 'js/flags.js',
   'js/backup.js', 'js/pwa.js', 'js/keypad.js', 'js/speech.js', 'js/celebrate.js', 'js/sound.js', 'js/mascot.js', 'js/app.js', 'js/analytics.js',
 ];

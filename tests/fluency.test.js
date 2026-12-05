@@ -143,5 +143,75 @@ chk('fmt: nothing for nonsense', F.fmt(NaN) === '' && F.say(undefined) === '');
   chk('blank: nothing yet', Object.keys(F.blank().best).length === 0 && F.blank().history.length === 0);
 })();
 
+// levels
+(function levels() {
+  const lv = (op, l) => F.facts(op, l);
+  chk('levels: add 124 / 81 / 70, subtract 234 / 135 / 126, and a level that does not exist is level 1', lv('add', 1).length === 124 && lv('add', 2).length === 81 && lv('add', 3).length === 70 && lv('sub', 1).length === 234 && lv('sub', 2).length === 135 && lv('sub', 3).length === 126 && lv('add', 9) === lv('add', 1) && lv('add').length === 124);
+  chk('levels: times and divide have no levels', F.facts('mul', 3) === F.facts('mul', 1) && F.total('div', 2) === 121);
+  [['add', 2], ['add', 3], ['sub', 2], ['sub', 3]].forEach(([op, l]) => {
+    const list = lv(op, l);
+    chk(op + ' ' + l + ': keys unique', new Set(list.map((f) => f.key)).size === list.length);
+    // make every pattern many times: the numbers must be real, in range, and give the answer
+    let bad = 0;
+    list.forEach((f) => { for (let i = 0; i < 40; i++) { const x = f.make ? f.make() : f; const want = op === 'add' ? x.a + x.b : x.a - x.b; if (x.answer !== want || x.answer < 1 || x.a < 1 || x.b < 1 || (op === 'add' && x.answer > (l === 3 && !f.make ? 1000 : 100)) || (op === 'sub' && x.a > (l === 3 && !f.make ? 1000 : 100))) bad++; } });
+    chk(op + ' ' + l + ': every question made is right, positive and in range', bad === 0, bad);
+  });
+  const units = (n) => n % 10;
+  chk('add 2: over a ten (the units add to more than 10) and bonds to 100 that are not whole tens', lv('add', 2).filter((f) => f.make).every((f) => { const x = f.make(); return x.a > 10 && units(x.a) + x.b > 10 && x.a + x.b < 100; }) && lv('add', 2).filter((f) => !f.make).every((f) => f.answer === 100 && f.a % 10 !== 0));
+  chk('sub 2: back over a ten (the units are too small) and 100 minus a number that is not a whole ten', lv('sub', 2).filter((f) => f.make).every((f) => { const x = f.make(); return units(x.a) < x.b && x.a - x.b >= 10; }) && lv('sub', 2).filter((f) => !f.make).every((f) => f.a === 100 && f.b % 10 !== 0));
+  chk('add 3: whole hundreds to 1000 and two-digit numbers that never go over 99', lv('add', 3).filter((f) => !f.make).every((f) => f.a % 100 === 0 && f.b % 100 === 0 && f.answer <= 1000) && lv('add', 3).filter((f) => f.make).every((f) => { for (let i = 0; i < 40; i++) { const x = f.make(); if (x.a < 11 || x.b < 11 || x.answer > 99) return false; } return true; }));
+  chk('sub 3: two-digit take two-digit never goes below 1, and borrow patterns really borrow', lv('sub', 3).filter((f) => f.make).every((f) => { for (let i = 0; i < 60; i++) { const x = f.make(); if (x.a > 99 || x.b < 11 || x.answer < 1 || (f.a < f.b) !== (units(x.a) < units(x.b))) return false; } return true; }));
+  chk('patterns choose new tens each time', (() => { const f = lv('add', 2).find((x) => x.make), seen = new Set(); for (let i = 0; i < 60; i++) seen.add(f.make().a); return seen.size >= 5; })());
+  chk('keys of different levels never clash (one record holds them all)', ['add', 'sub'].every((op) => { const all = [1, 2, 3].flatMap((l) => lv(op, l).map((f) => f.key)); return new Set(all).size === all.length; }));
+  chk('a brand new learner at level 2 meets the small patterns before the bonds to 100', (() => { for (let i = 0; i < 60; i++) if (F.round('add', () => ({}), 10, { levels: { add: 2, sub: 1 }, style: 'normal' }).some((q) => q.key.indexOf('n') !== 0)) return false; return true; })());
+})();
+
+// the missing-number style
+(function missing() {
+  const O = (style) => ({ levels: { add: 1, sub: 1 }, style });
+  F.MODES.forEach((mode) => {
+    for (let run = 0; run < 60; run++) {
+      const r = F.round(mode, () => ({}), 10, O('missing'));
+      chk(mode + ' missing: every question hides one number, and the answer is that number', r.every((q) => (q.missing === 'a' || q.missing === 'b') && q.answer === q[q.missing] && q.answer >= 1), r[0]);
+      chk(mode + ' missing: the sum still holds', r.every((q) => ({ add: q.a + q.b, sub: q.a - q.b, mul: q.a * q.b, div: q.a / q.b }[q.op]) === q.result));
+    }
+  });
+  chk('normal style hides nothing, and the answer is the result', F.round('add', () => ({}), 10, O('normal')).every((q) => q.missing === null && q.answer === q.result));
+  const both = []; for (let i = 0; i < 40; i++) F.round('mul', () => ({}), 10, O('both')).forEach((q) => both.push(!!q.missing));
+  chk('both: a bit of each', both.some((x) => x) && both.some((x) => !x));
+  chk('missing hides either side', (() => { const sides = new Set(); for (let i = 0; i < 30; i++) F.round('sub', () => ({}), 10, O('missing')).forEach((q) => sides.add(q.missing)); return sides.size === 2; })());
+  const q = { op: 'add', a: 7, b: 8, result: 15, answer: 8, missing: 'b' }, q2 = { op: 'div', a: 56, b: 7, result: 8, answer: 56, missing: 'a' }, q3 = { op: 'sub', a: 15, b: 7, result: 8, answer: 8, missing: null };
+  chk('text: 7 + ? = 15, ? ÷ 7 = 8, and as normal', F.text(q) === '7 + ? = 15' && F.text(q2) === '? ÷ 7 = 8' && F.text(q3) === '15 − 7 =');
+  chk('full: always the whole fact', F.full(q) === '7 + 8 = 15' && F.full(q2) === '56 ÷ 7 = 8' && F.full(q3) === '15 − 7 = 8');
+  // she is asked from the missing-number record, not the other one
+  let asked = null; F.round('mul', (op, miss) => { asked = miss; return {}; }, 10, O('missing')); chk('missing rounds read the missing-number record', asked === true);
+  F.round('mul', (op, miss) => { asked = miss; return {}; }, 10, O('both')); chk('both rounds read the usual record', asked === false);
+  const p = { mtc: { facts: { a: 1 } }, fluency: F.blank() };
+  chk('record: missing has its own record for every operation, and times does not touch the map', F.record(p, 'mul', true) === p.fluency.miss.mul && F.record(p, 'mul', true) !== p.mtc.facts && F.record(p, 'add', true) === p.fluency.miss.add && F.record(p, 'add', false) === p.fluency.facts.add);
+})();
+
+// speed and keys depend on level and style
+(function keys() {
+  const tf = (ms) => ({ n: 3, c: 3, recent: [1, 1, 1], t: [ms, ms, ms] });
+  chk('band: the same time is fast at level 1 and not at level 3', F.band('add', { k: tf(3500) }, 'k', { level: 2 }) === 'fast' && F.band('add', { k: tf(3500) }, 'k', { level: 1 }) === 'good' && F.band('add', { k: tf(5000) }, 'k', { level: 3 }) === 'fast');
+  chk('band: a missing number gets half as long again', F.band('add', { k: tf(2800) }, 'k', { level: 1, missing: true }) === 'fast' && F.band('add', { k: tf(2800) }, 'k', { level: 1 }) === 'good');
+  chk('band: times has no levels', F.band('mul', { k: tf(2500) }, 'k', { level: 3 }) === 'fast' && F.band('mul', { k: tf(4000) }, 'k', { level: 3 }) === 'good');
+  chk('counts: use the level asked for', F.counts('add', {}, { level: 2 }).new === 81 && F.counts('sub', {}, { level: 3 }).new === 126);
+  const L = (a, s, st) => ({ levels: { add: a, sub: s }, style: st || 'normal' });
+  chk('modeKey: plain for level 1, then the level, then the style', F.modeKey('add', L(1, 1)) === 'add' && F.modeKey('add', L(2, 1)) === 'add2' && F.modeKey('sub', L(1, 3, 'missing')) === 'sub3m' && F.modeKey('mul', L(3, 3, 'both')) === 'mulx' && F.modeKey('div', L(2, 2)) === 'div');
+  chk('modeKey: a mixed round is named for both levels', F.modeKey('mix', L(1, 1)) === 'mix' && F.modeKey('mix', L(2, 3)) === 'mix23' && F.modeKey('mix', L(1, 2, 'both')) === 'mix12x' && F.modeKey('mix', L(1, 1, 'missing')) === 'mixm');
+  chk('modeKey: another level does not use the sub key (add level 2 and subtract level 2 are different)', F.modeKey('add', L(2, 1)) !== F.modeKey('sub', L(2, 1)));
+  chk('describe: reads well', F.describe('add', L(1, 1)) === 'Add' && F.describe('add', L(2, 1)) === 'Add · Level 2' && F.describe('sub', L(1, 3, 'missing')) === 'Subtract · Level 3 · Missing number' && F.describe('mul', L(3, 3)) === 'Times' && F.describe('mix', L(2, 2, 'both')) === 'Mixed · Both');
+  chk('options: from a saved learner, with an old save falling back to level 1 and normal', (() => { const o = F.options({ fluency: { best: {} } }), o2 = F.options({ fluency: { level: { add: 2, sub: 7 }, style: 'both' } }); return o.levels.add === 1 && o.style === 'normal' && o2.levels.add === 2 && o2.levels.sub === 1 && o2.style === 'both'; })());
+  chk('fix: an old Quick facts save (no levels or missing record) is made whole, and nonsense is ignored', (() => { const f = F.fix({ facts: { add: { x: 1 } }, best: { add: 5 }, history: [] }); return f.miss.mul && f.level.add === 1 && f.style === 'normal' && f.facts.sub && f.facts.add.x === 1 && f.best.add === 5; })() && [null, 7, 'x', []].every((v) => F.fix(v).level.sub === 1 && Array.isArray(F.fix(v).history)));
+  // ready for the next level
+  const h = (op, ms, score) => ({ op, ms, score: score == null ? 10 : score, total: 10 });
+  const o1 = L(1, 1), o2 = L(2, 1);
+  chk('ready: two quick, accurate rounds in a row at a level', F.ready([h('add', 20000), h('add', 24000, 9)], 'add', o1) && F.ready([h('add', 90000), h('add', 20000), h('add', 20000)], 'add', o1));
+  chk('ready: not after one, not if slow, not if she made mistakes, not if the last one was poor', !F.ready([h('add', 20000)], 'add', o1) && !F.ready([h('add', 20000), h('add', 40000)], 'add', o1) && !F.ready([h('add', 20000), h('add', 20000, 7)], 'add', o1) && !F.ready([h('add', 20000), h('add', 20000), h('add', 30000)], 'add', o1));
+  chk('ready: counted for that level only, and level 3 has nowhere to go', !F.ready([h('add', 20000), h('add', 20000)], 'add', o2) && F.ready([h('add2', 35000), h('add2', 35000)], 'add', o2) && !F.ready([h('add3', 1), h('add3', 1)], 'add', L(3, 1)));
+  chk('ready: not for times, divide or mixed; level 2 gets longer', !F.ready([h('mul', 1), h('mul', 1)], 'mul', o1) && !F.ready([h('mix', 1), h('mix', 1)], 'mix', o1) && !F.ready([h('add2', 55000), h('add2', 55000)], 'add', o2));
+})();
+
 console.log(failures ? failures + ' quick facts checks FAILED' : 'Quick facts: all checks passed');
 process.exit(failures ? 1 : 0);

@@ -57,26 +57,50 @@
         if (Array.isArray(f.t)) p.mtc.facts[k].t = f.t.slice(-5).map((x) => int(x, 300, 20000, 20000)); // how long her last right answers took
       });
     }
-    // Quick facts: her record for adding, taking away and dividing (times is in mtc.facts above), best times and recent rounds.
-    // Only written when the backup has them, so a backup from before Quick facts comes back exactly as it was.
+    // Quick facts: her record for each operation (times answered at the end is in mtc.facts above), the missing-number record, best
+    // times, recent rounds, and the level and style she chose. Only written when the backup has them, so a backup from before
+    // Quick facts comes back exactly as it was.
     if (isObj(raw.fluency)) {
-      const fl = raw.fluency, KEY = { add: /^\d{1,3}\+\d{1,3}$/, sub: /^\d{1,3}-\d{1,3}$/, div: /^\d{1,3}\/\d{1,3}$/ }, MODES = ['add', 'sub', 'mul', 'div', 'mix'];
-      p.fluency = { facts: { add: {}, sub: {}, div: {} }, best: {}, history: [] };
-      if (isObj(fl.facts)) Object.keys(KEY).forEach((op) => {
-        if (!own(fl.facts, op) || !isObj(fl.facts[op])) return;
-        Object.keys(fl.facts[op]).slice(0, 300).forEach((k) => {
-          const f = fl.facts[op][k];
+      const fl = raw.fluency;
+      const KEY = { add: /^[nm]?\d{1,4}\+\d{1,4}$/, sub: /^[nm]?\d{1,4}-\d{1,4}$/, mul: /^\d{1,2}x\d{1,2}$/, div: /^\d{1,3}\/\d{1,3}$/ };
+      const MODE = /^(?:(?:add|sub)[23]?|mul|div|mix(?:[123][123])?)[mx]?$/; // a best time is kept per round type, level and style
+      const record = (src, op, into) => {
+        if (!isObj(src) || !own(src, op) || !isObj(src[op])) return;
+        Object.keys(src[op]).slice(0, 800).forEach((k) => {
+          const f = src[op][k];
           if (!KEY[op].test(k) || !isObj(f)) return;
           const n = int(f.n, 0, 100000, 0);
-          p.fluency.facts[op][k] = { n, c: Math.min(n, int(f.c, 0, 100000, 0)), recent: bits(f.recent, 6) };
-          if (Array.isArray(f.t)) p.fluency.facts[op][k].t = f.t.slice(-5).map((x) => int(x, 300, 20000, 20000));
+          into[k] = { n, c: Math.min(n, int(f.c, 0, 100000, 0)), recent: bits(f.recent, 6) };
+          if (Array.isArray(f.t)) into[k].t = f.t.slice(-5).map((x) => int(x, 300, 20000, 20000));
         });
-      });
-      if (isObj(fl.best)) MODES.forEach((m) => { if (own(fl.best, m) && int(fl.best[m], 0, 3600000, 0) > 0) p.fluency.best[m] = int(fl.best[m], 1, 3600000, 1); });
+      };
+      p.fluency = { facts: { add: {}, sub: {}, div: {} }, miss: { add: {}, sub: {}, mul: {}, div: {} }, best: {}, history: [], level: { add: 1, sub: 1 }, style: 'normal' };
+      ['add', 'sub', 'div'].forEach((op) => record(fl.facts, op, p.fluency.facts[op]));
+      ['add', 'sub', 'mul', 'div'].forEach((op) => record(fl.miss, op, p.fluency.miss[op]));
+      if (isObj(fl.best)) Object.keys(fl.best).slice(0, 200).forEach((m) => { if (MODE.test(m) && int(fl.best[m], 0, 3600000, 0) > 0) p.fluency.best[m] = int(fl.best[m], 1, 3600000, 1); });
       if (Array.isArray(fl.history)) fl.history.slice(-40).forEach((h) => {
-        if (!isObj(h) || MODES.indexOf(h.op) === -1) return;
+        if (!isObj(h) || typeof h.op !== 'string' || !MODE.test(h.op)) return;
         const total = int(h.total, 0, 100, 0);
         p.fluency.history.push({ ts: int(h.ts, 0, 4102444800000, 0), op: h.op, ms: int(h.ms, 0, 3600000, 0), score: Math.min(total, int(h.score, 0, 100, 0)), total });
+      });
+      if (isObj(fl.level)) ['add', 'sub'].forEach((op) => { p.fluency.level[op] = int(fl.level[op], 1, 3, 1); });
+      if (['normal', 'missing', 'both'].indexOf(fl.style) !== -1) p.fluency.style = fl.style;
+    }
+    // Practice papers: how far up each ladder she is. Only written when the backup has them.
+    if (isObj(raw.papers)) {
+      p.papers = { arith: { steps: {}, history: [] }, reason: { steps: {}, history: [] } };
+      ['arith', 'reason'].forEach((t) => {
+        const r = raw.papers[t]; if (!own(raw.papers, t) || !isObj(r)) return;
+        if (isObj(r.steps)) [1, 2, 3, 4].forEach((n) => {
+          const x = r.steps[n]; if (!own(r.steps, n) || !isObj(x)) return;
+          const total = int(x.total, 1, 100, 1), tries = int(x.tries, 1, 100000, 1);
+          p.papers[t].steps[n] = { best: Math.min(total, int(x.best, 0, 100, 0)), total, tries, passed: x.passed === true };
+        });
+        if (Array.isArray(r.history)) r.history.slice(-60).forEach((h) => {
+          if (!isObj(h) || [1, 2, 3, 4].indexOf(Number(h.step)) === -1) return;
+          const total = int(h.total, 0, 100, 0);
+          p.papers[t].history.push({ ts: int(h.ts, 0, 4102444800000, 0), type: t, step: Number(h.step), score: Math.min(total, int(h.score, 0, 100, 0)), total, ms: int(h.ms, 0, 36000000, 0) });
+        });
       });
     }
     p.term = TERMS.indexOf(raw.term) !== -1 ? raw.term : 'auto';

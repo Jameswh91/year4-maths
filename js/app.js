@@ -13,13 +13,13 @@
   /* ---------- storage: one or more learners on this device ---------- */
   const KEY = 'y4maths.v2', KEY_V1 = 'y4maths.v1';
   const todayKey = () => M.review.dayKey(new Date());
-  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, fluency: M.fluency.blank(), term: 'auto', stars: 0, coins: 0, earned: 0, avatar: M.avatar.blank(), badges: {}, days: {}, diag: { skills: {} }, hist: M.history.create(todayKey(), {}, {}) }; }
+  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, fluency: M.fluency.blank(), papers: M.papers.blank(), term: 'auto', stars: 0, coins: 0, earned: 0, avatar: M.avatar.blank(), badges: {}, days: {}, diag: { skills: {} }, hist: M.history.create(todayKey(), {}, {}) }; }
   function withDefaults(p) {
     const b = blank(), o = Object.assign(b, p);
     if (p.coins == null) o.coins = undefined; // saved before the shop existed: starting coins for the stars she already has
     o.mtc = Object.assign(blank().mtc, p.mtc || {});
-    o.fluency = Object.assign(M.fluency.blank(), p.fluency || {});
-    o.fluency.facts = Object.assign({ add: {}, sub: {}, div: {} }, o.fluency.facts);
+    o.fluency = M.fluency.fix(p.fluency);
+    o.papers = M.papers.fix(p.papers);
     o.diag = Object.assign({ skills: {} }, p.diag || {});
     // history: keep what is saved; older saves get one seeded from the totals they already have (once, then it grows)
     o.hist = M.history.sanitize(p.hist, new Set(ALL)) || M.history.create(todayKey(), o.skills, o.diag.skills);
@@ -188,6 +188,7 @@
       case 'topic': return 'topic:' + screen.id;
       case 'tables': case 'tables-results': case 'mtc': case 'mtc-results': return 'tables';
       case 'fluency': case 'fluency-results': return 'fluency';
+      case 'papers': case 'paper-results': return 'papers';
       case 'diag': case 'diag-results': case 'lesson': return 'diag';
       case 'trophies': return 'trophies';
       case 'shop': return 'shop';
@@ -225,6 +226,7 @@
         ${item('weak', 'data-go="weak"', ico('target', 18), 'Weak spots', hasWeakData() ? {} : { dim: true, tip: 'Unlocks after a few rounds' })}
         ${item('tables', 'data-go="tables"', ico('clock', 18), 'Times tables')}
         ${item('fluency', 'data-go="fluency"', ico('play', 18), 'Quick facts')}
+        ${item('papers', 'data-go="papers"', ico('pencil', 18), 'Practice papers')}
         <div class="ngroup">Browse</div>
         <button class="nitem${act && act.indexOf('topic:') === 0 && !topicsOpen ? ' on-soft' : ''}" data-act="topics" aria-expanded="${topicsOpen}" aria-controls="navTopics" aria-label="Topics" data-tip-label="Topics"${term && !topicsOpen ? ' data-tip="Some are taught this term" aria-describedby="navdTopics"' : ''}>
           <span class="nico">${ico('grid', 18)}</span><span class="nlabel">Topics</span>${term && !topicsOpen ? '<span class="ndot"></span><span class="vh" id="navdTopics">Some are taught this term</span>' : ''}<span class="nchev${topicsOpen ? ' open' : ''}">${ico('chev', 16)}</span></button>
@@ -328,7 +330,7 @@
     if (t.id === 'navToggle') { prefs.navCollapsed = !prefs.navCollapsed; save(); renderNav(); return; }
     closeDrawer();
     if (t.dataset.topic) { topicView(t.dataset.topic); return; }
-    ({ home, today: goToday, term: goTerm, mixed: goMixed, weak: goWeak, tables: tablesView, fluency: fluencyView, mtc: mtcHome, diag: diagHub, profiles: profilesView, trophies, shop, parent: parentView }[t.dataset.go] || home)();
+    ({ home, today: goToday, term: goTerm, mixed: goMixed, weak: goWeak, tables: tablesView, fluency: fluencyView, papers: papersView, mtc: mtcHome, diag: diagHub, profiles: profilesView, trophies, shop, parent: parentView }[t.dataset.go] || home)();
   });
   $app.addEventListener('click', (e) => { if (e.target.closest('[data-shop]')) shop(); });
   document.getElementById('menuBtn').addEventListener('click', () => {
@@ -746,6 +748,7 @@
           ${brandNew ? action('todayTile', 'history', "Today's practice", 'A quick mix of questions', '#0ea5e9') : action('diagTile', 'search', 'Find my gaps', 'Short check-ups', '#7950f2')}
           ${action('mtc', 'clock', 'Times tables', 'Fill in your map', '#12a35e')}
           ${action('fluencyTile', 'play', 'Quick facts', 'Beat your best time', '#e8590c')}
+          ${action('papersTile', 'pencil', 'Practice papers', 'Work up to a full paper', '#0b7285')}
           ${action('weak', 'target', 'Weak spots', hasWeakData() ? 'Extra practice where it is needed' : 'Unlocks after a few rounds', '#f76707', hasWeakData() ? '' : ' dim')}
           ${action('mixed', 'shuffle', 'Mixed practice', '10 questions from every topic', '#4263eb')}
         </section>
@@ -761,6 +764,7 @@
     on('#weak', 'click', goWeak);
     on('#mtc', 'click', tablesView);
     on('#fluencyTile', 'click', fluencyView);
+    on('#papersTile', 'click', papersView);
     on('#diagGo', 'click', diagHub);
     on('#todayGo', 'click', goToday);
     on('#todayTile', 'click', goToday);
@@ -1129,6 +1133,7 @@
     onAll('#termSel', 'change', (el) => { store.term = el.value; save(); refreshParent(); });
     on('#back', 'click', home);
     on('#pvDiag', 'click', diagHub);
+    on('#pvPapers', 'click', papersView);
     on('#pvToday', 'click', goToday);
     on('#pvJourney', 'click', journey);
     on('#pvReco', 'click', () => { const nx = story().next; if (nx) start(SK[nx.id].skill.name, [nx.id]); });
@@ -1173,6 +1178,7 @@
     return `${needsPanel()}
       ${recoCard()}
       ${weekCard()}
+      ${papersParentPanel()}
       ${daysPanel()}
       ${mtcParentPanel()}
       ${sessionsPanel()}
@@ -2166,6 +2172,170 @@
     on('#dgHub', 'click', diagHub);
   }
 
+  /* ---------- PRACTICE PAPERS: a ladder up to a full paper ---------- */
+  /* Arithmetic and reasoning papers in the shape of the ones used in school, made from this app's own skills (js/papers.js).
+     Taking one: no feedback, no hints, answers marked at the end, a clock on the timed steps. A paper does not change her levels or
+     review schedule: it is a measure, not practice. What it finds goes into "Fix these first" (a normal round on those skills). */
+  const PPR = M.papers;
+  let PP = null;
+  function stopPaper() { if (PP) { clearInterval(PP.tick); PP = null; } }
+  const ppTitle = (st) => PPR.NAME[st.type] + ' · ' + st.name;
+
+  function papersView() {
+    stopMtc();
+    screen = { name: 'papers' };
+    const rec = store.papers;
+    const ladder = (type) => {
+      const open = PPR.open(rec, type);
+      return `<section class="panel paperpanel" id="papers-${type}"><h2 class="ptitle">${PPR.NAME[type]} paper</h2><p class="muted">${PPR.BLURB[type]}</p>
+        <ol class="ladder">${PPR.STEPS.map((x) => {
+          const st = PPR.step(type, x.n), r = rec[type].steps[x.n], isOpen = x.n <= open, done = !!(r && r.passed);
+          const status = done ? `Passed · best ${r.best} out of ${r.total}` : r && r.tries ? `Best so far ${r.best} out of ${r.total}` : isOpen ? 'Ready' : 'Opens when you pass the step before';
+          return `<li class="rung${done ? ' done' : ''}${isOpen ? '' : ' locked'}"><span class="rungicon" aria-hidden="true">${done ? ico('check', 18) : isOpen ? x.n : ico('lock', 16)}</span>
+            <span class="rungtext"><b>Step ${x.n}: ${x.name}</b><small>${st.count} questions · ${st.timed ? PPR.minutes(st.ms) : 'no timer'}</small><small>${status}</small></span>
+            ${isOpen ? `<button class="btn small${done || x.n < open ? ' ghost' : ''}" data-paper="${type}" data-step="${x.n}" aria-label="${done || r ? 'Try' : 'Start'} ${st.name}, ${PPR.NAME[type]} paper">${done || r ? 'Try again' : 'Start'}</button>` : ''}</li>`;
+        }).join('')}</ol></section>`;
+    };
+    set(`
+      ${backBtn('Back')}
+      ${pageHead(ico('pencil', 26), 'Practice papers', 'Work your way up to a full paper, one step at a time. Score ' + Math.round(PPR.PASS * 100) + '% to open the next step. There are no hints during a paper, and every answer is explained afterwards.', '#0b7285')}
+      ${PPR.TYPES.map(ladder).join('')}
+      <p class="note">These are practice papers made by this app. They are not the real tests, and they never change your levels.</p>`);
+    on('#back', 'click', home);
+    onAll('[data-paper]', 'click', (el) => paperStart(el.dataset.paper, Number(el.dataset.step)));
+  }
+
+  function paperStart(type, stepNo) {
+    stopMtc(); S = null; DG = null;
+    const st = PPR.step(type, stepNo);
+    const qs = PPR.build(type, stepNo, (id, lvl) => SK[id].skill.gen(lvl));
+    qs.forEach((q) => { q.uid = newUid(); });
+    PP = { st, qs, i: 0, results: [], q: null, startedAt: Date.now(), deadline: st.timed ? Date.now() + st.ms : null, tick: null };
+    if (st.timed) PP.tick = setInterval(ppTick, 500);
+    paperDraw();
+  }
+  const ppLeft = () => PP.deadline - Date.now();
+  function ppTick() {
+    if (!PP) return;
+    if (screen.name !== 'play') { stopPaper(); return; } // she went somewhere else
+    const left = ppLeft(), el = $app.querySelector('#ppClock');
+    if (el) el.textContent = PPR.clock(left);
+    if (left <= 0) paperFinish(true);
+  }
+
+  function paperDraw() {
+    screen = { name: 'play' };
+    const q = PP.q = PP.qs[PP.i], st = PP.st, n = PP.qs.length, last = PP.i === n - 1;
+    const hint = q.hint || (q.kind === 'fraction' ? 'Type a fraction like 3/8' : q.kind === 'time' ? 'Type the time like 4:35' : q.kind === 'coords' ? 'Type like 3,4' : '');
+    const wide = ['text', 'fraction', 'time', 'coords'].includes(q.kind);
+    padReset();
+    set(`
+      <div class="playbar">
+        <button class="iconbtn" id="quit" aria-label="Stop the paper">${ico('close', 20)}</button>
+        <div class="progress" role="progressbar" aria-label="Questions answered in this paper" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${PP.i}"><i style="width:${Math.round((PP.i / n) * 100)}%"></i></div>
+        <div class="counter">${st.timed ? `<span class="vh">Time left </span><b id="ppClock">${PPR.clock(ppLeft())}</b>` : `<b>${PP.i + 1}</b>/${n}`}</div>
+      </div>
+      <div class="qwrap${prefs.workings ? ' open' : ''}">
+      <div class="qcard">
+        ${qhead(esc(ppTitle(st)) + ' · Question ' + (PP.i + 1) + ' of ' + n)}
+        <div class="prompt">${q.prompt}</div>
+        ${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
+        <form id="ans" autocomplete="off">
+          <div class="inrow">
+            ${q.prefix ? `<span class="affix">${q.prefix}</span>` : ''}
+            <input id="a" class="${wide ? 'wide' : ''}" type="text" inputmode="${inputMode(q)}" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer">
+            ${q.suffix ? `<span class="affix">${q.suffix}</span>` : ''}
+          </div>
+          ${hint ? `<div class="hint">${esc(hint)}</div>` : ''}
+          <div class="actions"><button class="btn big" id="check" type="submit">${last ? 'Finish paper' : 'Next'}${last ? '' : ico('arrow', 18)}</button>
+            <button class="btn big ghost" id="skip" type="button">${last ? 'Finish without answering' : 'Skip'}</button>${workBtn()}</div>
+        </form>
+        ${flagPanel()}
+      </div>
+      ${workingsHTML()}
+      </div>`);
+    initPad();
+    mountPad(q);
+    initListen(q);
+    initFlag(() => PP && PP.q, () => ({ answered: false }));
+    on('#quit', 'click', () => { if (confirm('Stop this paper? It will not be marked or saved.')) { stopPaper(); papersView(); } });
+    on('#ans', 'submit', (e) => { e.preventDefault(); paperAnswer(false); });
+    on('#skip', 'click', () => paperAnswer(true));
+    const input = $app.querySelector('#a'); if (input) input.focus();
+  }
+
+  function paperAnswer(skip) {
+    if (!PP) return;
+    const input = $app.querySelector('#a'), val = input ? input.value.trim() : '', q = PP.q;
+    if (!skip && !val) { input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 350); input.focus(); return; }
+    const ok = skip ? false : markOrNudge(q, val, input);
+    if (ok === null) return; // asked to write it differently: nothing is recorded yet
+    PP.results.push({ skill: q.skill, ok, given: skip ? '' : val, q });
+    PP.i++;
+    if (PP.i >= PP.qs.length) paperFinish(false); else paperDraw();
+  }
+
+  function paperFinish(timeUp) {
+    const g = PP; if (!g) return;
+    stopPaper();
+    const spent = Math.min(Date.now() - g.startedAt, g.st.timed ? g.st.ms : Infinity);
+    // time ran out: what she had not reached counts as not answered
+    const unanswered = g.qs.slice(g.results.length).map((q) => ({ skill: q.skill, ok: false, given: '', q, unanswered: true }));
+    const all = g.results.concat(unanswered), an = PPR.analyse(all, (id) => SK[id].topic.id);
+    const out = PPR.record(store.papers, g.st.type, g.st.n, an.score, an.total, spent, Date.now());
+    store.sessions.push({ ts: Date.now(), label: 'Practice paper: ' + ppTitle(g.st), score: an.score, total: an.total, paper: true });
+    if (store.sessions.length > 60) store.sessions.shift();
+    save();
+    const rw = reward({ kind: 'paper', score: an.score, total: an.total, passed: out.passed, step: g.st.n });
+    const fixIds = an.lost.slice(0, 8).map((x) => x.skill);
+    const nextOpen = out.opened || (g.st.n < PPR.stepCount && out.passed ? g.st.n + 1 : 0);
+    const pct = Math.round((an.score / an.total) * 100);
+    const msg = out.passed ? (g.st.n === PPR.stepCount ? 'You passed the full paper!' : 'Step passed!') : pct >= 50 ? 'A good go. Nearly there.' : 'Good practice. Every paper makes the next one easier.';
+    screen = { name: 'paper-results' };
+    set(`
+      <section class="panel result">
+        <div class="qmeta">${esc(ppTitle(g.st))}</div>
+        ${ring(an.score, an.total)}
+        <h2>${msg}</h2>
+        <p class="muted">${pct}% · ${PPR.clock(spent)}${timeUp ? ' · time was up' : ''}${unanswered.length ? ' · ' + plural(unanswered.length, 'question') + ' not answered' : ''}</p>
+        ${out.opened ? `<p><span class="chip lvlup">${ico('lock', 14)} Step ${out.opened} is open</span></p>` : ''}
+        ${!out.passed ? `<p class="muted">Score ${Math.round(PPR.PASS * 100)}% (${Math.ceil(PPR.PASS * an.total - 1e-9)} out of ${an.total}) to open the next step.</p>` : ''}
+        ${rewardHTML(rw)}
+        <div class="cta-row center">
+          ${nextOpen ? `<button class="btn big" id="ppNext">Next: ${esc(PPR.step(g.st.type, nextOpen).name)}${ico('arrow', 18)}</button>` : ''}
+          ${fixIds.length ? `<button class="btn big${nextOpen ? ' ghost' : ''}" id="ppFix">${ico('target', 18)}Fix these first</button>` : ''}
+          <button class="btn big ghost" id="ppAgain">Try this paper again</button><button class="btn big ghost" id="ppHome">All papers</button></div>
+      </section>
+      <section class="panel"><h2 class="ptitle">Marks by topic</h2><div class="tablewrap"><table class="stats"><thead><tr><th>Topic</th><th>Marks</th></tr></thead><tbody>${M.topics.filter((t) => an.byTopic[t.id]).map((t) => {
+        const b = an.byTopic[t.id]; return `<tr><td>${t.icon} ${esc(t.title)}</td><td>${b.score} out of ${b.total}</td></tr>`;
+      }).join('')}</tbody></table></div></section>
+      ${fixIds.length ? `<section class="panel"><h2 class="ptitle">Fix these first</h2><p>${an.lost.slice(0, 8).map((x) => `<span class="chip">${esc(SK[x.skill].skill.name)}${x.lost > 1 ? ' (' + x.lost + ' marks)' : ''}</span>`).join('')}</p>
+        <p class="hint">A normal practice round on just these, with hints and explanations.</p></section>` : ''}
+      <section class="panel"><h2 class="ptitle">Every question</h2>
+        <ol class="review ppreview">${all.map((r, i) => `<li><span class="mark ${r.ok ? 'y' : 'n'}">${r.ok ? ico('check', 16) : ico('close', 16)}</span><div>
+          <div class="ppq"><b>${i + 1}.</b> ${r.q.prompt}</div>${r.q.visual ? `<div class="visual">${r.q.visual}</div>` : ''}
+          <div>${r.ok ? 'You wrote' : r.unanswered ? 'Not answered' : r.given ? 'You wrote' : 'Skipped'}${r.given ? ` <b>${esc(r.given)}</b>` : ''}${r.ok ? '' : `. The answer is <b>${M.answerHTML(r.q)}</b>.`}</div>
+          ${r.ok ? '' : `<details class="how"><summary>Show me why</summary><div class="howbody">${M.support.worked(r.q) ? M.support.worked(r.q).html : esc(r.q.explain || '')}</div></details>`}</div></li>`).join('')}</ol></section>`);
+    celebrate(rw, { score: an.score, total: an.total });
+    on('#ppNext', 'click', () => paperStart(g.st.type, nextOpen));
+    on('#ppFix', 'click', () => start('Fix these first', fixIds));
+    on('#ppAgain', 'click', () => paperStart(g.st.type, g.st.n));
+    on('#ppHome', 'click', papersView);
+  }
+
+  /* Parent view: where she is on each ladder */
+  function papersParentPanel() {
+    const rec = store.papers, tried = PPR.TYPES.some((t) => Object.keys(rec[t].steps).length);
+    return `<div class="panel" id="papersPanel"><h2 class="ptitle">Practice papers</h2>
+      ${tried ? `<div class="tablewrap"><table class="stats"><thead><tr><th>Paper</th><th>Step</th><th>Best</th><th>Tries</th></tr></thead><tbody>${PPR.TYPES.map((t) => PPR.STEPS.map((x) => {
+        const r = rec[t].steps[x.n]; if (!r) return '';
+        return `<tr><td>${PPR.NAME[t]}</td><td>${x.n}. ${x.name}</td><td>${r.best} / ${r.total}${r.passed ? ' (passed)' : ''}</td><td>${r.tries}</td></tr>`;
+      }).join('')).join('')}</tbody></table></div>
+      <p class="hint">Steps open at ${Math.round(PPR.PASS * 100)}%. These are practice papers made by the app, not the real tests, and they do not change her levels.</p>`
+      : '<p>No practice papers taken yet. They are a four-step ladder, for arithmetic and for reasoning, that ends in a full paper.</p>'}
+      <div class="cta-row" style="margin:8px 0 0"><button class="btn ghost" id="pvPapers">Open practice papers</button></div></div>`;
+  }
+
   /* ---------- MINI-LESSONS: a short lesson before practising a weak skill ---------- */
   const LS_MAX = 3; // lessons in one go, so it never turns into a wall of teaching
   let LS = null;
@@ -2377,7 +2547,7 @@
   /* ---------- TIMES TABLES CHECK ---------- */
   const TM = M.mtc;
   let MT = null; // current times-tables-check run
-  function stopMtc() { if (MT) { clearTimeout(MT.timer); clearTimeout(MT.pause); MT = null; } stopGo(); stopFl(); }
+  function stopMtc() { if (MT) { clearTimeout(MT.timer); clearTimeout(MT.pause); MT = null; } stopGo(); stopFl(); stopPaper(); }
 
   /* ---------- TIMES TABLES: the map and the 2-minute go ---------- */
   /* The map: one square per fact, coloured by how quickly she answers it right (see Maths.mtc.band). Squares are read out in words. */
@@ -2515,31 +2685,47 @@
   const FL_INFO = { add: ['➕', 'Add', '#4263eb'], sub: ['➖', 'Subtract', '#e8590c'], mul: ['✖️', 'Times', '#12a35e'], div: ['➗', 'Divide', '#7950f2'], mix: ['🎲', 'Mixed', '#0ea5e9'] };
   const upText = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   /* every fact of the operations a mode uses, with its colour band now: what "moved up" is measured against */
-  const flBands = (mode) => { const out = {}; (mode === 'mix' ? FLU.OPS : [mode]).forEach((op) => { const facts = FLU.record(store, op); FLU.facts(op).forEach((f) => { out[op + ':' + f.key] = FLU.band(op, facts, f.key); }); }); return out; };
+  const flBands = (mode, o) => { const out = {}, missing = o.style === 'missing'; (mode === 'mix' ? FLU.OPS : [mode]).forEach((op) => { const facts = FLU.record(store, op, missing), bo = { level: o.levels[op], missing }; FLU.facts(op, bo.level).forEach((f) => { out[op + ':' + f.key] = FLU.band(op, facts, f.key, bo); }); }); return out; };
 
-  function fluencyView() {
+  function fluencyView(focusId) {
     stopMtc();
     screen = { name: 'fluency' };
-    const best = store.fluency.best;
+    const fl = store.fluency, o = FLU.options(store), best = fl.best;
     const card = (mode) => {
       const [tile, name, color] = FL_INFO[mode];
-      const sub = mode === 'mix' ? 'A bit of each' : (() => { const c = FLU.counts(mode, FLU.record(store, mode)); return c.fast + ' of ' + FLU.total(mode) + ' facts fast'; })();
-      return `<button class="option" id="fl-${mode}" data-mode="${mode}" style="--c:${color}"><span class="tile" aria-hidden="true">${tile}</span><b>${name}</b>
-        <small>${best[mode] ? 'Best time ' + FLU.fmt(best[mode]) : 'No time yet'}</small><small>${sub}</small></button>`;
+      const lvl = (mode === 'add' || mode === 'sub') && o.levels[mode] > 1 ? ' · Level ' + o.levels[mode] : '';
+      const sub = mode === 'mix' ? 'A bit of each' : (() => { const c = FLU.counts(mode, FLU.record(store, mode, o.style === 'missing'), { level: o.levels[mode], missing: o.style === 'missing' }); return c.fast + ' of ' + FLU.total(mode, o.levels[mode]) + ' facts fast'; })();
+      const t = best[FLU.modeKey(mode, o)];
+      return `<button class="option" id="fl-${mode}" data-mode="${mode}" style="--c:${color}"><span class="tile" aria-hidden="true">${tile}</span><b>${name}${lvl}</b>
+        <small>${t ? 'Best time ' + FLU.fmt(t) : 'No time yet'}</small><small>${sub}</small>${FLU.ready(fl.history, mode, o) ? `<small class="tryit">Quick and accurate: try Level ${o.levels[mode] + 1}</small>` : ''}</button>`;
     };
+    const radios = (name, legend, items, cur, next) => `<fieldset class="lvlset"><legend>${legend}</legend><div class="lvlrow">${items.map((it) => `<label class="lvl"><input type="radio" name="${name}" value="${it.v}"${it.v === cur ? ' checked' : ''}><span><b>${it.title}</b><small>${it.sub}</small>${it.v === next ? '<em class="tryit">Try this next</em>' : ''}</span></label>`).join('')}</div></fieldset>`;
+    const lvlItems = (op) => FLU.LEVELS.map((v) => ({ v, title: 'Level ' + v, sub: FLU.LEVEL_NAME[v] + ' · ' + FLU.LEVEL_EG[op][v] }));
     set(`
       ${backBtn('Back')}
       ${pageHead('⚡', 'Quick facts', '10 facts, as fast as you can. Beat your best time!', '#e8590c')}
       <section class="options">${FLU.MODES.map(card).join('')}</section>
+      <section class="panel" id="flOptions"><h2 class="ptitle">Make it harder</h2>
+        ${radios('lvl-add', 'Adding', lvlItems('add'), o.levels.add, FLU.ready(fl.history, 'add', o) ? o.levels.add + 1 : 0)}
+        ${radios('lvl-sub', 'Taking away', lvlItems('sub'), o.levels.sub, FLU.ready(fl.history, 'sub', o) ? o.levels.sub + 1 : 0)}
+        ${radios('style', 'Style of question', FLU.STYLES.map((v) => ({ v, title: FLU.STYLE_NAME[v], sub: FLU.STYLE_EG[v] })), o.style, 0)}
+        <p class="hint">Each level and style keeps its own best time. Missing numbers are harder: you have to turn the fact round.</p></section>
       <p class="note">Getting one wrong shows the answer and it comes back a bit later, so it adds to your time. Facts you know well turn green as you get quicker.</p>`);
     on('#back', 'click', home);
     onAll('.option[data-mode]', 'click', (el) => fluencyStart(el.dataset.mode));
+    onAll('#flOptions input[type=radio]', 'change', (el) => {
+      if (el.name === 'style') store.fluency.style = el.value;
+      else store.fluency.level[el.name === 'lvl-add' ? 'add' : 'sub'] = Number(el.value);
+      save(); fluencyView(el.name);
+    });
+    if (focusId) { const el = $app.querySelector('#flOptions input[name="' + focusId + '"]:checked'); if (el) el.focus({ preventScroll: true }); }
   }
 
   function fluencyStart(mode) {
     stopMtc();
-    const rest = FLU.round(mode, (op) => FLU.record(store, op), FLU.COUNT);
-    FL = { mode, rest, total: rest.length, q: null, done: 0, results: [], spent: 0, shownAt: 0, running: false, answered: false, before: flBands(mode), prevBest: store.fluency.best[mode] };
+    const o = FLU.options(store), key = FLU.modeKey(mode, o);
+    const rest = FLU.round(mode, (op, missing) => FLU.record(store, op, missing), FLU.COUNT, o);
+    FL = { mode, o, key, label: FLU.describe(mode, o), rest, total: rest.length, q: null, done: 0, results: [], spent: 0, shownAt: 0, running: false, answered: false, before: flBands(mode, o), prevBest: store.fluency.best[key] };
     FL.tick = setInterval(flTick, 250);
     flShow();
   }
@@ -2563,7 +2749,7 @@
         <div class="counter" aria-hidden="true"><b id="flClock">${upText(flElapsed())}</b></div>
       </div>
       <div class="qcard mtc">
-        <div class="qmeta">Quick facts · ${FL_INFO[FL.mode][1]} · ${FL.done + 1} of ${FL.total}${best ? ' · Best ' + FLU.fmt(best) : ''}</div>
+        <div class="qmeta">Quick facts · ${FL.label} · ${FL.done + 1} of ${FL.total}${best ? ' · Best ' + FLU.fmt(best) : ''}</div>
         <form id="ans" autocomplete="off">
           <div class="mtc-row"><span class="mtc-q">${FLU.text(q)}</span>
             <input id="a" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer"></div>
@@ -2584,7 +2770,7 @@
     const ok = /^\d+$/.test(val) && Number(val) === q.answer, ms = Date.now() - FL.shownAt;
     FL.spent += ms; FL.running = false;
     // a fact she has just seen the answer to is not recalled quickly, so a second go counts as a right answer but sets no speed
-    TM.record(FLU.record(store, q.op), q.key, ok, q.again ? undefined : ms);
+    TM.record(FLU.record(store, q.op, !!q.missing), q.key, ok, q.again ? undefined : ms);
     FL.results.push({ q, given: val, ok, ms });
     save();
     sfx(ok ? 'right' : 'wrong');
@@ -2593,7 +2779,7 @@
     FL.answered = true;
     input.disabled = true;
     $app.querySelector('#fb').innerHTML = `<div class="fb bad"><span class="fbicon">${ico('close', 18)}</span><div>
-      <strong class="t">${U.pick(TRY)}</strong><div>${FLU.text(q)} <b>${q.answer}</b></div>
+      <strong class="t">${U.pick(TRY)}</strong><div>${q.missing ? esc(FLU.full(q)) + '<br>The missing number is <b>' + q.answer + '</b>' : esc(FLU.text(q)) + ' <b>' + q.answer + '</b>'}</div>
       ${q.misses < FLU.MAX_MISSES ? '<div class="why">This one comes back in a moment.</div>' : ''}</div></div>
       <div class="actions"><button class="btn big" id="next" type="button">Next${ico('arrow', 18)}</button></div>`;
     const chk = $app.querySelector('#check'); if (chk) chk.classList.add('hide');
@@ -2604,24 +2790,24 @@
     const g = FL; if (!g) return;
     stopFl();
     const sum = FLU.summary(g.results, g.total), fl = store.fluency, nb = FLU.newBest(g.prevBest, sum.ms);
-    fl.best[g.mode] = nb.best;
-    fl.history.push({ ts: Date.now(), op: g.mode, ms: sum.ms, score: sum.score, total: sum.total });
+    fl.best[g.key] = nb.best;
+    fl.history.push({ ts: Date.now(), op: g.key, ms: sum.ms, score: sum.score, total: sum.total });
     if (fl.history.length > FLU.TIME_KEPT) fl.history.shift();
     save();
-    const rw = reward({ kind: 'fluency', mode: g.mode, score: sum.score, total: sum.total, newBest: nb.isBest });
-    const after = flBands(g.mode);
+    const rw = reward({ kind: 'fluency', mode: g.key, score: sum.score, total: sum.total, newBest: nb.isBest });
+    const after = flBands(g.mode, g.o);
     const nUp = Object.keys(after).filter((k) => TM.BAND_RANK[after[k]] > TM.BAND_RANK[g.before[k]]).length;
     const msg = sum.score === sum.total ? 'Perfect!' : sum.score >= sum.total * 0.8 ? 'Fantastic!' : sum.score >= sum.total * 0.6 ? 'Really good effort!' : 'Good practice. These will stick!';
     screen = { name: 'fluency-results' };
     set(`
       <section class="panel result">
-        <div class="qmeta">Quick facts · ${FL_INFO[g.mode][1]}</div>
+        <div class="qmeta">Quick facts · ${g.label}</div>
         <p class="jbig"><b>${FLU.fmt(sum.ms)}</b></p>
         <h2>${msg}</h2>
         <p>${nb.first ? "That's your time to beat." : nb.isBest ? `<span class="chip lvlup">New best!</span> It was ${FLU.fmt(nb.was)}.` : `Your best is ${FLU.fmt(nb.best)}. Can you beat it?`}</p>
         <p>${sum.score} of ${sum.total} right first time${nUp ? ` <span class="chip">${plural(nUp, 'fact')} got quicker</span>` : ''}</p>
         ${rewardHTML(rw)}
-        ${sum.missed.length ? `<div class="flmiss"><h3>Look at these again</h3><p>${sum.missed.map((q) => `<span class="chip">${esc(FLU.text(q))} ${q.answer}</span>`).join('')}</p></div>` : ''}
+        ${sum.missed.length ? `<div class="flmiss"><h3>Look at these again</h3><p>${sum.missed.map((q) => `<span class="chip">${esc(FLU.full(q))}</span>`).join('')}</p></div>` : ''}
         <div class="cta-row center"><button class="btn big" id="again">Go again</button><button class="btn big ghost" id="home">Quick facts</button></div>
       </section>`);
     celebrate(rw, { score: sum.score, total: sum.total });

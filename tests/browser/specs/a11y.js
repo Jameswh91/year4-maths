@@ -29,6 +29,11 @@ async function tour(page, label) {
   await page.click('#next');
   for (let i = 0; i < 14 && !(await page.locator('.result').count()); i++) { await page.fill('#a', String(await factAnswer())); await page.press('#a', 'Enter'); }
   await page.waitForSelector('.result'); await scan('quick facts results');
+  // Practice papers: the ladders, a question, and the marks and review afterwards
+  await go('papers'); await page.waitForSelector('#papers-arith'); await scan('practice papers');
+  await page.click('[data-paper="arith"][data-step="1"]'); await page.waitForSelector('.qcard .prompt'); await scan('a practice paper question');
+  for (let i = 0; i < 10; i++) await page.click('#skip');
+  await page.waitForSelector('.result'); await scan('practice paper results');
   await go('parent');
   for (const tab of ['progress', 'skills', 'settings']) { await H.parentTab(page, tab); await openAll(); await scan('parent view, ' + tab); }
   await H.parentTab(page, 'progress');
