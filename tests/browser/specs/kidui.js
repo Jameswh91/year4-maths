@@ -114,7 +114,8 @@ module.exports = (test) => {
       await H.load(page, url);
       await page.evaluate(([db]) => localStorage.setItem('y4maths.v2', db), [H.seedDB({ name: 'Mia', stars: n })]);
       await H.reload(page);
-      assert.match(await H.text(page, '#nav .nme small'), new RegExp('^' + want + ' ·'), 'sidebar says ' + want);
+      assert.match(await H.text(page, '#nav .nme small'), new RegExp('^' + want + '\\b'), 'sidebar says ' + want);
+      assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('#nav .nme .sep'), '::before').content), /·/, 'the dot between stars and streak is still drawn (by CSS)');
       assert.ok(new RegExp('\\b' + want + '\\b').test(await H.text(page, '.rewardbar')), 'home says ' + want);
       await H.goNav(page, 'Trophies');
       assert.ok(new RegExp('\\b' + want + '\\b').test(await H.text(page, '.pagehead')), 'trophies says ' + want);

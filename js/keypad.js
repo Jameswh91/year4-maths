@@ -20,7 +20,6 @@
     am: { label: 'am', aria: 'a m' },
     pm: { label: 'pm', aria: 'p m' },
   };
-  const DIGIT_NAMES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 
   /* Which keys a question needs, as rows: [{ k, label, aria }]. null = no pad for this question (words, e.g. a shape name),
      so the device keyboard is used. 'whole' is the times tables check: whole numbers only. Every key is on offer whether or
@@ -40,7 +39,7 @@
         break;
       default: return null;
     }
-    const digit = (d) => ({ k: d, label: d, aria: DIGIT_NAMES[Number(d)] });
+    const digit = (d) => ({ k: d, label: d, aria: d }); // named by the digit it shows, so voice control ("click 7") and screen readers agree with the screen
     const rows = DIGITS.map((r) => r.map(digit));
     // bottom left: the extra key this question needs; or, in the timed times tables check (which has no Check button), Enter
     const spare = extra ? Object.assign({ k: extra }, KEY[extra]) : q.enter ? { k: 'enter', label: '✓', aria: 'enter', enter: true } : { k: '', label: '', aria: '', blank: true };

@@ -196,8 +196,11 @@
     const item = (key, go, icon, label, o) => {
       o = o || {};
       const id = 'navd' + (++tipN);
-      return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}${o.sub ? ' sub' : ''}" ${go} aria-label="${label}" data-tip-label="${label}"${o.tip ? ` data-tip="${esc(o.tip)}" aria-describedby="${id}"` : ''}${act === key ? ' aria-current="page"' : ''}>
-        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span>${o.dot ? '<span class="ndot"></span>' : ''}${o.count ? `<span class="ncount">${o.count}</span>` : ''}${o.coins != null ? `<span class="ncoins">${ico('coin', 13)}${o.coins}</span>` : ''}${o.tip ? `<span class="vh" id="${id}">${esc(o.tip)}</span>` : ''}</button>`;
+      // a count or a coin balance sits beside the label, so its description joins the accessible name (which must contain every
+      // word shown) instead of being a hidden extra that would repeat the number
+      const named = !!o.count || o.coins != null;
+      return `<button class="nitem${act === key ? ' on' : ''}${o.dim ? ' dim' : ''}${o.sub ? ' sub' : ''}" ${go} aria-label="${named ? `${label}, ${esc(o.tip || (o.count != null ? o.count : o.coins))}` : label}" data-tip-label="${label}"${o.tip ? ` data-tip="${esc(o.tip)}"${named ? '' : ` aria-describedby="${id}"`}` : ''}${act === key ? ' aria-current="page"' : ''}>
+        <span class="nico${o.emoji ? ' emoji' : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${icon}</span><span class="nlabel">${label}</span> ${o.dot ? '<span class="ndot"></span>' : ''}${o.count ? `<span class="ncount">${o.count}</span>` : ''}${o.coins != null ? `<span class="ncoins">${ico('coin', 13)}${o.coins}</span>` : ''}${o.tip && !named ? `<span class="vh" id="${id}">${esc(o.tip)}</span>` : ''}</button>`;
     };
     const streak = RW.dayStreak(store.days, new Date());
     const nm = store.name ? esc(store.name) : 'Practising';
@@ -223,8 +226,8 @@
         ${item('shop', 'data-go="shop"', ico('shirt', 18), 'My character', { coins: store.coins, tip: store.coins + (store.coins === 1 ? ' coin' : ' coins') })}
         ${item('trophies', 'data-go="trophies"', ico('trophy', 18), 'Trophies')}
         ${item('parent', 'data-go="parent"', ico('user', 18), 'Parent view')}
-        <button class="nme" data-go="profiles" aria-label="${nm}: switch learner" data-tip-label="${nm}" data-tip="Switch learner"><span class="avatar" aria-hidden="true">${store.name ? esc(store.name.trim().charAt(0).toUpperCase()) : ico('user', 16)}</span>
-          <span class="nlabel nmeta"><b>${nm}</b><small>${plural(store.stars, 'star')} · ${streak} day streak</small></span></button>
+        <button class="nme" data-go="profiles" aria-label="${nm}, ${plural(store.stars, 'star')}, ${streak} day streak. Switch learner" data-tip-label="${nm}" data-tip="Switch learner"><span class="avatar" aria-hidden="true"${store.name ? ` data-i="${esc(store.name.trim().charAt(0).toUpperCase())}"` : ''}>${store.name ? '' : ico('user', 16)}</span>
+          <span class="nlabel nmeta"><b>${nm}</b> <small>${plural(store.stars, 'star')} <span class="sep"></span>${streak} day streak</small></span></button>
       </div>`;
   }
   function closeDrawer() { shellEl.classList.remove('open'); const b = document.getElementById('menuBtn'); if (b) b.setAttribute('aria-expanded', 'false'); }
@@ -747,7 +750,7 @@
     set(`
       <div class="playbar">
         <button class="iconbtn" id="quit" aria-label="Stop practising">${ico('close', 20)}</button>
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${S.total}" aria-valuenow="${S.i}"><i style="width:${pct}%"></i></div>
+        <div class="progress" role="progressbar" aria-label="Questions answered in this round" aria-valuemin="0" aria-valuemax="${S.total}" aria-valuenow="${S.i}"><i style="width:${pct}%"></i></div>
         <div class="counter">${S.isTwin ? 'Similar question' : `<b>${S.i + 1}</b>/${S.total}`}</div>
         <div class="streak">${streakHTML(S.streak)}</div>
       </div>
@@ -1887,7 +1890,7 @@
       ${pageHead(ico('user', 26), "Who's practising?", 'Each learner has their own levels, stars and check-up results on this device.', '#4263eb')}
       <section class="panel"><div class="learners">${db.order.map((id) => {
         const pr = db.profiles[id];
-        return `<button class="learner${id === db.current ? ' on' : ''}" data-learner="${id}"><span class="avatar" aria-hidden="true">${pr.name ? esc(pr.name.trim().charAt(0).toUpperCase()) : '?'}</span>
+        return `<button class="learner${id === db.current ? ' on' : ''}" data-learner="${id}"><span class="avatar" aria-hidden="true" data-i="${pr.name ? esc(pr.name.trim().charAt(0).toUpperCase()) : '?'}"></span>
           <span class="lmeta"><b>${esc(pr.name || 'New learner')}</b><small>${plural(pr.stars, 'star')}</small></span>${id === db.current ? '<span class="chip">Current</span>' : ''}</button>`;
       }).join('')}
         <button class="learner add" id="addLearner"><span class="avatar plus" aria-hidden="true">+</span><span class="lmeta"><b>Add a learner</b><small>For a friend or sibling</small></span></button></div></section>`);
@@ -1976,7 +1979,7 @@
     set(`
       <div class="playbar">
         <button class="iconbtn" id="quit" aria-label="Stop the check-up">${ico('close', 20)}</button>
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${DG.idx}"><i style="width:${pct}%"></i></div>
+        <div class="progress" role="progressbar" aria-label="Questions answered in this check-up" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${DG.idx}"><i style="width:${pct}%"></i></div>
         <div class="counter">Skill <b>${DG.idx + 1}</b>/${n}</div>
       </div>
       <div class="qwrap${prefs.workings ? ' open' : ''}">
@@ -2091,7 +2094,7 @@
     set(`
       <div class="playbar">
         <button class="iconbtn" id="quit" aria-label="Stop the lesson">${ico('close', 20)}</button>
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${LS.c + 1}"><i style="width:${Math.round(((LS.c + 1) / total) * 100)}%"></i></div>
+        <div class="progress" role="progressbar" aria-label="Pages in this lesson" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${LS.c + 1}"><i style="width:${Math.round(((LS.c + 1) / total) * 100)}%"></i></div>
         <div class="counter">Lesson <b>${LS.i + 1}</b>/${LS.ids.length}</div>
       </div>
       <div class="qcard lesson">
@@ -2430,7 +2433,7 @@
     set(`
       <div class="playbar">
         <button class="iconbtn" id="quit" aria-label="Stop">${ico('close', 20)}</button>
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${MT.i}"><i style="width:${Math.round((MT.i / n) * 100)}%"></i></div>
+        <div class="progress" role="progressbar" aria-label="Questions answered in the times tables check" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${MT.i}"><i style="width:${Math.round((MT.i / n) * 100)}%"></i></div>
         <div class="counter"><b>${MT.i + 1}</b>/${n}</div>
       </div>
       <div class="qcard mtc">
