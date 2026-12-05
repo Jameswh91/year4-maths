@@ -527,6 +527,21 @@ if (M.rewards) (function rewards() {
   chk('bottoms: every one draws on every body shape', A.itemsFor('bottoms').every((it) => A.BODIES.every((n, b) => { const av = A.blank(); av.look.body = b; av.worn.bottoms = it.id; return !/undefined|NaN/.test(A.render(av)); })));
   chk('bottoms: they can be bought, worn and swapped, but not taken off', (() => { const p = A.fix({ stars: 0, coins: 100, earned: 100 }); return A.buy(p, 'bt-denim').ok && p.avatar.worn.bottoms === 'bt-denim' && p.coins === 60 && A.wear(p, 'bt-jeans') && p.avatar.worn.bottoms === 'bt-jeans' && !A.takeOff(p, 'bottoms') && p.avatar.worn.bottoms === 'bt-jeans'; })());
   chk('bottoms: a save from before them is wearing jeans, and the label names what is worn', A.sanitize({ worn: { top: 'top-blue' } }).worn.bottoms === 'bt-jeans' && /wearing Tartan skirt/.test(A.render(Object.assign(A.blank(), { worn: Object.assign(A.blank().worn, { bottoms: 'bt-tartan' }) }))));
+  // seasonal items: for sale all year in their own tab, highlighted in their months
+  (() => {
+    const seasonal = A.seasonal(), ids = A.SEASONS.map((x) => x.id);
+    chk('seasonal: there are items for every season, two each', ids.every((id) => seasonal.filter((i) => i.season === id).length === 2), ids.map((id) => seasonal.filter((i) => i.season === id).length));
+    chk('seasonal: every one belongs to a known season and costs coins', seasonal.every((i) => ids.includes(i.season) && i.price > 0));
+    chk('seasonal: they are bought in the Seasonal tab, not in the slot tabs', seasonal.every((i) => A.tabFor(i) === 'season') && A.ITEMS.filter((i) => !i.season).every((i) => A.tabFor(i) === i.slot) && A.SLOTS.every((sl) => A.itemsFor(sl.id).every((i) => !i.season)));
+    chk('seasonal: ones she owns are listed in their slot too, so she can swap them', (() => { const p = A.fix({ stars: 0, coins: 500, earned: 500 }); A.buy(p, 'hat-santa'); return A.itemsFor('hat', p.avatar).some((i) => i.id === 'hat-santa') && !A.itemsFor('hat', A.blank()).some((i) => i.id === 'hat-santa') && !A.itemsFor('top', p.avatar).some((i) => i.id === 'top-jumper'); })());
+    chk('seasonal: buying and wearing one works like anything else', (() => { const p = A.fix({ stars: 0, coins: 100, earned: 100 }); return A.buy(p, 'bg-snow').ok && p.avatar.worn.bg === 'bg-snow' && p.coins === 40 && A.buy(p, 'bg-snow').reason === 'owned'; })());
+    chk('seasonal: a saved one survives sanitising, and it can be a saving goal', (() => { const a = A.sanitize({ owned: ['hat-witch'], worn: { hat: 'hat-witch' }, goal: 'top-jumper' }); return a.worn.hat === 'hat-witch' && a.goal === 'top-jumper'; })());
+    const d = (m) => new Date(2026, m - 1, 15);
+    chk('seasonal: in season in their own months', A.inSeason('christmas', d(12)) && A.inSeason('halloween', d(10)) && A.inSeason('winter', d(1)) && A.inSeason('winter', d(12)) && A.inSeason('summer', d(7)) && A.inSeason('easter', d(4)) && A.inSeason('spring', d(5)) && A.inSeason('autumn', d(11)));
+    chk('seasonal: and not out of them', !A.inSeason('christmas', d(7)) && !A.inSeason('halloween', d(11)) && !A.inSeason('summer', d(12)) && !A.inSeason('easter', d(9)) && !A.inSeason('nope', d(1)));
+    chk('seasonal: every month of the year has at least one season on', Array.from({ length: 12 }, (_, i) => ids.some((id) => A.inSeason(id, d(i + 1)))).every(Boolean));
+    chk('seasonal: they all draw on every body shape, with no junk text', seasonal.every((it) => A.BODIES.every((n, b) => { const av = A.blank(); av.look.body = b; av.worn[it.slot] = it.id; return !/undefined|NaN|\[object/.test(A.render(av)); })));
+  })();
   // saving goals: one thing to save up for, only a reminder and a bar
   (() => {
     const crown = A.item('hat-crown'), cap = A.item('hat-cap');

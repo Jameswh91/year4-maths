@@ -554,7 +554,7 @@
     shopUI.first = !!(opts && opts.first);
     if (shopUI.first) shopUI.tab = 'me';
     const want = opts && opts.pick ? AV.item(opts.pick) : null; // from her saving goal: open on that item
-    if (want) { shopUI.tab = want.slot; shopUI.pick = want.id; }
+    if (want) { shopUI.tab = AV.tabFor(want); shopUI.pick = want.id; }
     set(shopUI.first ? `
       ${pageHead(ico('shirt', 26), 'Make your character', 'Pick how you look. You can change it any time.', '#f59f00')}
       <div id="shopRoot"></div>
@@ -585,9 +585,9 @@
       } else if (t.id === 'shopGoalStop') {
         AV.clearGoal(store); shopUI.msg = 'Stopped saving for that.'; shopUI.pick = null; save(); paintShop(`[data-tab="${shopUI.tab}"]`);
       } else if (t.id === 'goalSee') {
-        const g = AV.goalInfo(store); if (g) { shopUI.tab = g.item.slot; shopUI.pick = g.item.id; shopUI.msg = ''; paintShop(`[data-item="${g.item.id}"]`); }
+        const g = AV.goalInfo(store); if (g) { shopUI.tab = AV.tabFor(g.item); shopUI.pick = g.item.id; shopUI.msg = ''; paintShop(`[data-item="${g.item.id}"]`); }
       } else if (t.id === 'shopOff') {
-        const slot = shopUI.tab; AV.takeOff(store, slot); shopUI.msg = 'Taken off.'; shopUI.pick = null; save(); paintShop(`[data-tab="${slot}"]`);
+        const slot = it ? it.slot : shopUI.tab; AV.takeOff(store, slot); shopUI.msg = 'Taken off.'; shopUI.pick = null; save(); paintShop(`[data-tab="${slot}"]`);
       }
     });
     paintShop();
@@ -599,7 +599,7 @@
     const copy = (o) => JSON.parse(JSON.stringify(o));
     const view = copy(av);
     if (pick) view.worn[pick.slot] = pick.id;
-    const tabs = AV.SLOTS.concat([{ id: 'me', label: 'Me', icon: '🙂' }]);
+    const tabs = AV.SLOTS.concat([{ id: 'season', label: 'Seasonal', icon: '🎃' }, { id: 'me', label: 'Me', icon: '🙂' }]);
     // what the try-on bar says
     let act;
     if (pick) {
@@ -630,13 +630,19 @@
         <h3 class="melabel">Face</h3><div class="shopgrid small">${AV.FACES.map((n, i) => opt('face', i, n, 'head', bare)).join('')}</div>
         <h3 class="melabel">Body shape</h3><div class="shopgrid small">${AV.BODIES.map((n, i) => opt('body', i, n, 'full', bare)).join('')}</div>`;
     } else {
-      body = `<div class="shopgrid">${AV.itemsFor(tab).map((it) => {
-        const owned = AV.owns(av, it.id), wearing = av.worn[tab] === it.id, trying = shopUI.pick === it.id;
-        const thumb = copy(av); thumb.worn[tab] = it.id;
+      const itemBtn = (it) => {
+        const owned = AV.owns(av, it.id), wearing = av.worn[it.slot] === it.id, trying = shopUI.pick === it.id;
+        const thumb = copy(av); thumb.worn[it.slot] = it.id;
         return `<button class="shopitem${wearing ? ' wearing' : owned ? ' owned' : ''}${trying ? ' trying' : ''}" data-item="${it.id}" aria-pressed="${trying}">
-          <span class="thumb">${AV.render(thumb, { crop: tab, hidden: true })}</span><b>${esc(it.name)}</b>
+          <span class="thumb">${AV.render(thumb, { crop: it.slot, hidden: true })}</span><b>${esc(it.name)}</b>
           <small>${wearing ? '✓ Wearing' : owned ? 'Yours' : coinAmt(it.price)}</small></button>`;
-      }).join('')}</div>`;
+      };
+      if (tab === 'season') {
+        // everything is for sale all year; the seasons that are on now come first, with a label
+        const now = new Date(), live = AV.SEASONS.filter((x) => AV.inSeason(x.id, now)), rest = AV.SEASONS.filter((x) => !AV.inSeason(x.id, now));
+        body = `<p class="hint seasonhint">Everything here is for sale all year. The things for the time of year are at the top.</p>` + live.concat(rest).map((x) => `<h3 class="melabel season"><span aria-hidden="true">${x.icon}</span> ${x.label}${live.includes(x) ? ' <span class="seasonnow">In season now</span>' : ''}</h3>
+          <div class="shopgrid">${AV.seasonal().filter((it) => it.season === x.id).map(itemBtn).join('')}</div>`).join('');
+      } else body = `<div class="shopgrid">${AV.itemsFor(tab, av).map(itemBtn).join('')}</div>`;
     }
     root.innerHTML = `
       <section class="panel shop">
