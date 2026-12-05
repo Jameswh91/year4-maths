@@ -48,6 +48,8 @@
   const SP = M.speech && M.speech.supported() ? M.speech : null; // read aloud (the device's own voice), or nothing if it has none
   const RK = M.ranks;                 // the rank ladder, from coins earned (see js/ranks.js)
   const CE = M.celebrate || null;     // confetti for the big moments (decoration; see js/celebrate.js)
+  const SD = M.sound && M.sound.supported() ? M.sound : null; // short synthesised sounds, off until a parent switches them on (see js/sound.js)
+  const sfx = (name) => { if (SD && prefs.sound === 'on') SD.play(name); };
   const TH = window.Y4Theme || { apply() {}, resolved: () => 'light', THEMES: [], SIZES: [], FONTS: [] };
   const prefs = db.prefs;              // device settings shared by every learner
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* ignore */ } }
@@ -481,9 +483,11 @@
   const rankLine = (k) => k.max ? 'You have reached the top rank!' : plural(k.toNext, 'more coin') + ' to ' + k.next.name;
   /* A cheer for a perfect round, a new badge or a level-up. Switched off by Calm in Parent view, and by reduced motion. */
   function celebrate(rw, e) {
-    if (!CE || prefs.celebrate === 'off') return;
+    if (!CE) return;
     const kind = CE.kind({ score: e.score, total: e.total, fresh: rw.fresh.length, ups: e.ups, noPerfect: e.noPerfect, rankUp: !!rw.rankUp });
-    if (kind) CE.burst(kind);
+    if (!kind) return;
+    sfx(kind);                                                     // the sound has its own switch, apart from Calm
+    if (prefs.celebrate !== 'off') CE.burst(kind);
   }
   const calendarHTML = (n) => `<div class="cal" role="img" aria-label="Days practised in the last ${n} days">${RW.recentDays(store.days, n).map((d) =>
     `<span class="calday"><i class="${d.on ? 'on' : ''}${d.today ? ' today' : ''}" data-tip="${d.key}"></i><small>${d.label}</small></span>`).join('')}</div>`;
@@ -921,6 +925,7 @@
     // a question with the operation step is right first time only if both parts are: the operation, then the calculation
     const q = S.q, twin = !!S.isTwin, opOk = !q.op || S.opChoice.ok, ok = opOk && calcOk;
     S.answered = true;
+    sfx(ok ? 'right' : 'wrong');
     if (twin) {
       // a supported retry: kept apart from her first-try answers, so help cannot inflate her level or score
       recordSupport(q.skill, ok);
@@ -1769,15 +1774,17 @@
     ['textSize', 'normal', 'Text size', [['normal', 'Normal', ''], ['large', 'Large', ''], ['larger', 'Larger', '']]],
     ['font', 'default', 'Font', [['default', 'Standard', ''], ['readable', 'Easy-read', 'clearer letter shapes']]],
     ['celebrate', 'on', 'Celebrations', [['on', 'On', 'confetti for big moments'], ['off', 'Calm', 'no confetti']]],
+    ['sound', 'off', 'Sounds', [['off', 'Off', 'silent'], ['on', 'On', 'short sounds for answers and big moments']], 'sound'],
     ['readAuto', 'off', 'Read every question aloud', [['off', 'Off', 'tap Listen to hear one'], ['on', 'On', 'as each question appears']], 'speech'],
     ['readSpeed', 'normal', 'Speaking speed', [['normal', 'Normal', ''], ['slow', 'Slower', '']], 'speech'],
-  ].filter((r) => r[4] !== 'speech' || SP);
+  ].filter((r) => (r[4] !== 'speech' || SP) && (r[4] !== 'sound' || SD));
   const choiceRows = (rows) => rows.map(([key, dflt, label, opts]) => `<p class="plabel" id="ap-${key}">${label}</p>
       <div class="choices" role="group" aria-labelledby="ap-${key}">${opts.map(([v, t, sub]) => `<button type="button" class="choicebtn" data-appearance="${key}" data-value="${v}" aria-pressed="${(prefs[key] || dflt) === v ? 'true' : 'false'}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`).join('');
   function appearancePanel() {
     return `<div class="panel" id="appearancePanel"><h2 class="ptitle">Appearance</h2>
       <p>Saved on this device, for every learner on it.</p>
       ${choiceRows(APPEARANCE.filter((r) => r[4] !== 'speech'))}
+      ${SD ? `<div class="cta-row" style="margin-top:6px"><button type="button" class="btn ghost small" id="soundTest">${ico('speaker', 16)}Hear the sounds</button></div>` : ''}
     </div>`;
   }
   /* Only on a device that can speak; otherwise there is nothing to set */
@@ -1868,7 +1875,8 @@
 
   function wireParentTools() {
     wireInstallPanel();
-    onAll('[data-appearance]', 'click', (el) => { prefs[el.dataset.appearance] = el.dataset.value; save(); TH.apply(prefs); });
+    onAll('[data-appearance]', 'click', (el) => { prefs[el.dataset.appearance] = el.dataset.value; save(); TH.apply(prefs); if (el.dataset.appearance === 'sound') sfx('right'); }); // switching it on answers with a sound
+    on('#soundTest', 'click', () => { if (SD) { SD.play('right'); setTimeout(() => SD.play('wrong'), 600); setTimeout(() => SD.play('medium'), 1300); } });
     on('#speechTest', 'click', () => { if (SP) SP.speak('3 × 4 = ?', { speed: prefs.readSpeed }); });
     // the buttons change in place (no redraw), so keyboard focus stays where it was
     onAll('[data-keypad]', 'click', (el) => { prefs.keypad = el.dataset.keypad; save(); $app.querySelectorAll('[data-keypad]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.keypad === prefs.keypad))); });
@@ -2224,6 +2232,7 @@
 
   /* What follows a "your turn": say how it went, show the worked answer, then move on. Nothing here counts as a first try. */
   function lessonAfterTry(ok, extra) {
+    sfx(ok ? 'right' : 'wrong');
     const card = LS.cards[LS.c], q = card.q, hasGuided = !!(LS.cards[LS.c + 1] && LS.cards[LS.c + 1].type === 'guided');
     const nextLabel = hasGuided ? 'Guided practice' : LS.i + 1 < LS.ids.length ? 'Next lesson' : 'Start practising';
     $app.querySelector('#lFb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}"><span class="fbicon">${ico(ok ? 'check' : 'close', 18)}</span><div>
@@ -2280,6 +2289,7 @@
   function guidedResolve(ok, how, picked) {
     if (LS.g.over) return;
     LS.g.over = true;
+    sfx(ok ? 'right' : 'wrong');
     const card = LS.cards[LS.c], q = card.q, id = LS.ids[LS.i];
     const outcome = !ok ? 'shown' : LS.g.hints ? 'hinted' : 'clean';
     HX.guided(store.hist, today(), id, outcome, store.skills[id] ? store.skills[id].lvl : 1);
@@ -2421,6 +2431,7 @@
     TM.record(store.mtc.facts, q.key, ok, ms);
     GO.results.push({ q, given: val, ok, ms });
     save();
+    sfx(ok ? 'right' : 'wrong');
     if (ok) { goTick(); if (GO) goShow(); return; }
     GO.answered = true; GO.running = false; // the clock waits while she looks at the answer
     input.disabled = true;
@@ -2540,6 +2551,7 @@
       MT.pause = setTimeout(mtcNext, TM.timing.pauseMs);
       return;
     }
+    sfx(ok ? 'right' : 'wrong');
     $app.querySelector('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}"><span class="fbicon">${ico(ok ? 'check' : 'close', 18)}</span><div>
       <strong class="t">${ok ? U.pick(PRAISE) : U.pick(TRY)}</strong>
       ${ok ? '' : `<div>${q.a} × ${q.b} = <b>${q.answer}</b></div>`}
