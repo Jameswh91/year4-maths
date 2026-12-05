@@ -20,7 +20,7 @@ module.exports = (test) => {
     assert.deepStrictEqual(await page.locator('#shopRoot .shopitem').evaluateAll((els) => els.map((e) => e.dataset.item)), IDS);
     const prices = await page.locator('#shopRoot .shopitem small').allInnerTexts();
     assert.deepStrictEqual(prices.map((t) => Number(t.replace(/\D/g, ''))), [40, 40, 60, 60, 60, 90]);
-    assert.strictEqual(await page.locator('#shopRoot .shopitem svg').count(), 6, 'each is drawn');
+    assert.strictEqual(await page.locator('#shopRoot .shopitem .thumb svg').count(), 6, 'each is drawn');
   });
 
   test('pets: try one on beside her, buy it, and it stays; nothing is spent for trying', async ({ open, url }) => {
