@@ -118,6 +118,21 @@
         p.path.history.push({ ts: int(h.ts, 0, 4102444800000, 0), topic: h.topic, score: Math.min(total, int(h.score, 0, 100, 0)), total, ms: int(h.ms, 0, 36000000, 0) });
       });
     }
+    // Skill checks ("Show you've got it"): the skills she has passed and when the come-back check is due. Only written when the backup has them.
+    if (isObj(raw.wins)) {
+      p.wins = { skills: {}, history: [] };
+      const day = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+      if (isObj(raw.wins.skills)) Object.keys(raw.wins.skills).forEach((id) => {
+        const x = raw.wins.skills[id]; if (!ids.has(id) || !own(raw.wins.skills, id) || !isObj(x)) return;
+        const total = int(x.total, 1, 100, 1), passed = x.passed === true;
+        p.wins.skills[id] = { best: Math.min(total, int(x.best, 0, 100, 0)), total, tries: int(x.tries, 1, 100000, 1), passed, day: passed ? day(x.day) : '', due: passed ? day(x.due) : '', alone: int(x.alone, 0, 100000, 0), aloneDay: day(x.aloneDay) };
+      });
+      if (Array.isArray(raw.wins.history)) raw.wins.history.slice(-60).forEach((h) => {
+        if (!isObj(h) || !ids.has(h.skill) || ['first', 'held', 'slipped', 'again', 'miss'].indexOf(h.kind) === -1) return;
+        const total = int(h.total, 0, 100, 0);
+        p.wins.history.push({ ts: int(h.ts, 0, 4102444800000, 0), skill: h.skill, score: Math.min(total, int(h.score, 0, 100, 0)), total, kind: h.kind });
+      });
+    }
     p.term = TERMS.indexOf(raw.term) !== -1 ? raw.term : 'auto';
     p.stars = int(raw.stars, 0, 1000000, 0);
     // coins and the character; a backup from before the shop gets starting coins for the stars it already has

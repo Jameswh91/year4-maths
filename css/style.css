@@ -1124,3 +1124,8 @@ details.how[open] > summary::after { margin-top: 3px; transform: rotate(-135deg)
 .planitem { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--c, var(--brand)); border-radius: var(--radius-sm); background: var(--surface); }
 .planitem .rungtext b { font-size: 1.02rem; }
 .planq { white-space: nowrap; color: var(--muted); font-size: .9rem; }
+/* Skill checks: "Show you've got it" */
+.wintag { display: inline-flex; align-items: center; gap: 4px; padding: .2em .7em; border-radius: 999px; font-weight: 700; font-size: .85rem; background: var(--good-soft); color: var(--good-ink); }
+.winback { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border: 2px solid var(--brand); }
+.winback .ptitle { margin-bottom: 4px; }
+.winback p { margin: 0; }

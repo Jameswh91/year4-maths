@@ -13,7 +13,7 @@
   /* ---------- storage: one or more learners on this device ---------- */
   const KEY = 'y4maths.v2', KEY_V1 = 'y4maths.v1';
   const todayKey = () => M.review.dayKey(new Date());
-  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, fluency: M.fluency.blank(), papers: M.papers.blank(), path: M.path.blank(), term: 'auto', stars: 0, coins: 0, earned: 0, avatar: M.avatar.blank(), badges: {}, days: {}, diag: { skills: {} }, hist: M.history.create(todayKey(), {}, {}) }; }
+  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, fluency: M.fluency.blank(), papers: M.papers.blank(), path: M.path.blank(), wins: M.wins.blank(), term: 'auto', stars: 0, coins: 0, earned: 0, avatar: M.avatar.blank(), badges: {}, days: {}, diag: { skills: {} }, hist: M.history.create(todayKey(), {}, {}) }; }
   function withDefaults(p) {
     const b = blank(), o = Object.assign(b, p);
     if (p.coins == null) o.coins = undefined; // saved before the shop existed: starting coins for the stars she already has
@@ -21,6 +21,7 @@
     o.fluency = M.fluency.fix(p.fluency);
     o.papers = M.papers.fix(p.papers);
     o.path = M.path.fix(p.path, M.topics.map((t) => t.id));
+    o.wins = M.wins.fix(p.wins, ALL);
     o.diag = Object.assign({ skills: {} }, p.diag || {});
     // history: keep what is saved; older saves get one seeded from the totals they already have (once, then it grows)
     o.hist = M.history.sanitize(p.hist, new Set(ALL)) || M.history.create(todayKey(), o.skills, o.diag.skills);
@@ -61,7 +62,7 @@
   const rec = (id) => store.skills[id] || (store.skills[id] = { lvl: 1, n: 0, c: 0, streak: 0, recent: [] });
   const recentAcc = (r) => (r.recent.length ? r.recent.reduce((a, b) => a + b, 0) / r.recent.length : null);
 
-  const LSN = M.lessons, RW = M.rewards, D = M.diag, F = M.flags, B = M.backup, Rv = M.review, HX = M.history, TG = M.together;
+  const WIN = M.wins, LSN = M.lessons, RW = M.rewards, D = M.diag, F = M.flags, B = M.backup, Rv = M.review, HX = M.history, TG = M.together;
   const today = () => Rv.dayKey(new Date());
   /* 'tomorrow', 'in 5 days', 'on 12 Dec' */
   const whenText = (due) => { const d = Rv.daysBetween(today(), due); return d <= 0 ? 'today' : d === 1 ? 'tomorrow' : d <= 14 ? 'in ' + d + ' days' : 'on ' + new Date(due.replace(/-/g, '/')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
@@ -187,15 +188,19 @@
     screen = { name: 'today' };
     if (!mix.plan.length) { start("Today's practice", ALL); return; }
     const items = Rv.preview(mix, (id) => HX.lastPracticed(store.hist, id), today()), hasTerm = termSkills().length > 0;
-    const total = mix.plan.length;
+    const total = mix.plan.length, back = WIN.back(store.wins, today()).slice(0, 2);
     set(`
       ${pageHead(ico('history', 26), "Today's practice", 'Here is what you will practise today, and why.', '#0ea5e9')}
+      ${back.map((b) => `<section class="panel winback" data-back="${b.id}"><div><h2 class="ptitle">${ico('history', 16, 'inline')} ${esc(SK[b.id].skill.name)}</h2>
+        <p>You showed you've got this. Can you still do it on your own? Five questions, no hints.</p></div>
+        <button class="btn" data-win="${b.id}">Check it still sticks${ico('arrow', 18)}</button></section>`).join('')}
       <section class="panel" id="todayPlan"><h2 class="ptitle">${plural(total, 'question')}</h2>
         <ul class="planlist">${items.map((it) => { const t = SK[it.id].topic; return `<li class="planitem ${it.kind}" data-skill="${it.id}" style="--c:${t.color}">
           <span class="rungicon" aria-hidden="true">${t.icon}</span>
           <span class="rungtext"><b>${esc(SK[it.id].skill.name)}</b><small>${esc(Rv.reason(it, hasTerm))}</small></span>
           <span class="planq">${plural(it.n, 'question')}</span></li>`; }).join('')}</ul></section>
       <div class="cta-row"><button class="btn big" id="todayStart">Start${ico('arrow', 18)}</button> <button class="btn ghost" id="todayBack">Back</button></div>`);
+    onAll('[data-win]', 'click', (el) => winStart(el.dataset.win));
     on('#todayStart', 'click', () => start("Today's practice", Array.from(new Set(mix.plan)), { plan: mix.plan, reviewIds: mix.reviewIds }));
     on('#todayBack', 'click', home);
   }
@@ -208,7 +213,7 @@
       case 'tables': case 'tables-results': case 'mtc': case 'mtc-results': return 'tables';
       case 'fluency': case 'fluency-results': return 'fluency';
       case 'papers': return 'papers';
-      case 'paper-results': return screen.cp ? 'path' : 'papers';
+      case 'paper-results': return screen.win ? 'topic:' + screen.topic : screen.cp ? 'path' : 'papers';
       case 'path': return 'path';
       case 'today': return 'today';
       case 'diag': case 'diag-results': case 'lesson': return 'diag';
@@ -813,12 +818,21 @@
       ${checkpointCard(t)}
       <section class="panel"><h2 class="ptitle">Pick a skill</h2>
         ${t.skills.some((s) => inTerm(s.id)) ? `<p class="hint" style="margin:-2px 0 6px">${ico('pin', 13, 'inline')} = taught this term</p>` : ''}
-        ${t.skills.map((s) => `<div class="skill"><span class="nm">${inTerm(s.id) ? `<span class="pinmark" role="img" data-tip="Taught this term" aria-label="Taught this term">${ico('pin', 14)}</span>` : ''}${esc(s.name)}</span>${masteryTag(s.id)}<button class="btn ghost small" data-skill="${s.id}">Practise</button></div>`).join('')}</section>`);
+        ${t.skills.map((s) => `<div class="skill"><span class="nm">${inTerm(s.id) ? `<span class="pinmark" role="img" data-tip="Taught this term" aria-label="Taught this term">${ico('pin', 14)}</span>` : ''}${esc(s.name)}</span>${masteryTag(s.id)}${winControl(s.id)}<button class="btn ghost small" data-skill="${s.id}">Practise</button></div>`).join('')}</section>`);
     on('#back', 'click', home);
     on('#go', 'click', () => start(t.title, t.skills.map((s) => s.id)));
     on('#mtcGo', 'click', tablesView);
     on('#cpGo', 'click', () => checkpointStart(id));
     onAll('[data-skill]', 'click', (el) => start(SK[el.dataset.skill].skill.name, [el.dataset.skill]));
+    onAll('[data-win]', 'click', (el) => winStart(el.dataset.win));
+  }
+  /* "Show you've got it": on a skill she has tried, a five-question check on that skill (see js/wins.js) */
+  function winControl(id) {
+    const s = WIN.state(store.wins, id, today()), name = esc(SK[id].skill.name);
+    if (s === 'back') return `<button class="btn small" data-win="${id}" aria-label="Check that ${name} still sticks">Check it still sticks</button>`;
+    if (s === 'passed' || s === 'held') return `<span class="wintag" role="img" aria-label="Skill check passed: ${name}">${ico('check', 14)}${s === 'held' ? 'Still got it' : 'Checked'}</span>`;
+    if (!(store.skills[id] || {}).n) return '';
+    return `<button class="btn ghost small" data-win="${id}" aria-label="Show you've got it: ${name}">Show you've got it</button>`;
   }
 
   /* ---------- PRACTICE ---------- */
@@ -1101,6 +1115,8 @@
     const pool = S.pool, label = S.label, opts = S.opts, supported = S.supported.slice();
     const entered = events.filter((e) => e.type === 'entered'), checked = events.filter((e) => e.type !== 'entered');
     const total = S.total;
+    // a round on one skill that went well is the moment to offer the check ("Show you've got it"), unless it is already passed and waiting
+    const winId = pool.length === 1 && score / total >= 0.6 && ['none', 'tried', 'back'].indexOf(WIN.state(store.wins, pool[0], today())) !== -1 ? pool[0] : null;
     screen = { name: 'results' };
     set(`
       <section class="panel result">
@@ -1112,7 +1128,8 @@
         <p class="muted">Best streak: <b>${S.best}</b> in a row</p>
         ${ups.map((c) => `<span class="chip lvlup">Level ${c.lvl}: ${esc(SK[c.id].skill.name)}</span>`).join('')}
         <div class="cta-row center">
-          <button class="btn big" id="again">Practise again</button>
+          ${winId ? `<button class="btn big" id="winGo">${ico('check', 18)}${WIN.state(store.wins, winId, today()) === 'back' ? 'Check it still sticks' : "Show you've got it"}</button>` : ''}
+          <button class="btn big${winId ? ' ghost' : ''}" id="again">Practise again</button>
           <button class="btn big ghost" id="home">All topics</button></div>
       </section>
       ${wrong.length ? `<section class="panel"><h2 class="ptitle">Have another look at these</h2><ul class="review">${wrong.map((r) =>
@@ -1126,6 +1143,7 @@
     S = null;
     celebrate(rw, { score, total, ups: ups.length });
     on('#again', 'click', () => start(label, pool, opts));
+    on('#winGo', 'click', () => winStart(winId));
     on('#home', 'click', home);
   }
 
@@ -1208,6 +1226,7 @@
       ${weekCard()}
       ${pathParentPanel()}
       ${papersParentPanel()}
+      ${winsParentPanel()}
       ${daysPanel()}
       ${mtcParentPanel()}
       ${sessionsPanel()}
@@ -1341,7 +1360,8 @@
     const pov = pathOv();
     const passedNow = PATH.passedIn(store.path, wk0, wk1).map((id) => ({ text: `${M.topics.find((t) => t.id === id).title}: passed the topic checkpoint` }))
       .concat(PPR.passedIn(store.papers, wk0, wk1).map((x) => ({ text: x.step === PPR.stepCount ? `${PPR.NAME[x.type]} paper: passed the full paper` : `${PPR.NAME[x.type]} paper: passed step ${x.step}, ${PPR.STEPS[x.step - 1].name}` })));
-    const clickedAll = passedNow.concat(w.clicked.map((m) => ({
+    const winsNow = WIN.within(store.wins, wk0, wk1).map((x) => ({ text: x.kind === 'held' ? `${nameOf(x.skill)}: still there on her own a few days later` : `${nameOf(x.skill)}: passed the skill check` }));
+    const clickedAll = winsNow.concat(passedNow).concat(w.clicked.map((m) => ({
       text: m.kind === 'level' ? `${nameOf(m.id)}: moved up from Level ${m.from} to Level ${m.to}`
         : m.kind === 'status' ? `${nameOf(m.id)}: check-up went from ${D.STATUS[m.from].label} to ${D.STATUS[m.to].label}`
         : `${nameOf(m.id)}: finished a mini-lesson`,
@@ -2305,7 +2325,8 @@
   const PPR = M.papers;
   let PP = null;
   function stopPaper() { if (PP) { clearInterval(PP.tick); PP = null; } }
-  const ppTitle = (st) => (st.type === 'topic' ? st.title : PPR.NAME[st.type] + ' · ' + st.name);
+  const ppTitle = (st) => (st.type === 'topic' || st.type === 'skill' ? st.title : PPR.NAME[st.type] + ' · ' + st.name);
+  const ppBack = (st) => (st.type === 'skill' ? topicView(st.topicId) : st.type === 'topic' ? pathView() : papersView());
 
   function papersView() {
     stopMtc();
@@ -2338,6 +2359,11 @@
     const t = M.topics.find((x) => x.id === topicId);
     paperBegin(PATH.step(t), PATH.build(t, (id, lvl) => SK[id].skill.gen(lvl)));
   }
+  /* A skill check runs on the same screens as a paper too (st.type is 'skill') */
+  function winStart(skillId) {
+    const k = SK[skillId];
+    paperBegin(WIN.step(k.skill, k.topic), WIN.build(skillId, (id, lvl) => SK[id].skill.gen(lvl)));
+  }
   function paperBegin(st, qs) {
     stopMtc(); S = null; DG = null;
     qs.forEach((q) => { q.uid = newUid(); });
@@ -2362,8 +2388,8 @@
     padReset();
     set(`
       <div class="playbar">
-        <button class="iconbtn" id="quit" aria-label="${st.type === 'topic' ? 'Stop the checkpoint' : 'Stop the paper'}">${ico('close', 20)}</button>
-        <div class="progress" role="progressbar" aria-label="Questions answered in this paper" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${PP.i}"><i style="width:${Math.round((PP.i / n) * 100)}%"></i></div>
+        <button class="iconbtn" id="quit" aria-label="${st.type === 'skill' ? 'Stop the check' : st.type === 'topic' ? 'Stop the checkpoint' : 'Stop the paper'}">${ico('close', 20)}</button>
+        <div class="progress" role="progressbar" aria-label="Questions answered in this ${st.type === 'skill' ? 'check' : 'paper'}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${PP.i}"><i style="width:${Math.round((PP.i / n) * 100)}%"></i></div>
         <div class="counter">${st.timed ? `<span class="vh">Time left </span><b id="ppClock">${PPR.clock(ppLeft())}</b>` : `<b>${PP.i + 1}</b>/${n}`}</div>
       </div>
       <div class="qwrap${prefs.workings ? ' open' : ''}">
@@ -2378,7 +2404,7 @@
             ${q.suffix ? `<span class="affix">${q.suffix}</span>` : ''}
           </div>
           ${hint ? `<div class="hint">${esc(hint)}</div>` : ''}
-          <div class="actions"><button class="btn big" id="check" type="submit">${last ? 'Finish paper' : 'Next'}${last ? '' : ico('arrow', 18)}</button>
+          <div class="actions"><button class="btn big" id="check" type="submit">${last ? (st.type === 'skill' ? 'Finish check' : 'Finish paper') : 'Next'}${last ? '' : ico('arrow', 18)}</button>
             <button class="btn big ghost" id="skip" type="button">${last ? 'Finish without answering' : 'Skip'}</button>${workBtn()}</div>
         </form>
         ${flagPanel()}
@@ -2389,7 +2415,7 @@
     mountPad(q);
     initListen(q);
     initFlag(() => PP && PP.q, () => ({ answered: false }));
-    on('#quit', 'click', () => { if (confirm(st.type === 'topic' ? 'Stop this checkpoint? It will not be marked or saved.' : 'Stop this paper? It will not be marked or saved.')) { stopPaper(); if (st.type === 'topic') pathView(); else papersView(); } });
+    on('#quit', 'click', () => { if (confirm(st.type === 'skill' ? 'Stop this check? It will not be marked or saved.' : st.type === 'topic' ? 'Stop this checkpoint? It will not be marked or saved.' : 'Stop this paper? It will not be marked or saved.')) { stopPaper(); ppBack(st); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); paperAnswer(false); });
     on('#skip', 'click', () => paperAnswer(true));
     const input = $app.querySelector('#a'); if (input) input.focus();
@@ -2413,18 +2439,21 @@
     // time ran out: what she had not reached counts as not answered
     const unanswered = g.qs.slice(g.results.length).map((q) => ({ skill: q.skill, ok: false, given: '', q, unanswered: true }));
     const all = g.results.concat(unanswered), an = PPR.analyse(all, (id) => SK[id].topic.id);
-    const cp = g.st.type === 'topic';
-    const out = cp ? PATH.record(store.path, g.st.topicId, an.score, an.total, spent, Date.now()) : PPR.record(store.papers, g.st.type, g.st.n, an.score, an.total, spent, Date.now());
-    store.sessions.push({ ts: Date.now(), label: (cp ? 'Topic checkpoint: ' : 'Practice paper: ') + ppTitle(g.st), score: an.score, total: an.total, paper: true });
+    const cp = g.st.type === 'topic', win = g.st.type === 'skill';
+    const out = win ? WIN.record(store.wins, g.st.skillId, an.score, an.total, today(), Date.now())
+      : cp ? PATH.record(store.path, g.st.topicId, an.score, an.total, spent, Date.now()) : PPR.record(store.papers, g.st.type, g.st.n, an.score, an.total, spent, Date.now());
+    store.sessions.push({ ts: Date.now(), label: (win ? 'Skill check: ' : cp ? 'Topic checkpoint: ' : 'Practice paper: ') + ppTitle(g.st), score: an.score, total: an.total, paper: true });
     if (store.sessions.length > 60) store.sessions.shift();
     save();
-    const rw = reward({ kind: cp ? 'checkpoint' : 'paper', score: an.score, total: an.total, passed: out.passed, step: g.st.n });
-    const fixIds = an.lost.slice(0, 8).map((x) => x.skill);
-    const nextOpen = cp ? 0 : out.opened || (g.st.n < PPR.stepCount && out.passed ? g.st.n + 1 : 0);
+    const rw = reward({ kind: win ? 'skillcheck' : cp ? 'checkpoint' : 'paper', score: an.score, total: an.total, passed: out.passed, step: g.st.n });
+    const fixIds = win ? [] : an.lost.slice(0, 8).map((x) => x.skill);
+    const nextOpen = cp || win ? 0 : out.opened || (g.st.n < PPR.stepCount && out.passed ? g.st.n + 1 : 0);
     const pct = Math.round((an.score / an.total) * 100);
-    const msg = cp ? (out.passed ? (out.first ? 'Checkpoint passed! This topic is done.' : 'Checkpoint passed again!') : pct >= 50 ? 'A good go. Nearly there.' : 'Good practice. Every try makes the next one easier.')
+    const dueText = win && out.kind === 'first' ? whenText(store.wins.skills[g.st.skillId].due) : '';
+    const winMsg = { first: "You've got it!", held: 'Still got it, on your own!', slipped: 'That one slipped a little. Have another look and try again.', again: "You've got it!", miss: pct >= 50 ? 'A good go. Nearly there.' : 'Good practice. Every try makes the next one easier.' }[out.kind];
+    const msg = win ? winMsg : cp ? (out.passed ? (out.first ? 'Checkpoint passed! This topic is done.' : 'Checkpoint passed again!') : pct >= 50 ? 'A good go. Nearly there.' : 'Good practice. Every try makes the next one easier.')
       : out.passed ? (g.st.n === PPR.stepCount ? 'You passed the full paper!' : 'Step passed!') : pct >= 50 ? 'A good go. Nearly there.' : 'Good practice. Every paper makes the next one easier.';
-    screen = { name: 'paper-results', cp };
+    screen = { name: 'paper-results', cp, win, topic: g.st.topicId };
     set(`
       <section class="panel result">
         <div class="qmeta">${esc(ppTitle(g.st))}</div>
@@ -2432,16 +2461,21 @@
         <h2>${msg}</h2>
         <p class="muted">${pct}% · ${PPR.clock(spent)}${timeUp ? ' · time was up' : ''}${unanswered.length ? ' · ' + plural(unanswered.length, 'question') + ' not answered' : ''}</p>
         ${out.opened ? `<p><span class="chip lvlup">${ico('lock', 14)} Step ${out.opened} is open</span></p>` : ''}
-        ${!out.passed ? `<p class="muted">Score ${Math.round(PPR.PASS * 100)}% (${Math.ceil(PPR.PASS * an.total - 1e-9)} out of ${an.total}) ${cp ? 'to pass this checkpoint. It stays open, so you can try again whenever you like.' : 'to open the next step.'}</p>` : ''}
+        ${out.kind === 'first' ? `<p><span class="chip lvlup">${ico('history', 14)} I will ask again ${dueText} to see if it sticks</span></p>` : ''}
+        ${out.kind === 'held' ? `<p><span class="chip lvlup">${ico('check', 14)} Still there after a few days</span></p>` : ''}
+        ${out.kind === 'slipped' ? `<p class="muted">It will come back in ${WIN.RETRY_DAYS} days.</p>` : ''}
+        ${win && !out.passed ? `<p class="muted">${WIN.NEED} out of ${an.total} to pass. Practise it a little, then try again whenever you like.</p>` : ''}
+        ${!win && !out.passed ? `<p class="muted">Score ${Math.round(PPR.PASS * 100)}% (${Math.ceil(PPR.PASS * an.total - 1e-9)} out of ${an.total}) ${cp ? 'to pass this checkpoint. It stays open, so you can try again whenever you like.' : 'to open the next step.'}</p>` : ''}
         ${cp && out.first ? `<p><span class="chip lvlup">${ico('check', 14)} ${PATH.overview(M.topics, pathStateOf, store.path, store.papers).passed} of ${M.topics.length} topics passed</span></p>` : ''}
         ${rewardHTML(rw)}
         <div class="cta-row center">
+          ${win ? `${out.passed ? '' : `<button class="btn big" id="ppPractise">${ico('play', 18)}Practise this skill</button>`}<button class="btn big${out.passed ? '' : ' ghost'}" id="ppTopic">${esc(SK[g.st.skillId].topic.title)}${ico('arrow', 18)}</button><button class="btn big ghost" id="ppAgain">Try this check again</button>` : `
           ${cp && out.passed ? `<button class="btn big" id="ppPath">My path${ico('arrow', 18)}</button>` : ''}
           ${nextOpen ? `<button class="btn big" id="ppNext">Next: ${esc(PPR.step(g.st.type, nextOpen).name)}${ico('arrow', 18)}</button>` : ''}
           ${fixIds.length ? `<button class="btn big${nextOpen ? ' ghost' : ''}" id="ppFix">${ico('target', 18)}Fix these first</button>` : ''}
-          <button class="btn big ghost" id="ppAgain">${cp ? 'Try this checkpoint again' : 'Try this paper again'}</button>${cp && out.passed ? '' : `<button class="btn big ghost" id="ppHome">${cp ? 'My path' : 'All papers'}</button>`}</div>
+          <button class="btn big ghost" id="ppAgain">${cp ? 'Try this checkpoint again' : 'Try this paper again'}</button>${cp && out.passed ? '' : `<button class="btn big ghost" id="ppHome">${cp ? 'My path' : 'All papers'}</button>`}`}</div>
       </section>
-      ${cp ? `<section class="panel"><h2 class="ptitle">Marks by skill</h2><div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Marks</th></tr></thead><tbody>${SK[g.qs[0].skill].topic.skills.filter((k) => all.some((r) => r.skill === k.id)).map((k) => {
+      ${win ? '' : cp ? `<section class="panel"><h2 class="ptitle">Marks by skill</h2><div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Marks</th></tr></thead><tbody>${SK[g.qs[0].skill].topic.skills.filter((k) => all.some((r) => r.skill === k.id)).map((k) => {
         const rs = all.filter((r) => r.skill === k.id); return `<tr><td>${esc(k.name)}</td><td>${rs.filter((r) => r.ok).length} out of ${rs.length}</td></tr>`;
       }).join('')}</tbody></table></div></section>`
       : `<section class="panel"><h2 class="ptitle">Marks by topic</h2><div class="tablewrap"><table class="stats"><thead><tr><th>Topic</th><th>Marks</th></tr></thead><tbody>${M.topics.filter((t) => an.byTopic[t.id]).map((t) => {
@@ -2457,9 +2491,25 @@
     celebrate(rw, { score: an.score, total: an.total });
     on('#ppNext', 'click', () => paperStart(g.st.type, nextOpen));
     on('#ppFix', 'click', () => start('Fix these first', fixIds));
-    on('#ppAgain', 'click', () => (cp ? checkpointStart(g.st.topicId) : paperStart(g.st.type, g.st.n)));
+    on('#ppAgain', 'click', () => (win ? winStart(g.st.skillId) : cp ? checkpointStart(g.st.topicId) : paperStart(g.st.type, g.st.n)));
+    on('#ppPractise', 'click', () => start(SK[g.st.skillId].skill.name, [g.st.skillId]));
+    on('#ppTopic', 'click', () => topicView(g.st.topicId));
     on('#ppPath', 'click', pathView);
     on('#ppHome', 'click', cp ? pathView : papersView);
+  }
+
+  /* Parent view: the skill checks ("Show you've got it") she has taken, and whether the skills she passed were still there a few days on */
+  function winsParentPanel() {
+    const rec = store.wins, ids = ALL.filter((id) => WIN.tries(rec, id) > 0), t = today();
+    const rows = ids.sort((a, b) => (rec.skills[b].day || '').localeCompare(rec.skills[a].day || '') || (a < b ? -1 : 1)).slice(0, 12);
+    const held = WIN.heldCount(rec), passed = WIN.count(rec), back = WIN.back(rec, t).length;
+    return `<div class="panel" id="winsPanel"><h2 class="ptitle">Skill checks: "Show you've got it"</h2>
+      ${ids.length ? `<p>${passed} skill${passed === 1 ? '' : 's'} passed${passed ? `, ${held} of them still there on her own after a few days` : ''}${back ? `. ${back} come-back check${back === 1 ? ' is' : 's are'} ready` : ''}.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Skill checks"><table class="stats"><thead><tr><th>Skill</th><th>Result</th><th>Tries</th></tr></thead><tbody>${rows.map((id) =>
+        `<tr><td>${esc(SK[id].skill.name)}</td><td>${esc(WIN.result(rec, id, t))}</td><td>${rec.skills[id].tries}</td></tr>`).join('')}</tbody></table></div>
+      ${ids.length > rows.length ? `<p class="hint">The ${rows.length} most recent are shown.</p>` : ''}`
+      : '<p>No skill checks yet. After practising a skill she can take a five-question check on it, and a few days later it comes back to see whether she can still do it on her own.</p>'}
+      <p class="hint">A check is ${WIN.COUNT} questions on one skill with no hints, passed at ${WIN.NEED} right. It does not change her levels.</p></div>`;
   }
 
   /* Parent view: where she is on each ladder */
