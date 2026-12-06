@@ -4,6 +4,17 @@ A small local website of practice questions covering the England Year 4 National
 
 Built in about a day by directing an AI coding agent (Claude Code), with me as product owner, QA and delivery lead. [How this was built](#how-this-was-built) says what that meant in practice, including what the tests caught and what is still unproven.
 
+## Product story (60-second version)
+
+- **Problem:** a Year 4 child needs practice, and a parent needs to know what is actually working, not just a score.
+- **Product in three jobs:** find the child's weak spots, build those skills, show the parent honest progress. Every feature had to serve one of them.
+- **Feedback shaped the plan:** input from a child, a parent and a former teacher changed the roadmap. A teacher asked "does it actually include any teaching?", so mini-lessons became the next build.
+- **Trade-offs I chose:** no accounts and no tracking (it's a child's data); first-try answers kept apart from answers after help; small samples labelled "early indication"; accounts and sync deferred until losing data on one device genuinely hurts.
+- **How AI was used:** Claude Code wrote the code, tests and docs. I set the goals, the order of work, what "done" meant and the quality bar.
+- **Quality evidence:** 160 browser tests across Chromium and WebKit, generated-question tests, CI on every pull request, and deliberately breaking the app to check the tests notice.
+- **Still unproven:** real-device testing, sustained use, teacher review of the lessons, and a screen reader pass. Details in [What is still unproven](#what-is-still-unproven).
+- **Next:** see [ROADMAP.md](ROADMAP.md).
+
 ## Run it
 
 - **Easiest:** double-click `index.html` (works from the file system).
