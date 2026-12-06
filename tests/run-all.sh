@@ -8,6 +8,7 @@ run() { out=$("$@") || status=1; printf '%s\n' "$out" | tail -1; }
 run node tests/generators.test.js
 run node tests/fluency.test.js
 run node tests/papers.test.js
+run node tests/path.test.js
 run node tests/lessons.test.js
 run node tests/pwa.test.js
 run node tests/keypad.test.js

@@ -178,6 +178,11 @@
     return own(RANK, status) ? status : null;
   };
   H.isSecure = (st) => st === 'secure' || st === 'strong';
+  /* The same, from what the app stores for a skill: r is store.skills[id] ({ recent: [1,0,...], lvl }), d is store.diag.skills[id] ({ status }) */
+  H.stateOf = function (r, d) {
+    const recent = r && Array.isArray(r.recent) && r.recent.length ? { n: r.recent.length, c: r.recent.reduce((a, b) => a + b, 0) } : null;
+    return H.state(recent, r && r.lvl ? r.lvl : 1, d ? d.status : null);
+  };
 
   /* ---------- the story ---------- */
   const weekStart = (key) => {
@@ -264,7 +269,7 @@
       const r = skills && skills[s.id], d = diag && diag[s.id], b = h.base[s.id], sd = h.seed[s.id];
       states[s.id] = {
         s0: b ? b.status : sd ? H.state({ n: sd.n, c: sd.c }, sd.lvl, null) : null,
-        s1: H.state(sumRecent(r), r ? r.lvl : 1, d ? d.status : null),
+        s1: H.stateOf(r, d),
       };
     }));
     const counts = (ids, k) => { const c = { strong: 0, secure: 0, building: 0, gap: 0, new: 0 }; ids.forEach((id) => { c[states[id][k] || 'new']++; }); return c; };

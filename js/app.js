@@ -13,13 +13,14 @@
   /* ---------- storage: one or more learners on this device ---------- */
   const KEY = 'y4maths.v2', KEY_V1 = 'y4maths.v1';
   const todayKey = () => M.review.dayKey(new Date());
-  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, fluency: M.fluency.blank(), papers: M.papers.blank(), term: 'auto', stars: 0, coins: 0, earned: 0, avatar: M.avatar.blank(), badges: {}, days: {}, diag: { skills: {} }, hist: M.history.create(todayKey(), {}, {}) }; }
+  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, fluency: M.fluency.blank(), papers: M.papers.blank(), path: M.path.blank(), term: 'auto', stars: 0, coins: 0, earned: 0, avatar: M.avatar.blank(), badges: {}, days: {}, diag: { skills: {} }, hist: M.history.create(todayKey(), {}, {}) }; }
   function withDefaults(p) {
     const b = blank(), o = Object.assign(b, p);
     if (p.coins == null) o.coins = undefined; // saved before the shop existed: starting coins for the stars she already has
     o.mtc = Object.assign(blank().mtc, p.mtc || {});
     o.fluency = M.fluency.fix(p.fluency);
     o.papers = M.papers.fix(p.papers);
+    o.path = M.path.fix(p.path, M.topics.map((t) => t.id));
     o.diag = Object.assign({ skills: {} }, p.diag || {});
     // history: keep what is saved; older saves get one seeded from the totals they already have (once, then it grows)
     o.hist = M.history.sanitize(p.hist, new Set(ALL)) || M.history.create(todayKey(), o.skills, o.diag.skills);
@@ -188,7 +189,9 @@
       case 'topic': return 'topic:' + screen.id;
       case 'tables': case 'tables-results': case 'mtc': case 'mtc-results': return 'tables';
       case 'fluency': case 'fluency-results': return 'fluency';
-      case 'papers': case 'paper-results': return 'papers';
+      case 'papers': return 'papers';
+      case 'paper-results': return screen.cp ? 'path' : 'papers';
+      case 'path': return 'path';
       case 'diag': case 'diag-results': case 'lesson': return 'diag';
       case 'trophies': return 'trophies';
       case 'shop': return 'shop';
@@ -218,6 +221,7 @@
         <button class="sbtoggle" id="navToggle" aria-label="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}" data-tip="${prefs.navCollapsed ? 'Expand menu' : 'Collapse menu'}">${ico(prefs.navCollapsed ? 'next' : 'back', 18)}</button></span></div>
       <div class="snav">
         ${item('home', 'data-go="home"', ico('home', 18), 'Home')}
+        ${item('path', 'data-go="path"', ico('flag', 18), 'My path')}
         <div class="ngroup">Practise</div>
         ${item('today', 'data-go="today"', ico('history', 18), "Today's practice", { count: dueCount, tip: dueCount ? dueCount + ' skill' + (dueCount === 1 ? '' : 's') + ' to review' : '' })}
         ${item('diag', 'data-go="diag"', ico('search', 18), 'Find my gaps')}
@@ -330,7 +334,7 @@
     if (t.id === 'navToggle') { prefs.navCollapsed = !prefs.navCollapsed; save(); renderNav(); return; }
     closeDrawer();
     if (t.dataset.topic) { topicView(t.dataset.topic); return; }
-    ({ home, today: goToday, term: goTerm, mixed: goMixed, weak: goWeak, tables: tablesView, fluency: fluencyView, papers: papersView, mtc: mtcHome, diag: diagHub, profiles: profilesView, trophies, shop, parent: parentView }[t.dataset.go] || home)();
+    ({ home, today: goToday, term: goTerm, mixed: goMixed, weak: goWeak, tables: tablesView, fluency: fluencyView, papers: papersView, path: pathView, mtc: mtcHome, diag: diagHub, profiles: profilesView, trophies, shop, parent: parentView }[t.dataset.go] || home)();
   });
   $app.addEventListener('click', (e) => { if (e.target.closest('[data-shop]')) shop(); });
   document.getElementById('menuBtn').addEventListener('click', () => {
@@ -733,6 +737,7 @@
       ${brandNew
         ? `<button class="hero" id="diagGo"><span class="tile">${ico('search', 30)}</span><span class="htext"><b>Find my gaps</b><small>Start here</small></span><span class="hgo" aria-hidden="true">${ico('play', 26)}</span></button>`
         : `<button class="hero" id="todayGo"><span class="tile">${ico('history', 30)}</span><span class="htext"><b>Today's practice</b><small>${dueNow.length ? plural(dueNow.length, 'skill') + ' to review' : 'A quick mix of questions'}</small></span><span class="hgo" aria-hidden="true">${ico('play', 26)}</span></button>`}
+      ${pathCard()}
       ${rankBar()}
       ${goalBar()}
       <section class="rewardbar" aria-label="Your progress">
@@ -765,6 +770,7 @@
     on('#mtc', 'click', tablesView);
     on('#fluencyTile', 'click', fluencyView);
     on('#papersTile', 'click', papersView);
+    on('#pathCard', 'click', pathView);
     on('#diagGo', 'click', diagHub);
     on('#todayGo', 'click', goToday);
     on('#todayTile', 'click', goToday);
@@ -785,12 +791,14 @@
       ${pageHead(t.icon, t.title, t.blurb, t.color)}
       <div class="cta-row"><button class="btn big" id="go">${ico('play', 18)}Start 10 questions</button>
         ${id === 'muldiv' ? `<button class="btn big good" id="mtcGo">${ico('clock', 18)}Times tables</button>` : ''}</div>
+      ${checkpointCard(t)}
       <section class="panel"><h2 class="ptitle">Pick a skill</h2>
         ${t.skills.some((s) => inTerm(s.id)) ? `<p class="hint" style="margin:-2px 0 6px">${ico('pin', 13, 'inline')} = taught this term</p>` : ''}
-        ${t.skills.map((s) => `<div class="skill"><span class="nm">${inTerm(s.id) ? `<span class="pinmark" data-tip="Taught this term" aria-label="Taught this term">${ico('pin', 14)}</span>` : ''}${esc(s.name)}</span>${masteryTag(s.id)}<button class="btn ghost small" data-skill="${s.id}">Practise</button></div>`).join('')}</section>`);
+        ${t.skills.map((s) => `<div class="skill"><span class="nm">${inTerm(s.id) ? `<span class="pinmark" role="img" data-tip="Taught this term" aria-label="Taught this term">${ico('pin', 14)}</span>` : ''}${esc(s.name)}</span>${masteryTag(s.id)}<button class="btn ghost small" data-skill="${s.id}">Practise</button></div>`).join('')}</section>`);
     on('#back', 'click', home);
     on('#go', 'click', () => start(t.title, t.skills.map((s) => s.id)));
     on('#mtcGo', 'click', tablesView);
+    on('#cpGo', 'click', () => checkpointStart(id));
     onAll('[data-skill]', 'click', (el) => start(SK[el.dataset.skill].skill.name, [el.dataset.skill]));
   }
 
@@ -1134,6 +1142,7 @@
     on('#back', 'click', home);
     on('#pvDiag', 'click', diagHub);
     on('#pvPapers', 'click', papersView);
+    on('#pvPath', 'click', pathView);
     on('#pvToday', 'click', goToday);
     on('#pvJourney', 'click', journey);
     on('#pvReco', 'click', () => { const nx = story().next; if (nx) start(SK[nx.id].skill.name, [nx.id]); });
@@ -1178,6 +1187,7 @@
     return `${needsPanel()}
       ${recoCard()}
       ${weekCard()}
+      ${pathParentPanel()}
       ${papersParentPanel()}
       ${daysPanel()}
       ${mtcParentPanel()}
@@ -2173,13 +2183,100 @@
   }
 
   /* ---------- PRACTICE PAPERS: a ladder up to a full paper ---------- */
+  /* ---------- MY PATH ---------- */
+  /* The route through the year (js/path.js): make each topic's skills Secure, pass the topic's checkpoint (a short practice paper on
+     just that topic), and when every checkpoint is passed the full practice papers are the finale. Only the checkpoint is ever
+     closed, and it opens when every skill in the topic is Secure; everything else is open all the time. */
+  const PATH = M.path;
+  const pathStateOf = (id) => HX.stateOf(store.skills[id], store.diag.skills[id]);
+  const pathOv = () => PATH.overview(M.topics, pathStateOf, store.path, store.papers);
+  const pc = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  /* What to do next, in words: { title, sub, button } */
+  function pathNext(ov) {
+    const n = ov.next;
+    if (n.kind === 'checkpoint') return { title: n.topic.title + ' checkpoint', sub: n.topic.tries ? 'Best so far ' + n.topic.best + ' out of ' + n.topic.outOf + '. Try again when you are ready.' : 'Every skill in ' + n.topic.title + ' is secure. Show it in a ' + PATH.COUNT + '-question paper.', button: n.topic.tries ? 'Try the checkpoint' : 'Start the checkpoint' };
+    if (n.kind === 'practise') return { title: n.topic.title, sub: n.topic.secure + ' of ' + n.topic.total + ' skills secure. Practise the rest, then take the checkpoint.', button: 'Continue' };
+    if (n.kind === 'papers') return { title: 'The full practice papers', sub: 'Every topic checkpoint is passed. The full papers are the finale.', button: 'Practice papers' };
+    return { title: 'You have done it!', sub: 'Every checkpoint and both full papers are passed. Answering them confidently means you are ready.', button: 'Practice papers' };
+  }
+  function pathDo() {
+    const n = pathOv().next;
+    if (n.kind === 'checkpoint') checkpointStart(n.topic.id);
+    else if (n.kind === 'practise') start(n.topic.title, n.skills);
+    else papersView();
+  }
+  /* The card on the home screen */
+  function pathCard() {
+    const ov = pathOv(), nx = pathNext(ov);
+    return `<button class="pathcard" id="pathCard">
+      <span class="tile">${ico('flag', 24)}</span>
+      <span class="ptext"><b>My path</b><small>Next: ${esc(nx.title)}</small>
+        <span class="meter" aria-hidden="true"><i style="width:${pc(ov.secure, ov.skills)}%"></i></span>
+        <small>${ov.secure} of ${ov.skills} skills secure · ${ov.passed} of ${ov.count} checkpoints passed</small></span>
+      <span class="hgo" aria-hidden="true">${ico('arrow', 22)}</span></button>`;
+  }
+  /* A topic's checkpoint, on its page */
+  function checkpointCard(t) {
+    const x = PATH.topic(t, pathStateOf, store.path);
+    const line = x.passed ? `Passed. Best ${x.best} out of ${x.outOf}.`
+      : x.tries ? `Best so far ${x.best} out of ${x.outOf}. Score ${Math.ceil(PATH.PASS * PATH.COUNT - 1e-9)} out of ${PATH.COUNT} to pass.`
+      : x.open ? `Every skill is secure. Show it in a ${PATH.COUNT}-question paper with no hints.`
+      : `Opens when every skill here is secure (${x.secure} of ${x.total} now). Keep practising.`;
+    return `<section class="panel cpcard${x.passed ? ' done' : ''}" id="cpCard"><h2 class="ptitle">${ico(x.passed ? 'check' : x.open ? 'flag' : 'lock', 16, 'inline')} Topic checkpoint</h2>
+      <p>${line}</p>${x.open ? `<div class="cta-row" style="margin:6px 0 0"><button class="btn${x.passed || x.tries ? ' ghost' : ''}" id="cpGo">${x.tries ? 'Try the checkpoint again' : 'Start the checkpoint'}</button></div>` : ''}</section>`;
+  }
+  function pathView() {
+    stopMtc(); stopPaper();
+    screen = { name: 'path' };
+    const ov = pathOv(), nx = pathNext(ov);
+    const stop = (t) => {
+      const line = t.passed ? `Checkpoint passed · best ${t.best} out of ${t.outOf}`
+        : t.tries ? `Checkpoint: best ${t.best} out of ${t.outOf}, ${Math.ceil(PATH.PASS * PATH.COUNT - 1e-9)} to pass`
+        : t.open ? 'Checkpoint ready' : 'Checkpoint opens when every skill is secure';
+      return `<li class="rung stop ${t.status}${ov.next.topic && ov.next.topic.id === t.id ? ' now' : ''}" id="stop-${t.id}" style="--c:${t.color}">
+        <span class="rungicon" aria-hidden="true">${t.passed ? ico('check', 18) : t.icon}</span>
+        <span class="rungtext"><b>${esc(t.title)}</b><small>${t.secure} of ${t.total} skills secure</small>
+          <span class="meter" role="img" aria-label="${t.secure} of ${t.total} skills secure"><i style="width:${pc(t.secure, t.total)}%"></i></span>
+          <small>${line}</small></span>
+        <span class="stopbtns"><button class="btn small ghost" data-topicgo="${t.id}" aria-label="Open topic ${esc(t.title)}">Open topic</button>
+          ${t.open ? `<button class="btn small${t.passed ? ' ghost' : ''}" data-cpgo="${t.id}" aria-label="${t.tries ? 'Try' : 'Start'} the ${esc(t.title)} checkpoint">${t.tries ? 'Try again' : 'Checkpoint'}</button>` : ''}</span></li>`;
+    };
+    const full = PPR.TYPES.map((type) => PPR.isPassed(store.papers, type, PPR.stepCount) ? PPR.NAME[type] + ': full paper passed' : PPR.NAME[type] + ': step ' + PPR.open(store.papers, type) + ' of ' + PPR.stepCount).join(' · ');
+    set(`
+      ${pageHead(ico('flag', 26), 'My path', 'Make the skills in each topic secure, then take its checkpoint. When every checkpoint is passed, the full practice papers are the finale.', '#4263eb')}
+      <section class="panel pathnext" id="pathNext"><div><small class="muted">${ov.next.kind === 'done' ? 'All done' : 'Next'}</small><h2>${esc(nx.title)}</h2><p>${esc(nx.sub)}</p></div>
+        <button class="btn big" id="pathGo">${esc(nx.button)}${ico('arrow', 18)}</button></section>
+      <section class="panel" id="pathTrail"><h2 class="ptitle">${ov.passed} of ${ov.count} topic checkpoints passed</h2>
+        <div class="meter" role="img" aria-label="${ov.secure} of ${ov.skills} skills secure"><i style="width:${pc(ov.secure, ov.skills)}%"></i></div>
+        <p class="hint">${ov.secure} of ${ov.skills} skills secure. A skill is secure when you get most of its questions right at Level 2 or 3.</p>
+        <ol class="ladder trail">${ov.topics.map(stop).join('')}
+          <li class="rung stop finale${ov.ready ? ' now' : ''}" id="stop-papers"><span class="rungicon" aria-hidden="true">${ico('pencil', 18)}</span>
+            <span class="rungtext"><b>The full practice papers</b><small>${ov.ready ? 'Every checkpoint is passed. You are ready for the full papers.' : (ov.count - ov.passed) + ' topic checkpoint' + (ov.count - ov.passed === 1 ? '' : 's') + ' to go. The papers are open any time, but they are the finale.'}</small><small>${esc(full)}</small></span>
+            <span class="stopbtns"><button class="btn small${ov.ready ? '' : ' ghost'}" id="pathPapers">Practice papers</button></span></li></ol></section>
+      <p class="note">Checkpoints and papers are practice made by this app, not the real tests. They never change your levels.</p>`);
+    on('#pathGo', 'click', pathDo);
+    on('#pathPapers', 'click', papersView);
+    onAll('[data-topicgo]', 'click', (el) => topicView(el.dataset.topicgo));
+    onAll('[data-cpgo]', 'click', (el) => checkpointStart(el.dataset.cpgo));
+  }
+  /* Parent view: where she is on the path */
+  function pathParentPanel() {
+    const ov = pathOv();
+    return `<div class="panel" id="pathPanel"><h2 class="ptitle">My path: topics and checkpoints</h2>
+      <p>${ov.passed} of ${ov.count} topic checkpoints passed · ${ov.secure} of ${ov.skills} skills secure. ${ov.finished ? 'Every checkpoint and both full papers are passed.' : ov.ready ? 'Ready for the full practice papers.' : 'The full practice papers are the finale, once the checkpoints are passed.'}</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Topics and checkpoints"><table class="stats"><thead><tr><th>Topic</th><th>Skills secure</th><th>Checkpoint</th><th>Tries</th></tr></thead><tbody>${ov.topics.map((t) =>
+        `<tr><td>${t.icon} ${esc(t.title)}</td><td>${t.secure} of ${t.total}</td><td>${t.passed ? 'Passed · ' + t.best + ' out of ' + t.outOf : t.tries ? 'Best ' + t.best + ' out of ' + t.outOf : t.open ? 'Ready' : 'Not open yet'}</td><td>${t.tries}</td></tr>`).join('')}</tbody></table></div>
+      <p class="hint">A checkpoint is a ${PATH.COUNT}-question practice paper on one topic, made by the app. It opens when every skill in the topic is secure and is passed at ${Math.round(PATH.PASS * 100)}%. It does not change her levels.</p>
+      <div class="cta-row" style="margin:8px 0 0"><button class="btn ghost" id="pvPath">Open My path</button></div></div>`;
+  }
+
   /* Arithmetic and reasoning papers in the shape of the ones used in school, made from this app's own skills (js/papers.js).
      Taking one: no feedback, no hints, answers marked at the end, a clock on the timed steps. A paper does not change her levels or
      review schedule: it is a measure, not practice. What it finds goes into "Fix these first" (a normal round on those skills). */
   const PPR = M.papers;
   let PP = null;
   function stopPaper() { if (PP) { clearInterval(PP.tick); PP = null; } }
-  const ppTitle = (st) => PPR.NAME[st.type] + ' · ' + st.name;
+  const ppTitle = (st) => (st.type === 'topic' ? st.title : PPR.NAME[st.type] + ' · ' + st.name);
 
   function papersView() {
     stopMtc();
@@ -2199,16 +2296,21 @@
     set(`
       ${backBtn('Back')}
       ${pageHead(ico('pencil', 26), 'Practice papers', 'Work your way up to a full paper, one step at a time. Score ' + Math.round(PPR.PASS * 100) + '% to open the next step. There are no hints during a paper, and every answer is explained afterwards.', '#0b7285')}
+      <p class="hint" id="papersPathNote">${(() => { const ov = pathOv(); return ov.ready ? 'Every topic checkpoint on My path is passed, so you are ready for the full papers.' : ov.passed + ' of ' + ov.count + ' topic checkpoints on My path are passed. These papers are open any time, and they are the finale.'; })()}</p>
       ${PPR.TYPES.map(ladder).join('')}
       <p class="note">These are practice papers made by this app. They are not the real tests, and they never change your levels.</p>`);
     on('#back', 'click', home);
     onAll('[data-paper]', 'click', (el) => paperStart(el.dataset.paper, Number(el.dataset.step)));
   }
 
-  function paperStart(type, stepNo) {
+  function paperStart(type, stepNo) { paperBegin(PPR.step(type, stepNo), PPR.build(type, stepNo, (id, lvl) => SK[id].skill.gen(lvl))); }
+  /* A topic checkpoint runs on the same screens as a paper (st.type is 'topic') */
+  function checkpointStart(topicId) {
+    const t = M.topics.find((x) => x.id === topicId);
+    paperBegin(PATH.step(t), PATH.build(t, (id, lvl) => SK[id].skill.gen(lvl)));
+  }
+  function paperBegin(st, qs) {
     stopMtc(); S = null; DG = null;
-    const st = PPR.step(type, stepNo);
-    const qs = PPR.build(type, stepNo, (id, lvl) => SK[id].skill.gen(lvl));
     qs.forEach((q) => { q.uid = newUid(); });
     PP = { st, qs, i: 0, results: [], q: null, startedAt: Date.now(), deadline: st.timed ? Date.now() + st.ms : null, tick: null };
     if (st.timed) PP.tick = setInterval(ppTick, 500);
@@ -2231,7 +2333,7 @@
     padReset();
     set(`
       <div class="playbar">
-        <button class="iconbtn" id="quit" aria-label="Stop the paper">${ico('close', 20)}</button>
+        <button class="iconbtn" id="quit" aria-label="${st.type === 'topic' ? 'Stop the checkpoint' : 'Stop the paper'}">${ico('close', 20)}</button>
         <div class="progress" role="progressbar" aria-label="Questions answered in this paper" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${PP.i}"><i style="width:${Math.round((PP.i / n) * 100)}%"></i></div>
         <div class="counter">${st.timed ? `<span class="vh">Time left </span><b id="ppClock">${PPR.clock(ppLeft())}</b>` : `<b>${PP.i + 1}</b>/${n}`}</div>
       </div>
@@ -2258,7 +2360,7 @@
     mountPad(q);
     initListen(q);
     initFlag(() => PP && PP.q, () => ({ answered: false }));
-    on('#quit', 'click', () => { if (confirm('Stop this paper? It will not be marked or saved.')) { stopPaper(); papersView(); } });
+    on('#quit', 'click', () => { if (confirm(st.type === 'topic' ? 'Stop this checkpoint? It will not be marked or saved.' : 'Stop this paper? It will not be marked or saved.')) { stopPaper(); if (st.type === 'topic') pathView(); else papersView(); } });
     on('#ans', 'submit', (e) => { e.preventDefault(); paperAnswer(false); });
     on('#skip', 'click', () => paperAnswer(true));
     const input = $app.querySelector('#a'); if (input) input.focus();
@@ -2282,16 +2384,18 @@
     // time ran out: what she had not reached counts as not answered
     const unanswered = g.qs.slice(g.results.length).map((q) => ({ skill: q.skill, ok: false, given: '', q, unanswered: true }));
     const all = g.results.concat(unanswered), an = PPR.analyse(all, (id) => SK[id].topic.id);
-    const out = PPR.record(store.papers, g.st.type, g.st.n, an.score, an.total, spent, Date.now());
-    store.sessions.push({ ts: Date.now(), label: 'Practice paper: ' + ppTitle(g.st), score: an.score, total: an.total, paper: true });
+    const cp = g.st.type === 'topic';
+    const out = cp ? PATH.record(store.path, g.st.topicId, an.score, an.total, spent, Date.now()) : PPR.record(store.papers, g.st.type, g.st.n, an.score, an.total, spent, Date.now());
+    store.sessions.push({ ts: Date.now(), label: (cp ? 'Topic checkpoint: ' : 'Practice paper: ') + ppTitle(g.st), score: an.score, total: an.total, paper: true });
     if (store.sessions.length > 60) store.sessions.shift();
     save();
-    const rw = reward({ kind: 'paper', score: an.score, total: an.total, passed: out.passed, step: g.st.n });
+    const rw = reward({ kind: cp ? 'checkpoint' : 'paper', score: an.score, total: an.total, passed: out.passed, step: g.st.n });
     const fixIds = an.lost.slice(0, 8).map((x) => x.skill);
-    const nextOpen = out.opened || (g.st.n < PPR.stepCount && out.passed ? g.st.n + 1 : 0);
+    const nextOpen = cp ? 0 : out.opened || (g.st.n < PPR.stepCount && out.passed ? g.st.n + 1 : 0);
     const pct = Math.round((an.score / an.total) * 100);
-    const msg = out.passed ? (g.st.n === PPR.stepCount ? 'You passed the full paper!' : 'Step passed!') : pct >= 50 ? 'A good go. Nearly there.' : 'Good practice. Every paper makes the next one easier.';
-    screen = { name: 'paper-results' };
+    const msg = cp ? (out.passed ? (out.first ? 'Checkpoint passed! This topic is done.' : 'Checkpoint passed again!') : pct >= 50 ? 'A good go. Nearly there.' : 'Good practice. Every try makes the next one easier.')
+      : out.passed ? (g.st.n === PPR.stepCount ? 'You passed the full paper!' : 'Step passed!') : pct >= 50 ? 'A good go. Nearly there.' : 'Good practice. Every paper makes the next one easier.';
+    screen = { name: 'paper-results', cp };
     set(`
       <section class="panel result">
         <div class="qmeta">${esc(ppTitle(g.st))}</div>
@@ -2299,16 +2403,21 @@
         <h2>${msg}</h2>
         <p class="muted">${pct}% · ${PPR.clock(spent)}${timeUp ? ' · time was up' : ''}${unanswered.length ? ' · ' + plural(unanswered.length, 'question') + ' not answered' : ''}</p>
         ${out.opened ? `<p><span class="chip lvlup">${ico('lock', 14)} Step ${out.opened} is open</span></p>` : ''}
-        ${!out.passed ? `<p class="muted">Score ${Math.round(PPR.PASS * 100)}% (${Math.ceil(PPR.PASS * an.total - 1e-9)} out of ${an.total}) to open the next step.</p>` : ''}
+        ${!out.passed ? `<p class="muted">Score ${Math.round(PPR.PASS * 100)}% (${Math.ceil(PPR.PASS * an.total - 1e-9)} out of ${an.total}) ${cp ? 'to pass this checkpoint. It stays open, so you can try again whenever you like.' : 'to open the next step.'}</p>` : ''}
+        ${cp && out.first ? `<p><span class="chip lvlup">${ico('check', 14)} ${PATH.overview(M.topics, pathStateOf, store.path, store.papers).passed} of ${M.topics.length} topics passed</span></p>` : ''}
         ${rewardHTML(rw)}
         <div class="cta-row center">
+          ${cp && out.passed ? `<button class="btn big" id="ppPath">My path${ico('arrow', 18)}</button>` : ''}
           ${nextOpen ? `<button class="btn big" id="ppNext">Next: ${esc(PPR.step(g.st.type, nextOpen).name)}${ico('arrow', 18)}</button>` : ''}
           ${fixIds.length ? `<button class="btn big${nextOpen ? ' ghost' : ''}" id="ppFix">${ico('target', 18)}Fix these first</button>` : ''}
-          <button class="btn big ghost" id="ppAgain">Try this paper again</button><button class="btn big ghost" id="ppHome">All papers</button></div>
+          <button class="btn big ghost" id="ppAgain">${cp ? 'Try this checkpoint again' : 'Try this paper again'}</button>${cp && out.passed ? '' : `<button class="btn big ghost" id="ppHome">${cp ? 'My path' : 'All papers'}</button>`}</div>
       </section>
-      <section class="panel"><h2 class="ptitle">Marks by topic</h2><div class="tablewrap"><table class="stats"><thead><tr><th>Topic</th><th>Marks</th></tr></thead><tbody>${M.topics.filter((t) => an.byTopic[t.id]).map((t) => {
+      ${cp ? `<section class="panel"><h2 class="ptitle">Marks by skill</h2><div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Marks</th></tr></thead><tbody>${SK[g.qs[0].skill].topic.skills.filter((k) => all.some((r) => r.skill === k.id)).map((k) => {
+        const rs = all.filter((r) => r.skill === k.id); return `<tr><td>${esc(k.name)}</td><td>${rs.filter((r) => r.ok).length} out of ${rs.length}</td></tr>`;
+      }).join('')}</tbody></table></div></section>`
+      : `<section class="panel"><h2 class="ptitle">Marks by topic</h2><div class="tablewrap"><table class="stats"><thead><tr><th>Topic</th><th>Marks</th></tr></thead><tbody>${M.topics.filter((t) => an.byTopic[t.id]).map((t) => {
         const b = an.byTopic[t.id]; return `<tr><td>${t.icon} ${esc(t.title)}</td><td>${b.score} out of ${b.total}</td></tr>`;
-      }).join('')}</tbody></table></div></section>
+      }).join('')}</tbody></table></div></section>`}
       ${fixIds.length ? `<section class="panel"><h2 class="ptitle">Fix these first</h2><p>${an.lost.slice(0, 8).map((x) => `<span class="chip">${esc(SK[x.skill].skill.name)}${x.lost > 1 ? ' (' + x.lost + ' marks)' : ''}</span>`).join('')}</p>
         <p class="hint">A normal practice round on just these, with hints and explanations.</p></section>` : ''}
       <section class="panel"><h2 class="ptitle">Every question</h2>
@@ -2319,15 +2428,16 @@
     celebrate(rw, { score: an.score, total: an.total });
     on('#ppNext', 'click', () => paperStart(g.st.type, nextOpen));
     on('#ppFix', 'click', () => start('Fix these first', fixIds));
-    on('#ppAgain', 'click', () => paperStart(g.st.type, g.st.n));
-    on('#ppHome', 'click', papersView);
+    on('#ppAgain', 'click', () => (cp ? checkpointStart(g.st.topicId) : paperStart(g.st.type, g.st.n)));
+    on('#ppPath', 'click', pathView);
+    on('#ppHome', 'click', cp ? pathView : papersView);
   }
 
   /* Parent view: where she is on each ladder */
   function papersParentPanel() {
     const rec = store.papers, tried = PPR.TYPES.some((t) => Object.keys(rec[t].steps).length);
     return `<div class="panel" id="papersPanel"><h2 class="ptitle">Practice papers</h2>
-      ${tried ? `<div class="tablewrap"><table class="stats"><thead><tr><th>Paper</th><th>Step</th><th>Best</th><th>Tries</th></tr></thead><tbody>${PPR.TYPES.map((t) => PPR.STEPS.map((x) => {
+      ${tried ? `<div class="tablewrap" tabindex="0" role="region" aria-label="Practice paper steps"><table class="stats"><thead><tr><th>Paper</th><th>Step</th><th>Best</th><th>Tries</th></tr></thead><tbody>${PPR.TYPES.map((t) => PPR.STEPS.map((x) => {
         const r = rec[t].steps[x.n]; if (!r) return '';
         return `<tr><td>${PPR.NAME[t]}</td><td>${x.n}. ${x.name}</td><td>${r.best} / ${r.total}${r.passed ? ' (passed)' : ''}</td><td>${r.tries}</td></tr>`;
       }).join('')).join('')}</tbody></table></div>

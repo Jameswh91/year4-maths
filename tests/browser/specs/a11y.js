@@ -10,7 +10,10 @@ const H = require('../helpers');
 const KNOWN = [];
 const isKnown = (v) => KNOWN.some((k) => k.rule === v.rule && (!k.where || v.where.includes(k.where)));
 
+// Place value is secure, so its checkpoint is open and the topic page and the path show both states
+const PLACE = ['pv-digit', 'pv-partition', 'pv-moreless', 'pv-round', 'pv-order', 'pv-roman', 'pv-negative', 'pv-count'];
 const prof = { name: 'Mia', skills: {}, stars: 40, coins: 120 };
+PLACE.forEach((id) => { prof.skills[id] = { lvl: 2, n: 10, c: 9, streak: 3, recent: [1, 1, 1, 1, 1, 1, 1, 1, 1, 0] }; });
 
 /* Visit each screen and scan it. Returns the violations, each tagged with the screen it was on. */
 async function tour(page, label) {
@@ -29,6 +32,12 @@ async function tour(page, label) {
   await page.click('#next');
   for (let i = 0; i < 14 && !(await page.locator('.result').count()); i++) { await page.fill('#a', String(await factAnswer())); await page.press('#a', 'Enter'); }
   await page.waitForSelector('.result'); await scan('quick facts results');
+  // My path: the trail, a topic with its checkpoint open, and the marks after a checkpoint
+  await go('path'); await page.waitForSelector('#pathTrail'); await scan('my path');
+  await page.click('[data-topicgo="place"]'); await page.waitForSelector('#cpCard'); await scan('a topic page with its checkpoint');
+  await page.click('#cpGo'); await page.waitForSelector('.qcard .prompt'); await scan('a checkpoint question');
+  for (let i = 0; i < 10; i++) await page.click('#skip');
+  await page.waitForSelector('.result'); await scan('checkpoint results');
   // Practice papers: the ladders, a question, and the marks and review afterwards
   await go('papers'); await page.waitForSelector('#papers-arith'); await scan('practice papers');
   await page.click('[data-paper="arith"][data-step="1"]'); await page.waitForSelector('.qcard .prompt'); await scan('a practice paper question');
