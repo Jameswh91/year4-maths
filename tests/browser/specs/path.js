@@ -230,6 +230,81 @@ module.exports = (test) => {
     assert.match(await H.text(page, '#pathPanel'), /0 of 8 topic checkpoints passed · 0 of 50 skills secure/);
   });
 
+  /* ---- the climb, in the places a parent looks ---- */
+  const ts = (d, h) => new Date(d + 'T' + (h || '10') + ':00:00').getTime();     // "today" in these tests is Wed 2 Dec 2026
+  const CLIMB = () => ({
+    skills: secure('place'),
+    path: { topics: { place: { best: 9, total: 10, tries: 2, passed: true }, addsub: { best: 5, total: 10, tries: 1, passed: false } },
+      history: [{ ts: ts('2026-11-20'), topic: 'addsub', score: 5, total: 10, ms: 1 }, { ts: ts('2026-11-30'), topic: 'place', score: 6, total: 10, ms: 1 }, { ts: ts('2026-12-01'), topic: 'place', score: 9, total: 10, ms: 1 }] },
+    papers: { arith: { steps: { 1: { best: 9, total: 10, tries: 1, passed: true } }, history: [{ ts: ts('2026-12-01', '16'), type: 'arith', step: 1, score: 9, total: 10, ms: 1 }, { ts: ts('2026-11-10'), type: 'reason', step: 1, score: 7, total: 7, ms: 1 }] },
+      reason: { steps: { 1: { best: 7, total: 7, tries: 1, passed: true } }, history: [{ ts: ts('2026-11-10'), type: 'reason', step: 1, score: 7, total: 7, ms: 1 }] } },
+  });
+  const LINE = 'My path: 1 of 8 topic checkpoints passed. Next: the Addition & subtraction checkpoint. Practice papers: Arithmetic step 2 of 4, Reasoning step 2 of 4.';
+
+  test('path in the weekly summary: where she is, and what was passed that week (not before)', async ({ open, url }) => {
+    let page = await open({ storage: saved() });
+    await H.load(page, url);
+    await H.goParent(page);
+    assert.strictEqual(await H.text(page, '#wkPath'), 'My path: 0 of 8 topic checkpoints passed. Next: Place value, 0 of 8 skills secure. Practice papers: Arithmetic step 1 of 4, Reasoning step 1 of 4.');
+    page = await open({ storage: saved(CLIMB()) });
+    await H.load(page, url);
+    await H.goParent(page);
+    assert.strictEqual(await H.text(page, '#wkPath'), LINE);
+    const card = await H.text(page, '#weekCard');
+    assert.match(card, /Place value: passed the topic checkpoint/);
+    assert.match(card, /Arithmetic paper: passed step 1, Warm-up/);
+    assert.ok(!/Reasoning paper: passed/.test(card), 'a paper passed 3 weeks ago is not this week');
+    assert.ok(!/Addition & subtraction: passed/.test(card), 'a checkpoint that did not pass is not a win');
+    // the printed page says the same
+    await page.click('#wkPrint');
+    await page.waitForSelector('#weekReport');
+    assert.strictEqual(await H.text(page, '#weekReport #wkPath'), LINE);
+    assert.match(await H.text(page, '#weekReport'), /Place value: passed the topic checkpoint/);
+  });
+
+  test('path in the weekly summary: "Copy as text" carries the same line and the same wins', async ({ open, url }) => {
+    const page = await open({ storage: saved(CLIMB()) });
+    await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
+    await H.load(page, url);
+    await H.goParent(page);
+    await page.click('#wkCopy');
+    await page.waitForFunction(() => window.__copied);
+    const text = await page.evaluate(() => window.__copied);
+    assert.ok(text.includes(LINE), text);
+    assert.match(text, /- Place value: passed the topic checkpoint/);
+    assert.match(text, /- Arithmetic paper: passed step 1, Warm-up/);
+  });
+
+  test('path in the progress journey: a line under the headline and a checkpoint on every topic card', async ({ open, url }) => {
+    const page = await open({ storage: saved(CLIMB()) });
+    await H.load(page, url);
+    await H.goParent(page);
+    await page.click('#pvJourney');
+    await page.waitForSelector('#topicsPanel');
+    assert.strictEqual(await H.text(page, '#jPath'), LINE);
+    const chips = await page.locator('.jtopic .jtcp').allInnerTexts();
+    assert.strictEqual(chips.length, 8);
+    assert.strictEqual(chips[0], 'Checkpoint: Passed · 9 out of 10');
+    assert.strictEqual(chips[1], 'Checkpoint: Best 5 out of 10');
+    assert.strictEqual(chips[2], 'Checkpoint: Not open yet');
+  });
+
+  test('path in the printable report: a Checkpoint column in the topic table and the path line', async ({ open, url }) => {
+    const hist = { v: 1, start: '2026-11-01', seed: {}, base: {}, days: { '2026-11-30': { 'pv-digit': { n: 6, c: 6, sn: 0, sc: 0, l0: 1, l: 2 } } } };
+    const page = await open({ storage: saved({ ...CLIMB(), hist }) });
+    await H.load(page, url);
+    await H.goParent(page);
+    await page.click('#pvJourney');
+    await page.click('#jReport');
+    await page.waitForSelector('#report');
+    assert.strictEqual(await H.text(page, '#rPath'), LINE);
+    const heads = await page.locator('#report table.stats th').allInnerTexts();
+    assert.ok(heads.some((h) => /^checkpoint$/i.test(h)), heads.join());
+    const rows = await page.locator('#report table.stats tbody tr').evaluateAll((trs) => trs.map((r) => r.cells[r.cells.length - 1].textContent.trim()));
+    assert.deepStrictEqual(rows.slice(0, 3), ['Passed 9/10', 'Best 5/10', 'Not open']);
+    assert.match(await H.text(page, '.rfoot'), /Checkpoint: a 10-question practice paper on one topic, passed at 80%/);
+  });
+
   test('path: a phone has no side-to-side scrolling on the path, the topic page or a checkpoint, and the number pad works', async ({ open, url }) => {
     const page = await open({ storage: saved({ skills: secure('place') }), viewport: { width: 360, height: 740 }, touch: true });
     await H.load(page, url);

@@ -40,6 +40,29 @@
     return { passed, first: passed && !prev.passed };
   };
 
+  /* The topics whose checkpoint she passed for the first time (as far as the kept history goes) between two times (ms), oldest first */
+  Path.passedIn = function (rec, from, to) {
+    const seen = new Set(), out = [];
+    ((rec && rec.history) || []).forEach((h) => {
+      if (!P.passes(h.score, h.total) || seen.has(h.topic)) return;
+      seen.add(h.topic);
+      if (h.ts >= from && h.ts <= to) out.push(h.topic);
+    });
+    return out;
+  };
+  /* A topic's checkpoint in a few words, for the Parent view, the weekly summary and the report */
+  Path.result = (t) => (t.passed ? 'Passed · ' + t.best + ' out of ' + t.outOf : t.tries ? 'Best ' + t.best + ' out of ' + t.outOf : t.open ? 'Ready' : 'Not open yet');
+  /* The same, shorter, for the one-page report */
+  Path.short = (t) => (t.passed ? 'Passed ' + t.best + '/' + t.outOf : t.tries ? 'Best ' + t.best + '/' + t.outOf : t.open ? 'Ready' : 'Not open');
+  /* "My path: 2 of 8 topic checkpoints passed. Next: Fractions, 3 of 5 skills secure." (the overview is Path.overview's) */
+  Path.line = function (ov) {
+    const n = ov.next;
+    const next = n.kind === 'checkpoint' ? ' Next: the ' + n.topic.title + ' checkpoint.'
+      : n.kind === 'practise' ? ' Next: ' + n.topic.title + ', ' + n.topic.secure + ' of ' + n.topic.total + ' skills secure.'
+      : n.kind === 'papers' ? ' Ready for the full practice papers.' : ' Every checkpoint and both full papers are passed.';
+    return 'My path: ' + ov.passed + ' of ' + ov.count + ' topic checkpoints passed.' + next;
+  };
+
   /* ---------- the checkpoint paper ---------- */
   /* Described like a paper step (see P.step) so the same screens can run it */
   Path.step = (topic) => ({ type: 'topic', topicId: topic.id, n: 1, name: 'Checkpoint', note: topic.title, title: topic.title + ' checkpoint', count: Path.COUNT, timed: false, ms: null });
