@@ -204,7 +204,7 @@ Each test starts with empty storage, a fixed date (2 Dec 2026) and a seeded `Mat
 
 ## Today's practice (spaced review)
 
-Skills she has got right come back after about **1 day, 1 week, 2 weeks and 2 months** (then every 4 months), so they stay learned instead of fading. **Today's practice** (sidebar, home screen, Parent view) is a ten-question mix: up to three skills that are due for review (two questions each, marked "Remember this?"), then weak spots and this term's work.
+Skills she has got right come back after about **1 day, 1 week, 2 weeks and 2 months** (then every 4 months), so they stay learned instead of fading. **Today's practice** (sidebar, home screen, Parent view) is a ten-question mix: up to three skills that are due for review (two questions each, marked "Remember this?"), then weak spots and this term's work. It opens on a short preview first: each skill in the mix with how many questions, when she last practised it and why it was picked (a refresher, tricky last time, this term's work), then Start plays exactly that mix.
 
 - **Joining the schedule:** a skill enters when, in a finished round, she gets at least 2 first-try answers and at least 75% of them right. It is then due the next day.
 - **A review** (a due skill, 2 or more first-try answers): 75% or better moves it to the next gap; below that, it drops a stage and comes back tomorrow. Practising a skill *before* it is due never moves it on (spacing needs time); doing very badly early brings it forward. After a long break it moves up one stage at a time, from today.

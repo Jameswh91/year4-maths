@@ -177,10 +177,28 @@
     start('Weak spots', pool);
   };
   /* A mix of skills due for review, weak spots and this term's work */
+  /* Today's practice opens on a short preview (what and why), and Start begins the round with that same mix */
   const goToday = () => {
     const mix = Rv.plan({ skills: store.skills, today: today(), termSkills: termSkills().length ? termSkills() : ALL, weak: weakPool(), all: ALL });
-    start("Today's practice", Array.from(new Set(mix.plan)), { plan: mix.plan, reviewIds: mix.reviewIds });
+    todayView(mix);
   };
+  function todayView(mix) {
+    stopMtc(); DG = null;
+    screen = { name: 'today' };
+    if (!mix.plan.length) { start("Today's practice", ALL); return; }
+    const items = Rv.preview(mix, (id) => HX.lastPracticed(store.hist, id), today()), hasTerm = termSkills().length > 0;
+    const total = mix.plan.length;
+    set(`
+      ${pageHead(ico('history', 26), "Today's practice", 'Here is what you will practise today, and why.', '#0ea5e9')}
+      <section class="panel" id="todayPlan"><h2 class="ptitle">${plural(total, 'question')}</h2>
+        <ul class="planlist">${items.map((it) => { const t = SK[it.id].topic; return `<li class="planitem ${it.kind}" data-skill="${it.id}" style="--c:${t.color}">
+          <span class="rungicon" aria-hidden="true">${t.icon}</span>
+          <span class="rungtext"><b>${esc(SK[it.id].skill.name)}</b><small>${esc(Rv.reason(it, hasTerm))}</small></span>
+          <span class="planq">${plural(it.n, 'question')}</span></li>`; }).join('')}</ul></section>
+      <div class="cta-row"><button class="btn big" id="todayStart">Start${ico('arrow', 18)}</button> <button class="btn ghost" id="todayBack">Back</button></div>`);
+    on('#todayStart', 'click', () => start("Today's practice", Array.from(new Set(mix.plan)), { plan: mix.plan, reviewIds: mix.reviewIds }));
+    on('#todayBack', 'click', home);
+  }
   const goTerm = () => start(SC.terms[currentTerm()].label, termSkills(), { term: true });
 
   function activeNav() {
@@ -192,6 +210,7 @@
       case 'papers': return 'papers';
       case 'paper-results': return screen.cp ? 'path' : 'papers';
       case 'path': return 'path';
+      case 'today': return 'today';
       case 'diag': case 'diag-results': case 'lesson': return 'diag';
       case 'trophies': return 'trophies';
       case 'shop': return 'shop';

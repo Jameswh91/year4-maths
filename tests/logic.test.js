@@ -278,6 +278,11 @@ const chk = (name, cond, extra) => { if (!cond) { failures++; console.log('FAIL'
   let pl = planOf(1);
   const cnt = {}; pl.plan.forEach((x) => { cnt[x] = (cnt[x] || 0) + 1; });
   chk('review.plan: 10 questions', pl.plan.length === 10);
+  chk('review.plan: says why each skill is there (review, weak, term)', pl.reviewIds.every((id) => pl.why[id] === 'review') && pl.why.s6 === 'weak' && pl.why.s7 === 'weak' && Object.keys(pl.why).length === new Set(pl.plan).size && pl.plan.every((id) => pl.why[id]), J(pl.why));
+  const pvw = Rv.preview(pl, (id) => (id === 's6' ? '2026-11-29' : id === 's5' ? '2026-12-01' : null), '2026-12-01');
+  chk('review.preview: one line per skill with its question count, reviews first then weak spots', pvw.length === new Set(pl.plan).size && pvw.reduce((a, x) => a + x.n, 0) === 10 && pvw[0].kind === 'review' && pvw.map((x) => x.kind).join() === pvw.map((x) => x.kind).sort((a, b) => ({ review: 0, weak: 1, term: 2, other: 3 }[a] - { review: 0, weak: 1, term: 2, other: 3 }[b])).join(), J(pvw));
+  chk('review.preview: days since she last practised it (null when never)', pvw.find((x) => x.id === 's6').ago === 2 && pvw.find((x) => x.id === 's5').ago === 0 && pvw.find((x) => x.id === 's7').ago === null);
+  chk('review.reason: plain words, and "this term" only when a term is in use', Rv.reason({ kind: 'weak', ago: 1 }, true) === 'You practised this yesterday. It was a bit tricky, so it gets another go.' && Rv.reason({ kind: 'term', ago: null }, true).includes('this term') && !Rv.reason({ kind: 'term', ago: null }, false).includes('this term') && Rv.reason({ kind: 'review', ago: 3 }, false).includes('3 days ago'));
   chk('review.plan: the 3 most overdue skills are reviewed, twice each', J(pl.reviewIds) === J(['s5', 's4', 's3']) && pl.reviewIds.every((id) => cnt[id] === 2), J(pl.reviewIds) + J(cnt));
   chk('review.plan: the other 4 slots come from weak spots first, then this term', cnt.s6 === 2 && cnt.s7 === 2 && !cnt.s1 && !cnt.s2, J(cnt));
   chk('review.plan: never the same skill twice in a row', (() => { for (let seed = 1; seed < 200; seed++) { const a = planOf(seed).plan; for (let i = 1; i < a.length; i++) if (a[i] === a[i - 1]) return false; } return true; })());
