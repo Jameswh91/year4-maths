@@ -13,7 +13,7 @@
   /* ---------- storage: one or more learners on this device ---------- */
   const KEY = 'y4maths.v2', KEY_V1 = 'y4maths.v1';
   const todayKey = () => M.review.dayKey(new Date());
-  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, fluency: M.fluency.blank(), papers: M.papers.blank(), path: M.path.blank(), wins: M.wins.blank(), term: 'auto', stars: 0, coins: 0, earned: 0, avatar: M.avatar.blank(), badges: {}, days: {}, diag: { skills: {} }, hist: M.history.create(todayKey(), {}, {}) }; }
+  function blank() { return { name: null, skills: {}, sessions: [], mtc: { history: [], facts: {} }, fluency: M.fluency.blank(), papers: M.papers.blank(), path: M.path.blank(), wins: M.wins.blank(), pairs: M.pairs.blank(), term: 'auto', stars: 0, coins: 0, earned: 0, avatar: M.avatar.blank(), badges: {}, days: {}, diag: { skills: {} }, hist: M.history.create(todayKey(), {}, {}) }; }
   function withDefaults(p) {
     const b = blank(), o = Object.assign(b, p);
     if (p.coins == null) o.coins = undefined; // saved before the shop existed: starting coins for the stars she already has
@@ -22,6 +22,7 @@
     o.papers = M.papers.fix(p.papers);
     o.path = M.path.fix(p.path, M.topics.map((t) => t.id));
     o.wins = M.wins.fix(p.wins, ALL);
+    o.pairs = M.pairs.fix(p.pairs);
     o.diag = Object.assign({ skills: {} }, p.diag || {});
     // history: keep what is saved; older saves get one seeded from the totals they already have (once, then it grows)
     o.hist = M.history.sanitize(p.hist, new Set(ALL)) || M.history.create(todayKey(), o.skills, o.diag.skills);
@@ -62,7 +63,7 @@
   const rec = (id) => store.skills[id] || (store.skills[id] = { lvl: 1, n: 0, c: 0, streak: 0, recent: [] });
   const recentAcc = (r) => (r.recent.length ? r.recent.reduce((a, b) => a + b, 0) / r.recent.length : null);
 
-  const WIN = M.wins, LSN = M.lessons, RW = M.rewards, D = M.diag, F = M.flags, B = M.backup, Rv = M.review, HX = M.history, TG = M.together;
+  const WIN = M.wins, PAIRS = M.pairs, LSN = M.lessons, RW = M.rewards, D = M.diag, F = M.flags, B = M.backup, Rv = M.review, HX = M.history, TG = M.together;
   const today = () => Rv.dayKey(new Date());
   /* 'tomorrow', 'in 5 days', 'on 12 Dec' */
   const whenText = (due) => { const d = Rv.daysBetween(today(), due); return d <= 0 ? 'today' : d === 1 ? 'tomorrow' : d <= 14 ? 'in ' + d + ' days' : 'on ' + new Date(due.replace(/-/g, '/')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
@@ -188,12 +189,15 @@
     screen = { name: 'today' };
     if (!mix.plan.length) { start("Today's practice", ALL); return; }
     const items = Rv.preview(mix, (id) => HX.lastPracticed(store.hist, id), today()), hasTerm = termSkills().length > 0;
-    const total = mix.plan.length, back = WIN.back(store.wins, today()).slice(0, 2);
+    const total = mix.plan.length, back = WIN.back(store.wins, today()).slice(0, 2), pairDue = PAIRS.dueNow(store.pairs, today());
     set(`
       ${pageHead(ico('history', 26), "Today's practice", 'Here is what you will practise today, and why.', '#0ea5e9')}
       ${back.map((b) => `<section class="panel winback" data-back="${b.id}"><div><h2 class="ptitle">${ico('history', 16, 'inline')} ${esc(SK[b.id].skill.name)}</h2>
         <p>You showed you've got this. Can you still do it on your own? Five questions, no hints.</p></div>
         <button class="btn" data-win="${b.id}">Check it still sticks${ico('arrow', 18)}</button></section>`).join('')}
+      ${pairDue ? `<section class="panel winback" id="pairBack"><div><h2 class="ptitle">${ico('shuffle', 16, 'inline')} Fact and story</h2>
+        <p>A ${pairDue.op === '÷' ? 'sharing' : 'groups'} story was tricky a few days ago. Here it is again with new numbers. Choose the operation first.</p></div>
+        <button class="btn" id="pairBackGo">Try it${ico('arrow', 18)}</button></section>` : ''}
       <section class="panel" id="todayPlan"><h2 class="ptitle">${plural(total, 'question')}</h2>
         <ul class="planlist">${items.map((it) => { const t = SK[it.id].topic; return `<li class="planitem ${it.kind}" data-skill="${it.id}" style="--c:${t.color}">
           <span class="rungicon" aria-hidden="true">${t.icon}</span>
@@ -201,6 +205,7 @@
           <span class="planq">${plural(it.n, 'question')}</span></li>`; }).join('')}</ul></section>
       <div class="cta-row"><button class="btn big" id="todayStart">Start${ico('arrow', 18)}</button> <button class="btn ghost" id="todayBack">Back</button></div>`);
     onAll('[data-win]', 'click', (el) => winStart(el.dataset.win));
+    on('#pairBackGo', 'click', () => pairStart());
     on('#todayStart', 'click', () => start("Today's practice", Array.from(new Set(mix.plan)), { plan: mix.plan, reviewIds: mix.reviewIds }));
     on('#todayBack', 'click', home);
   }
@@ -814,7 +819,7 @@
       ${backBtn('All topics')}
       ${pageHead(t.icon, t.title, t.blurb, t.color)}
       <div class="cta-row"><button class="btn big" id="go">${ico('play', 18)}Start 10 questions</button>
-        ${id === 'muldiv' ? `<button class="btn big good" id="mtcGo">${ico('clock', 18)}Times tables</button>` : ''}</div>
+        ${id === 'muldiv' ? `<button class="btn big good" id="mtcGo">${ico('clock', 18)}Times tables</button><button class="btn big ghost" id="pairTopic">${ico('shuffle', 18)}Fact and story</button>` : ''}</div>
       ${checkpointCard(t)}
       <section class="panel"><h2 class="ptitle">Pick a skill</h2>
         ${t.skills.some((s) => inTerm(s.id)) ? `<p class="hint" style="margin:-2px 0 6px">${ico('pin', 13, 'inline')} = taught this term</p>` : ''}
@@ -822,6 +827,7 @@
     on('#back', 'click', home);
     on('#go', 'click', () => start(t.title, t.skills.map((s) => s.id)));
     on('#mtcGo', 'click', tablesView);
+    on('#pairTopic', 'click', () => pairStart());
     on('#cpGo', 'click', () => checkpointStart(id));
     onAll('[data-skill]', 'click', (el) => start(SK[el.dataset.skill].skill.name, [el.dataset.skill]));
     onAll('[data-win]', 'click', (el) => winStart(el.dataset.win));
@@ -840,6 +846,7 @@
     stopMtc(); DG = null;
     S = { label, pool, opts: opts || {}, i: 0, total: SESSION_LEN, results: [], streak: 0, best: 0, used: {}, seen: new Set(), changes: [], q: null, answered: false, opChoice: null, isTwin: false, offerTwin: false, supported: [], plan: (opts && opts.plan && opts.plan.length) ? opts.plan : null, reviewSet: new Set((opts && opts.reviewIds) || []) };
     if (S.plan) S.total = Math.min(SESSION_LEN, S.plan.length);
+    if (opts && opts.fixed) { S.fixed = opts.fixed; S.total = opts.fixed.length; S.pairTmp = {}; S.pairLog = []; }
     nextQuestion();
   }
 
@@ -859,6 +866,13 @@
   function nextQuestion() {
     S.isTwin = false; S.offerTwin = false; S.opChoice = null;
     if (S.i >= S.total) return results();
+    if (S.fixed) { // Fact and story: the questions are already made (see js/pairs.js)
+      const q = S.fixed[S.i], id = q.pair.part === 'story' ? 'md-word' : q.pair.op === '×' ? 'md-tables' : 'md-div-facts';
+      q.skill = id; q.lvl = rec(id).lvl; q.uid = newUid(); q.review = false;
+      S.q = q; S.answered = false;
+      drawQuestion();
+      return;
+    }
     let q, id, tries = 0;
     do {
       id = S.plan ? S.plan[S.i % S.plan.length] : pickSkill();
@@ -1007,16 +1021,16 @@
       recordSupport(q.skill, ok);
       S.supported.push({ skill: q.skill, ok });
     } else {
-      S.results.push({ skill: q.skill, ok, given: val, prompt: q.prompt, answer: M.answerHTML(q), op: q.op ? { chosen: S.opChoice.chosen, right: q.op } : null });
+      S.results.push({ skill: q.skill, ok, given: val, prompt: q.prompt, answer: M.answerHTML(q), op: q.op ? { chosen: S.opChoice.chosen, right: q.op } : null, pair: !!q.pair });
       S.streak = ok ? S.streak + 1 : 0;
       S.best = Math.max(S.best, S.streak);
-      record(q.skill, ok);
-      if (q.op) recordOp(q.skill, opOk, calcOk);
+      if (q.pair) recordPair(q, ok, opOk, calcOk); // a measure: it never changes a level, a skill's record or the review schedule
+      else { record(q.skill, ok); if (q.op) recordOp(q.skill, opOk, calcOk); }
       S.i++;
     }
     input.disabled = true;
     const last = S.i >= S.total;
-    S.offerTwin = !ok && !twin;
+    S.offerTwin = !ok && !twin && !(q.pair && q.pair.part === 'fact');
     const worked = !ok ? M.support.worked(q) : null;
     const fb = $app.querySelector('#fb');
     let headline = twin ? (ok ? 'Yes! You have got the idea.' : 'Not quite this time.') : ok ? U.pick(PRAISE) + (S.streak >= 3 ? ' ' + S.streak + ' in a row!' : '') : U.pick(TRY);
@@ -1048,7 +1062,7 @@
   /* A similar question with the same structure, after a mistake. It does not use up one of the round's questions. */
   function startTwin() {
     const orig = S.q, info = SK[orig.skill], lvl = orig.lvl || rec(orig.skill).lvl;
-    const tw = M.support.twin(info.skill, orig, lvl);
+    const tw = orig.pair ? PAIRS.fresh(orig.pair) : M.support.twin(info.skill, orig, lvl); // after a wrong story: a fresh one of the same kind
     tw.skill = orig.skill; tw.lvl = lvl; tw.uid = newUid();
     S.isTwin = true; S.offerTwin = false; S.opChoice = null; S.q = tw; S.answered = false;
     drawQuestion();
@@ -1065,6 +1079,36 @@
     HX.support(store.hist, today(), id, ok, r.lvl);
     save();
   }
+
+  /* Fact and story: the fact is answered first, then the story with the same numbers. Once both are in, the pair is kept. */
+  function recordPair(q, ok, opOk, calcOk) {
+    const p = q.pair;
+    if (p.part === 'fact') { S.pairTmp[p.id] = { factOk: ok }; return; }
+    const factOk = !!(S.pairTmp[p.id] && S.pairTmp[p.id].factOk);
+    const e = { op: p.op, a: p.a, b: p.b, factOk, opOk, calcOk, chose: S.opChoice.chosen };
+    const r = PAIRS.record(store.pairs, e, today());
+    S.pairLog.push(Object.assign({ id: p.id, tpl: p.tpl }, e, r));
+    save();
+  }
+  /* The facts she has just got right in a round of times tables or Quick facts, as [a, b] pairs (a × b), to reuse in a story */
+  function pairFacts(rs) {
+    const out = [], seen = new Set();
+    rs.forEach((r) => {
+      const q = r.q; if (!r.ok || !q) return;
+      let f = null;
+      if (q.op === 'div') f = [q.answer, q.b]; else if (q.op === 'mul') f = [q.a, q.b]; else if (q.a && q.b && q.answer === q.a * q.b) f = [q.a, q.b];
+      if (f && f[0] >= 2 && f[1] >= 2 && !seen.has(f[0] * f[1])) { seen.add(f[0] * f[1]); out.push(f); }
+    });
+    return out;
+  }
+  function pairStart(facts) {
+    const due = PAIRS.dueNow(store.pairs, today());
+    start('Fact and story', ['md-tables', 'md-div-facts', 'md-word'], { fixed: PAIRS.round({ facts: facts || [], first: due ? due.op : undefined }), pairs: true });
+  }
+  const pairCard = (facts) => `<section class="panel" id="pairCard"><h2 class="ptitle">${ico('shuffle', 16, 'inline')} Fact and story</h2>
+    <p>Try a story that uses the same numbers as a fact. Choose the operation first, then work it out. No timer.</p>
+    <button class="btn" id="pairGo" data-facts="${esc(JSON.stringify((facts || []).slice(0, 6)))}">Try a story with the same numbers</button></section>`;
+  const wirePair = () => on('#pairGo', 'click', (e) => { let f = []; try { f = JSON.parse(e.currentTarget.dataset.facts || '[]'); } catch (x) { f = []; } pairStart(f); });
 
   /* The operation step of a first try, kept apart from the answer: did she choose the right operation, and if she did,
      was the calculation right? A calculation after a wrong operation is not counted, because she had been told the
@@ -1103,7 +1147,7 @@
     askToKeepData();
     const recovered = S.supported.filter((x) => x.ok).length;
     // review schedule: only first-try answers count; an unfinished round never reaches here, so it changes nothing
-    const attempts = {}; S.results.forEach((r) => { (attempts[r.skill] = attempts[r.skill] || []).push(r.ok ? 1 : 0); });
+    const attempts = {}; S.results.filter((r) => !r.pair).forEach((r) => { (attempts[r.skill] = attempts[r.skill] || []).push(r.ok ? 1 : 0); });
     const events = Rv.evaluate(store.skills, attempts, today());
     const longReview = events.some((e) => e.type === 'promoted' && e.from >= 2);
     const rw = reward({ kind: 'session', score, total: S.total, best: S.best, term: !!S.opts.term, recovered, longReview });
@@ -1114,7 +1158,7 @@
     S.results.forEach((r) => { (bySkill[r.skill] = bySkill[r.skill] || { ok: 0, n: 0 }); bySkill[r.skill].n++; if (r.ok) bySkill[r.skill].ok++; });
     const pool = S.pool, label = S.label, opts = S.opts, supported = S.supported.slice();
     const entered = events.filter((e) => e.type === 'entered'), checked = events.filter((e) => e.type !== 'entered');
-    const total = S.total;
+    const total = S.total, pairLog = S.pairLog || null;
     // a round on one skill that went well is the moment to offer the check ("Show you've got it"), unless it is already passed and waiting
     const winId = pool.length === 1 && score / total >= 0.6 && ['none', 'tried', 'back'].indexOf(WIN.state(store.wins, pool[0], today())) !== -1 ? pool[0] : null;
     screen = { name: 'results' };
@@ -1138,13 +1182,26 @@
         `<li><span class="mark ${x.ok ? 'y' : 'a'}">${x.ok ? ico('check', 16) : '~'}</span><div>${esc(SK[x.skill].skill.name)} <small>· ${x.ok ? 'you got the next one' : 'still tricky, try it again soon'}</small></div></li>`).join('')}</ul></section>` : ''}
       ${checked.length || entered.length ? `<section class="panel" id="memoryCheck"><h2 class="ptitle">Memory check</h2><p class="hint" style="margin-top:-4px">Skills come back after a day, a week, two weeks and two months so they stay in your memory.</p><ul class="review">${checked.map((e) =>
         `<li><span class="mark ${e.type === 'promoted' ? 'y' : 'a'}">${e.type === 'promoted' ? ico('check', 16) : '~'}</span><div>${esc(SK[e.id].skill.name)} <small>· ${e.type === 'promoted' ? 'you remembered it! Next review ' + whenText(e.due) : 'a bit rusty, so we will check it again ' + whenText(e.due)}</small></div></li>`).join('')}${entered.length ? `<li><span class="mark y">${ico('history', 16)}</span><div>${entered.length} skill${entered.length === 1 ? '' : 's'} added to your reviews <small>· ${entered.map((e) => esc(SK[e.id].skill.name)).slice(0, 3).join(', ')}${entered.length > 3 ? ' and more' : ''}</small></div></li>` : ''}</ul></section>` : ''}
-      <section class="panel"><h2 class="ptitle">How each skill went</h2><ul class="review">${Object.keys(bySkill).map((id) =>
-        `<li><span class="mark ${bySkill[id].ok === bySkill[id].n ? 'y' : bySkill[id].ok ? 'a' : 'n'}">${bySkill[id].ok === bySkill[id].n ? ico('check', 16) : bySkill[id].ok ? '~' : ico('close', 16)}</span><div>${esc(SK[id].skill.name)} <small>· ${bySkill[id].ok}/${bySkill[id].n}</small></div></li>`).join('')}</ul></section>`);
+      ${pairLog ? pairResultsHTML(pairLog) : `<section class="panel"><h2 class="ptitle">How each skill went</h2><ul class="review">${Object.keys(bySkill).map((id) =>
+        `<li><span class="mark ${bySkill[id].ok === bySkill[id].n ? 'y' : bySkill[id].ok ? 'a' : 'n'}">${bySkill[id].ok === bySkill[id].n ? ico('check', 16) : bySkill[id].ok ? '~' : ico('close', 16)}</span><div>${esc(SK[id].skill.name)} <small>· ${bySkill[id].ok}/${bySkill[id].n}</small></div></li>`).join('')}</ul></section>`}`);
     S = null;
     celebrate(rw, { score, total, ups: ups.length });
-    on('#again', 'click', () => start(label, pool, opts));
+    on('#again', 'click', () => (pairLog ? pairStart() : start(label, pool, opts)));
     on('#winGo', 'click', () => winStart(winId));
     on('#home', 'click', home);
+  }
+
+  /* The end of a Fact and story round: for each pair, the fact, the operation she chose for the story, and what that says */
+  function pairResultsHTML(log) {
+    const gaps = log.filter((x) => x.factOk && !x.opOk);
+    return `<section class="panel" id="pairResults"><h2 class="ptitle">Fact and story</h2>
+      <ul class="review">${log.map((x) => {
+        const good = x.factOk && x.opOk;
+        const fact = x.op === '×' ? x.a + ' × ' + x.b : x.a * x.b + ' ÷ ' + x.b;
+        return `<li><span class="mark ${good ? 'y' : x.factOk || x.opOk ? 'a' : 'n'}">${good ? ico('check', 16) : x.factOk || x.opOk ? '~' : ico('close', 16)}</span><div><b>${fact}</b>
+          <small>· fact ${x.factOk ? 'right' : 'to practise'} · story: you chose ${esc(x.chose)}, it needed ${x.op}${x.opOk ? '' : ''}</small></div></li>`;
+      }).join('')}</ul>
+      ${gaps.length ? `<p class="opnote">You knew ${gaps.length === 1 ? 'a fact' : 'some facts'} but chose a different operation for the story. A story with the same numbers still uses the same fact: sharing or putting into bags of is ÷, and equal groups or rows is ×. It will come back in ${PAIRS.RETRY_DAYS} days.</p>` : '<p class="hint">The same numbers, two ways: the fact, and the story.</p>'}</section>`;
   }
 
   /* ---------- PARENT VIEW ---------- */
@@ -1227,6 +1284,7 @@
       ${pathParentPanel()}
       ${papersParentPanel()}
       ${winsParentPanel()}
+      ${pairsParentPanel()}
       ${daysPanel()}
       ${mtcParentPanel()}
       ${sessionsPanel()}
@@ -1361,7 +1419,9 @@
     const passedNow = PATH.passedIn(store.path, wk0, wk1).map((id) => ({ text: `${M.topics.find((t) => t.id === id).title}: passed the topic checkpoint` }))
       .concat(PPR.passedIn(store.papers, wk0, wk1).map((x) => ({ text: x.step === PPR.stepCount ? `${PPR.NAME[x.type]} paper: passed the full paper` : `${PPR.NAME[x.type]} paper: passed step ${x.step}, ${PPR.STEPS[x.step - 1].name}` })));
     const winsNow = WIN.within(store.wins, wk0, wk1).map((x) => ({ text: x.kind === 'held' ? `${nameOf(x.skill)}: still there on her own a few days later` : `${nameOf(x.skill)}: passed the skill check` }));
-    const clickedAll = winsNow.concat(passedNow).concat(w.clicked.map((m) => ({
+    const pairFixed = PAIRS.fixedIn(store.pairs, w.from, w.to);
+    const pairsNow = pairFixed ? [{ text: `Times and divide stories: chose the right operation when a tricky one came back` }] : [];
+    const clickedAll = winsNow.concat(pairsNow).concat(passedNow).concat(w.clicked.map((m) => ({
       text: m.kind === 'level' ? `${nameOf(m.id)}: moved up from Level ${m.from} to Level ${m.to}`
         : m.kind === 'status' ? `${nameOf(m.id)}: check-up went from ${D.STATUS[m.from].label} to ${D.STATUS[m.to].label}`
         : `${nameOf(m.id)}: finished a mini-lesson`,
@@ -1382,7 +1442,10 @@
     } else if (w.topics.length) {
       topicId = w.topics.slice().sort((a, b) => a.c / a.n - b.c / b.n)[0].id; // nothing stands out: the topic that went least well this week
     }
-    const idea = topicId ? TG.pick(topicId, today()) : null;
+    let idea = topicId ? TG.pick(topicId, today()) : null;
+    // the fact is known but the operation for a story with the same numbers is not: that is the most specific thing to try
+    const pairS = PAIRS.summary(store.pairs, today());
+    if (pairS.kind === 'gap') { skillLine = { text: PAIRS.line(pairS), early: pairS.n < HX.EARLY_SKILL }; idea = PAIRS.idea(pairS); }
     const nothing = !skillLine && !idea ? 'Nothing stands out. A little regular practice, even 10 minutes on three or four days, is plenty.' : null;
     const text = [
       `${title} (${range})`, '',
@@ -2512,6 +2575,21 @@
       <p class="hint">A check is ${WIN.COUNT} questions on one skill with no hints, passed at ${WIN.NEED} right. It does not change her levels.</p></div>`;
   }
 
+  /* Parent view: Fact and story: when the times tables fact is right, is the operation for a story with the same numbers? */
+  function pairsParentPanel() {
+    const rec = store.pairs, t = today(), s = PAIRS.summary(rec, t), due = PAIRS.dueNow(rec, t);
+    const rows = PAIRS.OPS.map((op) => `<tr><td>${op === '÷' ? 'Sharing and bags of (÷)' : 'Equal groups and rows (×)'}</td><td>${s.byOp[op].pairs}</td><td>${s.byOp[op].n}</td><td>${s.byOp[op].n ? (s.byOp[op].n - s.byOp[op].wrong) + ' of ' + s.byOp[op].n : '–'}</td></tr>`).join('');
+    const idea = PAIRS.idea(s);
+    return `<div class="panel" id="pairsPanel"><h2 class="ptitle">Fact and story: does she know when to use it?</h2>
+      ${rec.history.length ? `<p>${s.pairs ? `${plural(s.pairs, 'pair')} in the last ${PAIRS.WINDOW} days. ` : ''}${s.kind === 'gap' ? esc(PAIRS.line(s)) + (s.n < HX.EARLY_SKILL ? ' ' + earlyTag : '') : s.kind === 'fine' ? 'When she knew the fact she mostly chose the right operation for the story.' : 'Too few pairs yet to say whether the operation is the sticking point.'}</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fact and story by kind of story"><table class="stats"><thead><tr><th>Story</th><th>Pairs</th><th>Fact right</th><th>Right operation (fact right)</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${idea ? `<div class="wkidea"><b>To try together: ${esc(idea.title)}</b><p>${esc(idea.text)}</p></div>` : ''}
+      ${due ? `<p class="hint">A follow-up story is ready for her${rec.due < t ? '' : ' today'}. Today's practice offers it.</p>` : rec.due ? `<p class="hint">A follow-up story is set for ${whenText(rec.due)}.</p>` : ''}
+      ${rec.fixed ? `<p class="hint">She has got ${plural(rec.fixed, 'follow-up')} right after it had been tricky.</p>` : ''}`
+      : '<p>No rounds yet. Fact and story pairs a times tables fact (24 ÷ 6) with a story that uses the same numbers, and asks her to choose the operation before working anything out. If she knows the fact but chooses the wrong operation, that is a specific thing to work on.</p>'}
+      <p class="hint">Times and divide only. Each round is ${PAIRS.COUNT} pairs. It does not change her levels. The operation only counts when the fact was right, so a wrong fact is never blamed on the operation.</p></div>`;
+  }
+
   /* Parent view: where she is on each ladder */
   function papersParentPanel() {
     const rec = store.papers, tried = PPR.TYPES.some((t) => Object.keys(rec[t].steps).length);
@@ -2858,8 +2936,10 @@
         ${nUp ? `<p><span class="chip">${plural(nUp, 'square')} moved up</span></p>` : ''}
         <div class="cta-row center"><button class="btn big" id="again">Go again</button><button class="btn big ghost" id="home">My map</button></div>
       </section>
+      ${pairFacts(g.results.map((r) => ({ q: r.q, ok: r.ok }))).length ? pairCard(pairFacts(g.results.map((r) => ({ q: r.q, ok: r.ok })))) : ''}
       <section class="panel"><h2 class="ptitle">My map</h2>${tableMap(up)}${mapLegend()}${nUp ? '<p class="hint">Squares with a blue outline moved up.</p>' : ''}</section>`);
     celebrate(rw, { score, total, noPerfect: true }); // a 2-minute go has no fixed length, so "everything right" is not a perfect round
+    wirePair();
     on('#again', 'click', goStart);
     on('#home', 'click', tablesView);
   }
@@ -2998,8 +3078,10 @@
         ${rewardHTML(rw)}
         ${sum.missed.length ? `<div class="flmiss"><h3>Look at these again</h3><p>${sum.missed.map((q) => `<span class="chip">${esc(FLU.full(q))}</span>`).join('')}</p></div>` : ''}
         <div class="cta-row center"><button class="btn big" id="again">Go again</button><button class="btn big ghost" id="home">Quick facts</button></div>
-      </section>`);
+      </section>
+      ${pairFacts(g.results).length ? pairCard(pairFacts(g.results)) : ''}`);
     celebrate(rw, { score: sum.score, total: sum.total });
+    wirePair();
     on('#again', 'click', () => fluencyStart(g.mode));
     on('#home', 'click', fluencyView);
   }

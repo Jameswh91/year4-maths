@@ -108,6 +108,14 @@ A win she can reach in one sitting, and a way to see whether it lasts. On a skil
 
 For the parent: **Progress > Skill checks** (what has been passed, how many were still there a few days on, the come-back checks that are ready), the weekly summary's "What clicked" (a skill passed, or one that held), and backups. The logic is in `js/wins.js` with `tests/wins.test.js`; the screens reuse the practice-paper screens in `js/app.js` and are tested in `tests/browser/specs/wins.js`.
 
+## Fact and story (the same numbers, twice)
+
+A times table fact is not the same as knowing when to use it. **Fact and story** asks a fact (`24 ÷ 6`) and then a short story with the very same numbers ("24 stickers are shared equally between 6 children"), where she chooses the operation (+ − × ÷) before she works anything out. A round is three pairs, times and divide only, with no timer; it is a measure, so it changes none of her levels, skill records or review schedule.
+
+It is offered after a 2-minute go or a Quick facts round with times or divide (using the facts she just got right), and on the Multiplication & division topic page. If she knows the fact but picks the wrong operation she sees why, with the story drawn as a bar model, then a worked example and a fresh story of the same kind with different numbers; the pair is kept, and a follow-up is set for 3 days on, which Today's practice offers with that kind of story first. A wrong fact is never blamed on the operation.
+
+For the parent: **Progress > Fact and story** (pairs by kind of story, how often the operation was right when the fact was, what was chosen instead, a follow-up if one is waiting). When at least three pairs had the fact right and 40% or more of those had the wrong operation, the **weekly summary's "One thing to try together"** says so in plain words and suggests something to do away from the screen ("Share it out, then write it"), and "What clicked" notes a tricky one that came right on the follow-up. Backups keep it. The logic is in `js/pairs.js` with `tests/pairs.test.js` and `tests/browser/specs/pairs.js`; the story's bar model for "bags of 6" is `fit` in `js/visuals.js`.
+
 ## Practice papers (work your way up to a full paper)
 
 **Practice papers** (menu, or "More ways to play") is a ladder up to a full Year 4 paper, in the shape of the papers schools use: an **Arithmetic** paper of quick calculations and a **Reasoning** paper of word problems, measures, shapes and charts. They are separate ladders because they train different things. Every question is one this app made itself from its own 50 skills: nothing is copied from a published test, and the screens say they are practice papers, not the real tests.
@@ -391,6 +399,7 @@ See [ROADMAP.md](ROADMAP.md). Next are a printable one-page report for parents' 
 - `js/mtc.js`: times tables check questions, timings and tricky-fact tracking
 - `js/fluency.js`: Quick facts (add, subtract, times, divide): the facts, how a round is picked, how a missed fact comes back, best times
 - `js/path.js`: My path: topic checkpoints, what opens them, and the next step through the topics to the full papers
+- `js/pairs.js`: Fact and story: a times tables fact and a story with the same numbers, and what her choice of operation says
 - `js/wins.js`: skill checks ("Show you've got it"): the five-question check on one skill and the come-back check three days later
 - `js/papers.js`: Practice papers: the four-step ladder for the arithmetic and reasoning papers, building a paper from the skills, marking by topic
 - `js/review.js`: the spaced review scheduler and the plan for Today's practice

@@ -731,8 +731,8 @@ details.panel > summary { cursor: pointer; font-weight: 700; color: var(--brand-
 /* Word problems: step 1 choose the operation, step 2 work it out */
 .opstep { margin: 4px 0 14px; }
 .oplabel { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink-2); margin-bottom: 8px; }
-.oplabel.step2 { margin: 2px 0 8px; opacity: .55; transition: opacity .2s; }
-.oplabel.step2.on { opacity: 1; }
+.oplabel.step2 { margin: 2px 0 8px; color: var(--muted); transition: color .2s; } /* dimmed until the operation is chosen, by colour not opacity so it stays readable */
+.oplabel.step2.on { color: var(--ink-2); }
 .stepno { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-d); font-size: .85rem; }
 .opbtns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 360px; }
 .opbtn { height: 56px; border-radius: var(--radius-sm); border: 2px solid var(--line); background: var(--surface); color: var(--ink); font: 700 1.7rem/1 var(--font); cursor: pointer; transition: background .12s, border-color .12s, transform .06s; }
