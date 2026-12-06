@@ -83,5 +83,33 @@ ov = Path.overview(M.topics, stateOf, blankRec(), pr2);
 chk('full papers passed early do not finish the path: the topics still come first', !ov.finished && ov.next.kind === 'practise');
 chk('the counts add up', ov.count === 8 && ov.skills === 50 && ov.secure <= 50);
 
+
+// what the Parent view says: wording, and what was passed in a given stretch of time
+const DAY = 86400000;
+const hist = Path.blank();
+Path.record(hist, 'place', 6, 10, 1, 1 * DAY);     // a try that did not pass
+Path.record(hist, 'place', 9, 10, 1, 3 * DAY);     // first pass
+Path.record(hist, 'place', 10, 10, 1, 8 * DAY);    // a later pass is not "new"
+Path.record(hist, 'addsub', 8, 10, 1, 9 * DAY);
+chk('passedIn: the first pass in the stretch, not a failed try or a repeat', Path.passedIn(hist, 0, 5 * DAY).join() === 'place' && Path.passedIn(hist, 5 * DAY, 20 * DAY).join() === 'addsub' && Path.passedIn(hist, 0, 20 * DAY).join() === 'place,addsub');
+chk('passedIn: nothing when nothing was passed, or with no history', Path.passedIn(hist, 100 * DAY, 200 * DAY).length === 0 && Path.passedIn(undefined, 0, 1).length === 0);
+chk('result: passed, best so far, ready, and not open', Path.result({ passed: true, best: 9, outOf: 10 }) === 'Passed · 9 out of 10' && Path.result({ passed: false, tries: 2, best: 5, outOf: 10 }) === 'Best 5 out of 10' && Path.result({ passed: false, tries: 0, open: true }) === 'Ready' && Path.result({ passed: false, tries: 0, open: false }) === 'Not open yet');
+let lineOv = Path.overview(M.topics, () => null, Path.blank(), P.blank());
+chk('line: a new learner', Path.line(lineOv) === 'My path: 0 of 8 topic checkpoints passed. Next: Place value, 0 of 8 skills secure.', Path.line(lineOv));
+const lineStates = {}; T('place').skills.forEach((k) => { lineStates[k.id] = 'secure'; });
+lineOv = Path.overview(M.topics, (id) => lineStates[id] || null, Path.blank(), P.blank());
+chk('line: a checkpoint ready', Path.line(lineOv) === 'My path: 0 of 8 topic checkpoints passed. Next: the Place value checkpoint.');
+const allPassed = Path.blank(); M.topics.forEach((t) => Path.record(allPassed, t.id, 9, 10, 1, 1));
+chk('line: ready for the papers, then done', /Ready for the full practice papers\.$/.test(Path.line(Path.overview(M.topics, () => null, allPassed, P.blank()))));
+const bothFull = P.blank(); P.record(bothFull, 'arith', 4, 28, 30, 1, 1); P.record(bothFull, 'reason', 4, 19, 20, 1, 1);
+chk('line: done', /both full papers are passed\.$/.test(Path.line(Path.overview(M.topics, () => null, allPassed, bothFull))));
+// the papers
+const pr3 = P.blank();
+chk('papers line: a new learner is at step 1 of each', P.line(pr3) === 'Practice papers: Arithmetic step 1 of 4, Reasoning step 1 of 4.');
+P.record(pr3, 'arith', 1, 9, 10, 1, 1 * DAY); P.record(pr3, 'arith', 2, 14, 15, 1, 3 * DAY); P.record(pr3, 'arith', 2, 15, 15, 1, 9 * DAY); P.record(pr3, 'reason', 1, 3, 7, 1, 4 * DAY); P.record(pr3, 'reason', 1, 7, 7, 1, 5 * DAY);
+chk('papers line: the step she is on, and a passed full paper', P.line(pr3) === 'Practice papers: Arithmetic step 3 of 4, Reasoning step 2 of 4.' && /Reasoning full paper passed/.test(P.line(bothFull)));
+chk('papers passedIn: first passes in the stretch only, oldest first', JSON.stringify(P.passedIn(pr3, 0, 5 * DAY).map((x) => x.type + x.step)) === JSON.stringify(['arith1', 'arith2', 'reason1']), P.passedIn(pr3, 0, 5 * DAY));
+chk('papers passedIn: a repeat pass later is not new', P.passedIn(pr3, 6 * DAY, 20 * DAY).length === 0);
+
 if (failures) { console.log(failures + ' path test(s) failed ✘'); process.exit(1); }
 console.log('path tests passed ✔');

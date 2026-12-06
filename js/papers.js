@@ -87,6 +87,24 @@
     return { passed: passes(score, total), opened: after > before ? after : 0 };
   };
   P.passes = passes;
+  /* The steps she passed for the first time (as far as the kept history goes) between two times (ms), oldest first: [{ type, step }] */
+  P.passedIn = function (rec, from, to) {
+    const out = [];
+    P.TYPES.forEach((t) => {
+      const seen = new Set();
+      ((rec && rec[t] && rec[t].history) || []).forEach((h) => {
+        if (!passes(h.score, h.total) || seen.has(h.step)) return;
+        seen.add(h.step);
+        if (h.ts >= from && h.ts <= to) out.push({ type: t, step: h.step, ts: h.ts });
+      });
+    });
+    return out.sort((a, b) => a.ts - b.ts).map((x) => ({ type: x.type, step: x.step }));
+  };
+  /* "Practice papers: Arithmetic step 2 of 4, Reasoning full paper passed." */
+  P.line = function (rec) {
+    const bit = (t) => P.NAME[t] + (P.isPassed(rec, t, P.stepCount) ? ' full paper passed' : ' step ' + P.open(rec, t) + ' of ' + P.stepCount);
+    return 'Practice papers: ' + P.TYPES.map(bit).join(', ') + '.';
+  };
 
   /* ---------- making a paper ---------- */
   /* The level of each question, easy to hard: [1, 1, 1, 2, 2, 2, 2, 3, 3 ...] */

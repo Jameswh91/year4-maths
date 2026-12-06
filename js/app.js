@@ -1318,12 +1318,17 @@
     const mostly = w.topics.length ? { text: 'Most practice: ' + w.topics.map((t) => t.title).join(', ') + '.' } : null;
     const rk = rankNow(), rank = { text: `Rank: ${rk.name} (${rk.n} of ${RK.RANKS.length}), from coins earned for finishing rounds.` };
     // 2. what clicked
-    const clicked = w.clicked.slice(0, 4).map((m) => ({
+    const wk0 = new Date(w.from.replace(/-/g, '/')).getTime(), wk1 = new Date(w.to.replace(/-/g, '/')).getTime() + 86399999;
+    const pov = pathOv();
+    const passedNow = PATH.passedIn(store.path, wk0, wk1).map((id) => ({ text: `${M.topics.find((t) => t.id === id).title}: passed the topic checkpoint` }))
+      .concat(PPR.passedIn(store.papers, wk0, wk1).map((x) => ({ text: x.step === PPR.stepCount ? `${PPR.NAME[x.type]} paper: passed the full paper` : `${PPR.NAME[x.type]} paper: passed step ${x.step}, ${PPR.STEPS[x.step - 1].name}` })));
+    const clickedAll = passedNow.concat(w.clicked.map((m) => ({
       text: m.kind === 'level' ? `${nameOf(m.id)}: moved up from Level ${m.from} to Level ${m.to}`
         : m.kind === 'status' ? `${nameOf(m.id)}: check-up went from ${D.STATUS[m.from].label} to ${D.STATUS[m.to].label}`
         : `${nameOf(m.id)}: finished a mini-lesson`,
-    }));
-    const moreClicked = Math.max(0, w.clicked.length - 4);
+    })));
+    const clicked = clickedAll.slice(0, 4), moreClicked = Math.max(0, clickedAll.length - 4);
+    const pathLine = { text: PATH.line(pov) + ' ' + PPR.line(store.papers) };
     const noneClicked = 'Nothing moved up this week. Levels go up after a run of right answers, so a quiet week is normal.';
     const c = TM.counts(store.mtc.facts), tablesOn = w.tablesRounds > 0 || c.fast + c.good + c.slow > 0;
     const tables = tablesOn ? { text: `Times tables: ${plural(w.tablesRounds, 'round')} this week, and ${c.fast} of ${TM.TABLES.length * TM.TABLES.length} squares fast now.` } : null;
@@ -1344,7 +1349,8 @@
       `${title} (${range})`, '',
       practised.text + (practised.early ? ' (an early indication: only a few questions)' : ''),
       mostly ? mostly.text : null,
-      rank.text, '',
+      rank.text,
+      pathLine.text, '',
       'What clicked',
       ...(clicked.length ? clicked.map((x) => '- ' + x.text).concat(moreClicked ? [`- and ${moreClicked} more`] : []) : [noneClicked]),
       tables ? '' : null, tables ? tables.text : null, '',
@@ -1353,7 +1359,7 @@
       idea ? `Away from the screen, "${idea.title}": ${idea.text}` : null,
       nothing,
     ].filter((x) => x !== null).join('\n');
-    return { w, title, range, practised, mostly, rank, clicked, moreClicked, noneClicked, tables, skillLine, idea, nothing, nx, text };
+    return { w, title, range, practised, mostly, rank, pathLine, clicked, moreClicked, noneClicked, tables, skillLine, idea, nothing, nx, text };
   }
   /* The summary's body as HTML. The same for the card and the printed page. */
   function weekBody(m) {
@@ -1361,6 +1367,7 @@
     return `<p>${esc(m.practised.text)}${m.practised.early ? ' ' + earlyTag : ''}</p>
       ${m.mostly ? `<p>${esc(m.mostly.text)}</p>` : ''}
       <p>${esc(m.rank.text)}</p>
+      <p id="wkPath">${esc(m.pathLine.text)}</p>
       <h3 class="melabel">What clicked</h3>
       ${m.clicked.length ? `<ul class="review">${m.clicked.map(li).join('')}</ul>${m.moreClicked ? `<p class="hint">And ${m.moreClicked} more.</p>` : ''}` : `<p>${esc(m.noneClicked)}</p>`}
       ${m.tables ? `<p>${esc(m.tables.text)}</p>` : ''}
@@ -1607,11 +1614,12 @@
     const m = st.mastery, color = (id) => M.topics.find((t) => t.id === id).color;
     const wins14 = st.milestones.filter((x) => x.day >= Rv.addDays(today(), -13)).length;
     const hero = `<div class="panel" id="journeyHero"><h2 class="ptitle">How many skills are secure</h2>${masteryBlock(m)}
+      <p class="jpath" id="jPath">${esc(PATH.line(pathOv()))} ${esc(PPR.line(store.papers))}</p>
       ${wins14 ? `<p class="jwins">${ico('star', 16)}<span><b>${plural(wins14, 'milestone')}</b> in the last 2 weeks: see below.</span></p>` : ''}${masteryHint}</div>`;
     const topicCards = `<div class="panel" id="topicsPanel"><h2 class="ptitle">By topic: tap one to look closer</h2><div class="jtopics">${st.byTopic.map((t) => {
-      const d = t.secure1 - t.secure0;
+      const d = t.secure1 - t.secure0, pt = pathOv().topics.find((x) => x.id === t.id);
       return `<button class="jtopic" data-jtopic="${t.id}" style="--c:${color(t.id)}"><span class="jthead"><span class="tile">${t.icon}</span><b>${esc(t.title)}</b>${ico('arrow', 16)}</span>
-        <span class="jtcount"><b>${t.secure1}</b> of ${t.total} secure${d > 0 ? ` <span class="pill up">+${d}</span>` : d < 0 ? ` <span class="pill a">${d}</span>` : ''}</span>${stateBar(t.now, t.title)}</button>`;
+        <span class="jtcount"><b>${t.secure1}</b> of ${t.total} secure${d > 0 ? ` <span class="pill up">+${d}</span>` : d < 0 ? ` <span class="pill a">${d}</span>` : ''}</span>${stateBar(t.now, t.title)}<small class="jtcp">Checkpoint: ${esc(PATH.result(pt))}</small></button>`;
     }).join('')}</div></div>`;
 
     const lvl = (x) => x == null ? '' : 'Level ' + x;
@@ -1686,7 +1694,8 @@
     const headline = `<section class="rmastery"><p class="jbig"><b>${mm.secure1}</b> of ${mm.total} skills secure${dm > 0 ? `, <span class="rtrend">up from <b>${mm.secure0}</b> at the start</span>` : dm < 0 ? `, <span class="rtrend">down from <b>${mm.secure0}</b> at the start</span>` : mm.secure1 ? ', the same as at the start' : ''}</p>
       ${rrow('At the start', mm.start, mm.secure0)}${rrow('Now', mm.now, mm.secure1)}
       <p class="rkey">${STATE_KEYS.map((k) => `<span><i class="sg sg-${k} sw"></i>${stateLabel(k)} ${mm.now[k]}</span>`).join('')}</p></section>`;
-    const topicRows = st.byTopic.map((t) => `<tr><td>${t.icon} ${esc(t.title)}</td><td>${t.secure0} <span aria-hidden="true">→</span><span class="vh"> to </span> ${t.secure1} of ${t.total}</td><td class="rbar">${stateBar(t.now, t.title)}</td></tr>`).join('');
+    const pov = pathOv();
+    const topicRows = st.byTopic.map((t) => `<tr><td>${t.icon} ${esc(t.title)}</td><td>${t.secure0} <span aria-hidden="true">→</span><span class="vh"> to </span> ${t.secure1} of ${t.total}</td><td class="rbar">${stateBar(t.now, t.title)}</td><td>${esc(PATH.short(pov.topics.find((x) => x.id === t.id)))}</td></tr>`).join('');
     const MAXM = 5, MAXS = 4;
     const moved = st.moved.length ? `<ul class="review">${st.moved.slice(0, MAXM).map((x) => {
       const bits = [];
@@ -1714,11 +1723,12 @@
         ${headline}
         <section>${summary}${st.all.n ? weeksChart(st.weeks, true) : ''}</section>
         <section><h2>By topic: skills secure, at the start and now</h2>
-          <table class="stats"><thead><tr><th>Topic</th><th>Secure, start → now</th><th>All skills in the topic, now</th></tr></thead><tbody>${topicRows}</tbody></table>
-          <p class="hint">Secure includes Strong. "At the start" is the first check-up, or what she had done before tracking began.</p></section>
+          <table class="stats"><thead><tr><th>Topic</th><th>Secure, start → now</th><th>All skills in the topic, now</th><th>Checkpoint</th></tr></thead><tbody>${topicRows}</tbody></table>
+          <p class="hint">Secure includes Strong. "At the start" is the first check-up, or what she had done before tracking began.</p>
+          <p id="rPath"><b>${esc(PATH.line(pov))}</b> ${esc(PPR.line(store.papers))}</p></section>
         <div class="rcols"><section><h2>What has moved</h2>${moved}</section><section><h2>What is stuck</h2>${stuck}</section></div>
         <section><h2>Suggested next step</h2>${next}</section>
-        <footer class="rfoot">First-try answers only. "Early indication" means fewer questions than we would want for a firm conclusion. Paler bars in the chart are weeks with fewer than 5 questions. Recorded from ${longDay(st.since)} on one device; this is practice, not an assessment.</footer>
+        <footer class="rfoot">First-try answers only. "Early indication" means fewer questions than we would want for a firm conclusion. Paler bars in the chart are weeks with fewer than 5 questions. Recorded from ${longDay(st.since)} on one device; this is practice, not an assessment. Checkpoint: a ${PATH.COUNT}-question practice paper on one topic, passed at ${Math.round(PATH.PASS * 100)}%.</footer>
       </article>`);
     on('#back', 'click', journey);
     on('#rPrint', 'click', () => window.print());
@@ -2265,7 +2275,7 @@
     return `<div class="panel" id="pathPanel"><h2 class="ptitle">My path: topics and checkpoints</h2>
       <p>${ov.passed} of ${ov.count} topic checkpoints passed · ${ov.secure} of ${ov.skills} skills secure. ${ov.finished ? 'Every checkpoint and both full papers are passed.' : ov.ready ? 'Ready for the full practice papers.' : 'The full practice papers are the finale, once the checkpoints are passed.'}</p>
       <div class="tablewrap" tabindex="0" role="region" aria-label="Topics and checkpoints"><table class="stats"><thead><tr><th>Topic</th><th>Skills secure</th><th>Checkpoint</th><th>Tries</th></tr></thead><tbody>${ov.topics.map((t) =>
-        `<tr><td>${t.icon} ${esc(t.title)}</td><td>${t.secure} of ${t.total}</td><td>${t.passed ? 'Passed · ' + t.best + ' out of ' + t.outOf : t.tries ? 'Best ' + t.best + ' out of ' + t.outOf : t.open ? 'Ready' : 'Not open yet'}</td><td>${t.tries}</td></tr>`).join('')}</tbody></table></div>
+        `<tr><td>${t.icon} ${esc(t.title)}</td><td>${t.secure} of ${t.total}</td><td>${PATH.result(t)}</td><td>${t.tries}</td></tr>`).join('')}</tbody></table></div>
       <p class="hint">A checkpoint is a ${PATH.COUNT}-question practice paper on one topic, made by the app. It opens when every skill in the topic is secure and is passed at ${Math.round(PATH.PASS * 100)}%. It does not change her levels.</p>
       <div class="cta-row" style="margin:8px 0 0"><button class="btn ghost" id="pvPath">Open My path</button></div></div>`;
   }

@@ -716,7 +716,7 @@ details.panel > summary { cursor: pointer; font-weight: 700; color: var(--brand-
 .report .srow { margin: 3px 0; gap: 1px 10px; }
 .report .sbar { height: 11px; }
 .report .rkey { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 3px 0 0; font-size: .82rem; color: var(--muted); }
-.report .rbar { width: 40%; }
+.report .rbar { width: 28%; }
 .report .rbar .sbar { height: 9px; }
 
 /* Bar model (word problems): amounts as bars, the unknown dashed and marked "?" */
@@ -1099,3 +1099,22 @@ details.how[open] > summary::after { margin-top: 3px; transform: rotate(-135deg)
 .stopbtns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .cpcard.done { border-color: var(--brand); }
 .cpcard p { margin: 2px 0 6px; }
+
+/* the path in the Parent view's journey and report */
+.jtcp { color: var(--muted); font-size: .85rem; }
+.jpath { margin: 8px 0 0; }
+#rPath { margin: 6px 0 0; font-size: .92rem; }
+@media screen and (max-width: 480px) { .report table.stats th:nth-child(3), .report table.stats td.rbar { display: none; } }
+/* the report gained a path line and a column, so the paper is spaced a little tighter to stay on one page */
+@media print {
+  .report .review li { padding-top: 4px; padding-bottom: 4px; }
+  .report table.stats th, .report table.stats td { padding-top: 1px; padding-bottom: 1px; }
+  .report h2 { margin-top: 8px; }
+}
+@media print { .report .rbar { width: 20%; } .report table.stats td:last-child { white-space: nowrap; } }
+@media print {
+  .report .review li { padding-top: 3px; padding-bottom: 3px; }
+  .report .rhead { padding-bottom: 6px; margin-bottom: 8px; }
+  .report .rfoot { margin-top: 4px; padding-top: 4px; }
+  .report .jchart { margin: 4px 0 0; }
+}
