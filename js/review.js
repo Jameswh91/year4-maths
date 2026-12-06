@@ -91,7 +91,8 @@
 
   /* ---------- Today's practice ----------
      o: { skills, today, termSkills, weak, all, size, rng }
-     Returns { plan: [skill ids in question order], reviewIds: [skills being reviewed] }.
+     Returns { plan: [skill ids in question order], reviewIds: [skills being reviewed], why: { id: 'review' | 'weak' | 'term' | 'other' } }
+     (why says which part of the mix each skill came from, so the preview can tell her why it was chosen).
      Up to REVIEW_SKILLS due skills (2 questions each), then this term's weak skills, then this term's skills, then anything. */
   R.plan = function (o) {
     const size = o.size || 10, rng = o.rng || Math.random;
@@ -100,16 +101,38 @@
     const review = dueAll.slice(0, R.REVIEW_SKILLS);
     // skills that are due but not picked today wait their turn: they are not used as filler, so every skill that gets
     // reviewed is one the child is told about ("Remember this?") and the schedule only moves for those
-    const slots = [], used = new Set(dueAll.slice(R.REVIEW_SKILLS));
-    const take = (id) => { used.add(id); for (let k = 0; k < R.PER_SKILL && slots.length < size; k++) slots.push(id); };
-    review.forEach(take);
+    const slots = [], why = {}, used = new Set(dueAll.slice(R.REVIEW_SKILLS));
+    const take = (id, kind) => { why[id] = kind; used.add(id); for (let k = 0; k < R.PER_SKILL && slots.length < size; k++) slots.push(id); };
+    review.forEach((id) => take(id, 'review'));
     let weakTaken = 0;
-    (o.weak || []).forEach((id) => { if (slots.length < size && weakTaken < 2 && !used.has(id)) { take(id); weakTaken++; } });
-    shuffle(o.termSkills || []).forEach((id) => { if (slots.length < size && !used.has(id)) take(id); });
-    shuffle(o.all || []).forEach((id) => { if (slots.length < size && !used.has(id)) take(id); });
+    (o.weak || []).forEach((id) => { if (slots.length < size && weakTaken < 2 && !used.has(id)) { take(id, 'weak'); weakTaken++; } });
+    shuffle(o.termSkills || []).forEach((id) => { if (slots.length < size && !used.has(id)) take(id, 'term'); });
+    shuffle(o.all || []).forEach((id) => { if (slots.length < size && !used.has(id)) take(id, 'other'); });
     const base = Array.from(new Set(slots)); // tiny pools: repeat what we have
     for (let i = 0; slots.length < size && base.length; i++) slots.push(base[i % base.length]);
-    return { plan: R.interleave(slots, rng), reviewIds: review };
+    return { plan: R.interleave(slots, rng), reviewIds: review, why };
+  };
+
+  /* What Today's practice will ask, one line per skill, in the order the reasons are explained: reviews, weak spots, this term, the rest.
+     lastOf(id) gives the day she last practised the skill (or null); today is a day key.
+     Returns [{ id, n (questions), kind, ago (days since she last practised it, or null) }] */
+  R.preview = function (mix, lastOf, today) {
+    const n = {}; mix.plan.forEach((id) => { n[id] = (n[id] || 0) + 1; });
+    const order = { review: 0, weak: 1, term: 2, other: 3 };
+    return Object.keys(n).map((id) => {
+      const last = lastOf ? lastOf(id) : null;
+      return { id, n: n[id], kind: (mix.why && mix.why[id]) || 'other', ago: last && R.isDay(last) ? Math.max(0, R.daysBetween(last, today)) : null };
+    }).sort((a, b) => order[a.kind] - order[b.kind] || (a.id < b.id ? -1 : 1));
+  };
+  /* "earlier today", "yesterday", "3 days ago" */
+  R.ago = (d) => (d === 0 ? 'earlier today' : d === 1 ? 'yesterday' : d + ' days ago');
+  /* The reason, in a sentence for the child. hasTerm: the school term's skills are in use, so "this term" means something */
+  R.reason = function (it, hasTerm) {
+    const last = it.ago === null ? '' : 'You practised this ' + R.ago(it.ago) + '. ';
+    if (it.kind === 'review') return last + 'A quick refresher so it sticks.';
+    if (it.kind === 'weak') return last + 'It was a bit tricky, so it gets another go.';
+    if (it.kind === 'term') return hasTerm ? last + "It's from what you're learning this term." : last + 'Keeping it fresh.';
+    return last + 'Something different to keep it fresh.';
   };
 
   /* Shuffle so the same skill is never asked twice in a row (when that is possible) */

@@ -34,7 +34,38 @@ module.exports = (test) => {
     assert.ok(await page.locator('#diagTile').isVisible(), 'Find my gaps is still one tap away');
     assert.strictEqual(await page.locator('#todayTile').count(), 0, "Today's practice is not shown twice");
     await page.click('.hero');
+    await page.waitForSelector('#todayPlan');
+    assert.strictEqual(await page.locator('.qcard .prompt').count(), 0, 'it opens on a preview, not straight into a question');
+    await page.click('#todayStart');
     await page.waitForSelector('.qcard .prompt');
+    assert.match(await H.text(page, '.counter'), /1\s*\/\s*10/);
+  });
+
+  test("Today's practice previews the skills and why each was picked, and Start plays exactly that mix", async ({ open, url }) => {
+    const page = await open(PHONE);
+    await H.load(page, url);
+    await H.nameIs(page, 'Mia');
+    await page.click('.card[data-topic="place"]');
+    await page.click('#go');
+    await H.playRound(page, [true, true, true, true, true, false, false, false, false, false]);
+    await H.goNav(page, 'Home');
+    await page.click('.hero');
+    await page.waitForSelector('#todayPlan');
+    const names = await page.locator('.planitem b').allTextContents();
+    const ids = await page.locator('.planitem').evaluateAll((els) => els.map((e) => e.dataset.skill));
+    const counts = (await page.locator('.planq').allTextContents()).map((t) => parseInt(t, 10));
+    assert.ok(names.length >= 2, 'a mix of skills is listed, saw ' + names.length);
+    assert.strictEqual(counts.reduce((a, b) => a + b, 0), 10, 'the question counts add up to the round');
+    assert.match(await H.text(page, '#todayPlan h2'), /10 questions/);
+    for (const r of await page.locator('.planitem small').allTextContents()) assert.ok(r.length > 15, 'every skill says why: ' + r);
+    assert.match(await H.text(page, '#todayPlan'), /You practised this (earlier today|yesterday|\d+ days ago)/, 'it says when she last did the skill');
+    await page.click('#todayBack');
+    await page.waitForSelector('.welcome');
+    await page.click('.hero');
+    await page.waitForSelector('#todayPlan');
+    await page.click('#todayStart');
+    await page.waitForSelector('.qcard .prompt');
+    assert.ok(ids.includes((await H.currentQuestion(page)).skill), 'the first question is one of the skills that was listed');
   });
 
   test('home: the topic cards are short (no blurb) and the page has no long explanations', async ({ open, url }) => {

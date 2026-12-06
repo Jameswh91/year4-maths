@@ -65,6 +65,7 @@
     { id: 'paper-step', icon: '🪜', name: 'Paper climber', desc: 'Pass a step of a practice paper', test: (s, c) => c.kind === 'paper' && !!c.passed },
     { id: 'paper-full', icon: '📜', name: 'Full paper', desc: 'Pass a full practice paper', test: (s, c) => c.kind === 'paper' && !!c.passed && c.step === 4 },
     { id: 'checkpoint', icon: '🚩', name: 'Checkpoint', desc: 'Pass a topic checkpoint', test: (s, c) => c.kind === 'checkpoint' && !!c.passed },
+    { id: 'skill-win', icon: '🙌', name: 'Got it!', desc: "Pass a skill check: show you've got it", test: (s, c) => c.kind === 'skillcheck' && !!c.passed },
     { id: 'path-done', icon: '🗺️', name: 'Whole path', desc: 'Pass the checkpoint in every topic', test: (s) => !!(s.path && s.path.topics) && M.topics.every((t) => !!(s.path.topics[t.id] && s.path.topics[t.id].passed)) },
     { id: 'bounce', icon: '💪', name: 'Bounce back', desc: 'Get a similar question right after a mistake', test: (s, c) => (c.recovered || 0) >= 1 },
     { id: 'long-memory', icon: '🧠', name: 'Long memory', desc: 'Pass a review of a skill after two weeks or more', test: (s, c) => !!c.longReview },

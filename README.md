@@ -102,6 +102,20 @@ The point of the whole app is that she **progresses and can see it**, and that t
 
 **Where it shows.** Her screens: the **My path** page (the trail of eight topics with a bar of Secure skills, the checkpoint state, and the full papers at the end), a card on the home screen with the next step, a checkpoint card on each topic page, and a note on the Practice papers page. The Parent view: **Progress > My path: topics and checkpoints** (skills secure, checkpoint result and tries for each topic) beside the practice-papers table, and backups keep it. **The climb for the parent, in the places she already looks:** the **weekly summary** (and its Copy as text and printed page) has a "My path" line (checkpoints passed, what is next, and which step of each practice paper she is on) and lists a checkpoint or paper step passed in the last 7 days under "What clicked"; the **Progress journey** has the same line under its headline and a checkpoint result on every topic card; and the **printable report** has a Topic checkpoint column in its by-topic table and the line beneath it. All of it comes from `Path.line`, `Path.result` and `Papers.line` so the wording is the same everywhere. A pass counts as new the first time it appears in the kept history (the last 60 tries). The logic is in `js/path.js` (the checkpoint, what opens it, what is next, the wording) with `tests/path.test.js`; the screens are in `js/app.js` and `tests/browser/specs/path.js`.
 
+## Skill checks ("Show you've got it")
+
+A win she can reach in one sitting, and a way to see whether it lasts. On a skill she has tried, **Show you've got it** is a five-question check on just that skill: the same easy-to-hard mix every time (Levels 1, 2, 2, 2, 3), no hints or feedback while she answers, four right to pass. It is offered on each skill row of a topic page and on the results of a single-skill round that went well (60% or more). A pass says "You've got it!", earns the **Got it!** badge, and sets a **come-back check** three days on. When that is due, **Today's practice** offers it first ("Can you still do it on your own?") and the skill's row says **Check it still sticks**. Pass it and the skill is "still there on her own"; miss it and it is asked again three days later (the first pass is never taken away). Like a checkpoint it is a measure: it changes none of her levels or review schedule, and stopping part-way saves nothing.
+
+For the parent: **Progress > Skill checks** (what has been passed, how many were still there a few days on, the come-back checks that are ready), the weekly summary's "What clicked" (a skill passed, or one that held), and backups. The logic is in `js/wins.js` with `tests/wins.test.js`; the screens reuse the practice-paper screens in `js/app.js` and are tested in `tests/browser/specs/wins.js`.
+
+## Fact and story (the same numbers, twice)
+
+A times table fact is not the same as knowing when to use it. **Fact and story** asks a fact (`24 ÷ 6`) and then a short story with the very same numbers ("24 stickers are shared equally between 6 children"), where she chooses the operation (+ − × ÷) before she works anything out. A round is three pairs, times and divide only, with no timer; it is a measure, so it changes none of her levels, skill records or review schedule.
+
+It is offered after a 2-minute go or a Quick facts round with times or divide (using the facts she just got right), and on the Multiplication & division topic page. If she knows the fact but picks the wrong operation she sees why, with the story drawn as a bar model, then a worked example and a fresh story of the same kind with different numbers; the pair is kept, and a follow-up is set for 3 days on, which Today's practice offers with that kind of story first. A wrong fact is never blamed on the operation.
+
+For the parent: **Progress > Fact and story** (pairs by kind of story, how often the operation was right when the fact was, what was chosen instead, a follow-up if one is waiting). When at least three pairs had the fact right and 40% or more of those had the wrong operation, the **weekly summary's "One thing to try together"** says so in plain words and suggests something to do away from the screen ("Share it out, then write it"), and "What clicked" notes a tricky one that came right on the follow-up. Backups keep it. The logic is in `js/pairs.js` with `tests/pairs.test.js` and `tests/browser/specs/pairs.js`; the story's bar model for "bags of 6" is `fit` in `js/visuals.js`.
+
 ## Practice papers (work your way up to a full paper)
 
 **Practice papers** (menu, or "More ways to play") is a ladder up to a full Year 4 paper, in the shape of the papers schools use: an **Arithmetic** paper of quick calculations and a **Reasoning** paper of word problems, measures, shapes and charts. They are separate ladders because they train different things. Every question is one this app made itself from its own 50 skills: nothing is copied from a published test, and the screens say they are practice papers, not the real tests.
@@ -204,7 +218,7 @@ Each test starts with empty storage, a fixed date (2 Dec 2026) and a seeded `Mat
 
 ## Today's practice (spaced review)
 
-Skills she has got right come back after about **1 day, 1 week, 2 weeks and 2 months** (then every 4 months), so they stay learned instead of fading. **Today's practice** (sidebar, home screen, Parent view) is a ten-question mix: up to three skills that are due for review (two questions each, marked "Remember this?"), then weak spots and this term's work.
+Skills she has got right come back after about **1 day, 1 week, 2 weeks and 2 months** (then every 4 months), so they stay learned instead of fading. **Today's practice** (sidebar, home screen, Parent view) is a ten-question mix: up to three skills that are due for review (two questions each, marked "Remember this?"), then weak spots and this term's work. It opens on a short preview first: each skill in the mix with how many questions, when she last practised it and why it was picked (a refresher, tricky last time, this term's work), then Start plays exactly that mix.
 
 - **Joining the schedule:** a skill enters when, in a finished round, she gets at least 2 first-try answers and at least 75% of them right. It is then due the next day.
 - **A review** (a due skill, 2 or more first-try answers): 75% or better moves it to the next gap; below that, it drops a stage and comes back tomorrow. Practising a skill *before* it is due never moves it on (spacing needs time); doing very badly early brings it forward. After a long break it moves up one stage at a time, from today.
@@ -385,6 +399,8 @@ See [ROADMAP.md](ROADMAP.md). Next are a printable one-page report for parents' 
 - `js/mtc.js`: times tables check questions, timings and tricky-fact tracking
 - `js/fluency.js`: Quick facts (add, subtract, times, divide): the facts, how a round is picked, how a missed fact comes back, best times
 - `js/path.js`: My path: topic checkpoints, what opens them, and the next step through the topics to the full papers
+- `js/pairs.js`: Fact and story: a times tables fact and a story with the same numbers, and what her choice of operation says
+- `js/wins.js`: skill checks ("Show you've got it"): the five-question check on one skill and the come-back check three days later
 - `js/papers.js`: Practice papers: the four-step ladder for the arithmetic and reasoning papers, building a paper from the skills, marking by topic
 - `js/review.js`: the spaced review scheduler and the plan for Today's practice
 - `js/lessons.js`: the mini-lessons (teaching text, worked-example steps, step builders)

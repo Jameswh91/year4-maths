@@ -57,6 +57,7 @@
        compare  {big, small}                    two bars: the gap between them is unknown     (difference)
        groups   {groups, each, money?}          equal groups: the total is unknown            (multiply)
        share    {total, groups}                 a total split into equal groups: each unknown (divide)
+       fit      {total, each}                   a total split into groups of a size: how many groups is unknown (divide)
      It never prints the answer: the unknown is always "?". */
   V.barModel = function (m) {
     const W = 320, X0 = 6, X1 = 314, SPAN = X1 - X0, BH = 44;
@@ -91,6 +92,12 @@
     } else if (m.type === 'share') {
       inner = brace(X0, X1, top - 8, n(m.total)) + equal(m.groups, '?', true, y1) + t(W / 2, y1 + BH + 22, `shared into ${m.groups} equal groups`, 'bm-cap');
       h = y1 + BH + 32; label = `Bar model: ${n(m.total)} shared into ${m.groups} equal groups. The size of each group is the unknown.`;
+    } else if (m.type === 'fit') {
+      // how many groups of this size fit into the total: the count is the unknown, so a fixed number of boxes is drawn (never the real count)
+      const each = n(m.each), w = SPAN / 4;
+      inner = brace(X0, X1, top - 8, n(m.total)) + [0, 1].map((i) => box(X0 + i * w, y1, w, each, false)).join('') + t(X0 + 2 * w + w / 2, y1 + BH / 2 + 6, '···', 'bm-dots') + box(X0 + 3 * w, y1, w, each, false)
+        + t(W / 2, y1 + BH + 22, `how many groups of ${each}?`, 'bm-cap');
+      h = y1 + BH + 32; label = `Bar model: a total of ${n(m.total)} split into groups of ${each}. The number of groups is the unknown.`;
     } else return '';
     return svg('barmodel', W, h, label, inner);
   };

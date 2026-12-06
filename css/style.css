@@ -731,8 +731,8 @@ details.panel > summary { cursor: pointer; font-weight: 700; color: var(--brand-
 /* Word problems: step 1 choose the operation, step 2 work it out */
 .opstep { margin: 4px 0 14px; }
 .oplabel { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink-2); margin-bottom: 8px; }
-.oplabel.step2 { margin: 2px 0 8px; opacity: .55; transition: opacity .2s; }
-.oplabel.step2.on { opacity: 1; }
+.oplabel.step2 { margin: 2px 0 8px; color: var(--muted); transition: color .2s; } /* dimmed until the operation is chosen, by colour not opacity so it stays readable */
+.oplabel.step2.on { color: var(--ink-2); }
 .stepno { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-d); font-size: .85rem; }
 .opbtns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 360px; }
 .opbtn { height: 56px; border-radius: var(--radius-sm); border: 2px solid var(--line); background: var(--surface); color: var(--ink); font: 700 1.7rem/1 var(--font); cursor: pointer; transition: background .12s, border-color .12s, transform .06s; }
@@ -1118,3 +1118,14 @@ details.how[open] > summary::after { margin-top: 3px; transform: rotate(-135deg)
   .report .rfoot { margin-top: 4px; padding-top: 4px; }
   .report .jchart { margin: 4px 0 0; }
 }
+
+/* Today's practice preview */
+.planlist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.planitem { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--c, var(--brand)); border-radius: var(--radius-sm); background: var(--surface); }
+.planitem .rungtext b { font-size: 1.02rem; }
+.planq { white-space: nowrap; color: var(--muted); font-size: .9rem; }
+/* Skill checks: "Show you've got it" */
+.wintag { display: inline-flex; align-items: center; gap: 4px; padding: .2em .7em; border-radius: 999px; font-weight: 700; font-size: .85rem; background: var(--good-soft); color: var(--good-ink); }
+.winback { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border: 2px solid var(--brand); }
+.winback .ptitle { margin-bottom: 4px; }
+.winback p { margin: 0; }

@@ -32,6 +32,21 @@ async function tour(page, label) {
   await page.click('#next');
   for (let i = 0; i < 14 && !(await page.locator('.result').count()); i++) { await page.fill('#a', String(await factAnswer())); await page.press('#a', 'Enter'); }
   await page.waitForSelector('.result'); await scan('quick facts results');
+  // Skill check: the topic page with a check offered, a check question and its results (a pass, then a come-back check waiting)
+  await go('home'); await page.click('.card[data-topic="place"]'); await page.waitForSelector('#go');
+  if (await page.locator('[data-win]').count()) {
+    await scan('a topic page with a skill check');
+    await page.click('[data-win]'); await page.waitForSelector('.qcard .prompt'); await scan('a skill check question');
+    for (let i = 0; i < 5; i++) await page.click('#skip');
+    await page.waitForSelector('.result'); await scan('skill check results');
+  }
+  // Fact and story: the topic page, a fact, a story with its operation step, the picture after a wrong operation, and the results
+  await go('home'); await page.click('.card[data-topic="muldiv"]'); await page.waitForSelector('#pairTopic'); await scan('the times and divide topic page');
+  await page.click('#pairTopic'); await page.waitForSelector('.qcard .prompt'); await scan('a fact and story: the fact');
+  await page.fill('#a', '1'); await page.click('#check'); await page.waitForSelector('#next'); await page.click('#next');
+  await page.waitForSelector('#opStep'); await scan('a fact and story: the story');
+  await page.click('#opStep .opbtn:not(.ok)'); await page.waitForSelector('#opFb .opmsg'); await scan('a fact and story: after choosing');
+  await page.click('#quit').catch(() => {});
   // My path: the trail, a topic with its checkpoint open, and the marks after a checkpoint
   await go('path'); await page.waitForSelector('#pathTrail'); await scan('my path');
   await page.click('[data-topicgo="place"]'); await page.waitForSelector('#cpCard'); await scan('a topic page with its checkpoint');

@@ -371,6 +371,7 @@ module.exports = (test) => {
     await H.load(page, url);
     for (const label of ["Today's practice", 'This term', 'Mixed practice']) {
       await H.goNav(page, label);
+      if (label === "Today's practice") { await page.waitForSelector('#todayPlan'); await page.click('#todayStart'); } // it opens on a preview first
       await page.waitForSelector('#a');
       assert.match(await H.text(page, '.counter'), /1\s*\/\s*10/, label);
       await page.click('#quit');

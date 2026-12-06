@@ -118,6 +118,31 @@
         p.path.history.push({ ts: int(h.ts, 0, 4102444800000, 0), topic: h.topic, score: Math.min(total, int(h.score, 0, 100, 0)), total, ms: int(h.ms, 0, 36000000, 0) });
       });
     }
+    // Skill checks ("Show you've got it"): the skills she has passed and when the come-back check is due. Only written when the backup has them.
+    if (isObj(raw.wins)) {
+      p.wins = { skills: {}, history: [] };
+      const day = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+      if (isObj(raw.wins.skills)) Object.keys(raw.wins.skills).forEach((id) => {
+        const x = raw.wins.skills[id]; if (!ids.has(id) || !own(raw.wins.skills, id) || !isObj(x)) return;
+        const total = int(x.total, 1, 100, 1), passed = x.passed === true;
+        p.wins.skills[id] = { best: Math.min(total, int(x.best, 0, 100, 0)), total, tries: int(x.tries, 1, 100000, 1), passed, day: passed ? day(x.day) : '', due: passed ? day(x.due) : '', alone: int(x.alone, 0, 100000, 0), aloneDay: day(x.aloneDay) };
+      });
+      if (Array.isArray(raw.wins.history)) raw.wins.history.slice(-60).forEach((h) => {
+        if (!isObj(h) || !ids.has(h.skill) || ['first', 'held', 'slipped', 'again', 'miss'].indexOf(h.kind) === -1) return;
+        const total = int(h.total, 0, 100, 0);
+        p.wins.history.push({ ts: int(h.ts, 0, 4102444800000, 0), skill: h.skill, score: Math.min(total, int(h.score, 0, 100, 0)), total, kind: h.kind });
+      });
+    }
+    // Fact and story: pairs of a times tables fact and a story, and when a follow-up is due. Only written when the backup has them.
+    if (isObj(raw.pairs)) {
+      const OPS = ['÷', '×'], day = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+      p.pairs = { history: [], due: day(raw.pairs.due), dueOp: OPS.indexOf(raw.pairs.dueOp) !== -1 ? raw.pairs.dueOp : '', fixed: int(raw.pairs.fixed, 0, 100000, 0) };
+      if (!p.pairs.dueOp) p.pairs.due = '';
+      if (Array.isArray(raw.pairs.history)) raw.pairs.history.slice(-60).forEach((h) => {
+        if (!isObj(h) || OPS.indexOf(h.op) === -1 || !day(h.day)) return;
+        p.pairs.history.push({ day: h.day, op: h.op, a: int(h.a, 2, 12, 2), b: int(h.b, 2, 12, 2), factOk: h.factOk === true, opOk: h.opOk === true, calcOk: h.calcOk === true, chose: ['+', '−', '×', '÷'].indexOf(h.chose) !== -1 ? h.chose : '', follow: h.follow === true });
+      });
+    }
     p.term = TERMS.indexOf(raw.term) !== -1 ? raw.term : 'auto';
     p.stars = int(raw.stars, 0, 1000000, 0);
     // coins and the character; a backup from before the shop gets starting coins for the stars it already has

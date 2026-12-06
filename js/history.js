@@ -111,6 +111,12 @@
     });
     return Object.keys(t).filter((id) => t[id].s > t[id].c).sort();
   };
+  /* The latest day she answered first-try questions on a skill (null if she has not, or only has the before-tracking total) */
+  H.lastPracticed = function (h, id) {
+    let best = null;
+    Object.keys((h && h.days) || {}).forEach((d) => { const e = h.days[d][id]; if (e && e.n > 0 && (best === null || d > best)) best = d; });
+    return best;
+  };
   /* A similar question after a mistake */
   H.support = function (h, day, id, ok, lvl) {
     const e = ent(h, day, id, lvl);
