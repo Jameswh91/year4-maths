@@ -2550,7 +2550,7 @@
         <ol class="review ppreview">${all.map((r, i) => `<li><span class="mark ${r.ok ? 'y' : 'n'}">${r.ok ? ico('check', 16) : ico('close', 16)}</span><div>
           <div class="ppq"><b>${i + 1}.</b> ${r.q.prompt}</div>${r.q.visual ? `<div class="visual">${r.q.visual}</div>` : ''}
           <div>${r.ok ? 'You wrote' : r.unanswered ? 'Not answered' : r.given ? 'You wrote' : 'Skipped'}${r.given ? ` <b>${esc(r.given)}</b>` : ''}${r.ok ? '' : `. The answer is <b>${M.answerHTML(r.q)}</b>.`}</div>
-          ${r.ok ? '' : `<details class="how"><summary>Show me why</summary><div class="howbody">${M.support.worked(r.q) ? M.support.worked(r.q).html : esc(r.q.explain || '')}</div></details>`}</div></li>`).join('')}</ol></section>`);
+          ${r.ok ? '' : `<details class="how"><summary>Show me why</summary><div class="howbody">${M.support.worked(r.q) ? M.support.worked(r.q).html : (r.q.explain || '')}</div></details>`}</div></li>`).join('')}</ol></section>`);
     celebrate(rw, { score: an.score, total: an.total });
     on('#ppNext', 'click', () => paperStart(g.st.type, nextOpen));
     on('#ppFix', 'click', () => start('Fix these first', fixIds));
