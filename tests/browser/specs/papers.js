@@ -105,6 +105,25 @@ module.exports = (test) => {
     assert.strictEqual(await page.locator('#papers-reason [data-paper]').count(), 1, 'step 2 is still shut');
   });
 
+  test('papers: "Show me why" shows the explanation as formatted text, never as raw tags', async ({ open, url }) => {
+    const page = await open({ storage: saved() });
+    await H.load(page, url);
+    await watch(page);
+    await openPapers(page);
+    await start(page, 'arith', 1);
+    for (let i = 0; i < 10; i++) await go(page, false);
+    await page.waitForSelector('.result');
+    const asked = await page.evaluate(() => window.__paper.map((q) => q.explain || ''));
+    const boxes = page.locator('.ppreview details.how');
+    assert.strictEqual(await boxes.count(), 10, 'a "show me why" for every mistake');
+    for (let i = 0; i < 10; i++) await boxes.nth(i).locator('summary').click();
+    const bodies = await page.locator('.ppreview .howbody').evaluateAll((els) => els.map((e) => ({ text: e.textContent, bold: e.querySelectorAll('b').length })));
+    bodies.forEach((b, i) => assert.doesNotMatch(b.text, /<\/?[a-z][^>]*>/i, 'question ' + (i + 1) + ' shows raw tags: ' + b.text));
+    assert.ok(asked.some((e) => e.includes('<b>')), 'this paper has a bold answer in an explanation to check');
+    asked.forEach((e, i) => { if (e.includes('<b>') && !bodies[i].bold) assert.fail('question ' + (i + 1) + ' lost its bold answer: ' + bodies[i].text); });
+    assert.deepStrictEqual(page.errors, []);
+  });
+
   test('papers: a timed step counts down, and when time is up what she has not reached is marked not answered', async ({ open, url }) => {
     const page = await open({ storage: saved(PROGRESS({ 1: passed(10, 10), 2: passed(14, 15) })) });
     await H.load(page, url);
