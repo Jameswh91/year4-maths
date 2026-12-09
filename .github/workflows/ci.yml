@@ -51,6 +51,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The browser download is the slow part. It is keyed on the lockfile, which pins the Playwright version (a new version
+      # needs new browser builds), so a version bump misses once and refills. The install step below still runs on a hit:
+      # it skips the download but installs the system libraries the browser needs, which are not cached.
+      - name: Cache ${{ matrix.browser }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
       - name: Install ${{ matrix.browser }}
         run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Drive the site in a real browser (and check accessibility with axe)
