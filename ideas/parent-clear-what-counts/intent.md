@@ -1,7 +1,7 @@
 ---
 title: Be clear about what counts
 slug: parent-clear-what-counts
-status: proposed
+status: promoted
 signal_type: Internal observation
 originator: James Whittle-Hall (@Jameswh91)
 created: 2026-12-14
@@ -12,7 +12,9 @@ reach: Occasionally
 impact: Medium
 confidence: 50
 po_confidence:
-size: 1
+promoted: 2026-12-14
+plan: docs/plans/parent-clear-what-counts/
+size: 2
 override:
 job: parent-progress
 ---
