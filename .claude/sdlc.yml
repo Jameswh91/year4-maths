@@ -1,0 +1,37 @@
+# Facts the SDLC skills read. Process lives in .claude/skills; facts and conventions live here and in .claude/rules.
+# Nothing personal goes in this file: no emails, tokens or passwords.
+
+product:
+  name: Year 4 Maths
+
+# Solo repository: one person holds every role. Independent checks come from fresh Claude agents
+# (year4-reviewer, spec-review, qe-validator), not from a second human.
+team:
+  - name: James Whittle-Hall
+    roles: [Product Owner, Head of Engineering, Tech Lead, QE Lead, QE]
+    github: [Jameswh91]
+
+# No sibling repositories and no external data services: all progress lives in the learner's browser (localStorage).
+siblings: []
+
+design:
+  # The product's own look is css/style.css and its variables. There is no parent design system.
+  product_layer: docs/design/year4-maths-design.md
+
+prototypes: true          # static HTML mocks under docs/plans/<slug>/prototype/ (see .claude/agents/ui-prototyper.md)
+
+build_queue:
+  artifact_url: ""        # empty until the first product build-queue run publishes it; then paste the URL here via a PR
+
+sizing:
+  anchors_file: docs/plans/sizing-anchors.md
+  code_paths: [js/, css/, index.html, sw.js, tests/]
+
+review:
+  code_reviewer: year4-reviewer
+  qe_validator: qe-validator
+
+branches:
+  default: main
+  ideas: ideas            # orphan branch, never merged
+  plans_prefix: docs/plans/
