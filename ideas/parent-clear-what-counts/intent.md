@@ -8,11 +8,11 @@ created: 2026-12-14
 parent:
 blocked_by: 
 rejection_reason:
-reach:
-impact:
-confidence:
+reach: Occasionally
+impact: Medium
+confidence: 50
 po_confidence:
-size:
+size: 1
 override:
 job: parent-progress
 ---
@@ -41,7 +41,7 @@ Must not make progress look like a score. First-try and after-help stay apart.
 None.
 
 ## Scoring
-Not yet scored. Reach, Impact and Confidence are the owner's to set.
+Reach Occasionally: the question comes up for a parent now and then, not daily. Impact Medium: progress is still read broadly right, but a misread reward can mislead. Confidence 50: plausible, with some evidence. Size 1: one panel, no stored data.
 
 ## Open questions
-- Reach, Impact and Confidence, success criteria and examples are not yet set (seeded from ROADMAP.md). Complete them with the idea skill.
+- Success criteria and examples are not yet written; they are set in the plan's spec.
