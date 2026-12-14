@@ -433,3 +433,4 @@ See [ROADMAP.md](ROADMAP.md). Next are a printable one-page report for parents' 
 - `css/style.css`, `css/font.css`, `css/font-readable.css`: theme and the bundled fonts
 - `js/app.js`: screens, sessions, levels, saved progress
 - To add a skill: write a `gen(level)` function returning `Q(prompt, answer, {kind, explain, ...})` and list it in its topic.
+- `CLAUDE.md`, `.claude/`, `docs/plans/`: how work is planned and checked (ideas, plans of record, spec and QE review by Claude agents). See `docs/plans/README.md`; ideas live on the never-merged `ideas` branch
