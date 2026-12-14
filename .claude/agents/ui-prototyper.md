@@ -15,7 +15,7 @@ Build **two** directions at rising ambition: `basic` (smallest change that does 
 
 ## Rules for every mock
 - Plain HTML and CSS. **No JavaScript**: the hosted site's Content-Security-Policy would block it, and docs are served alongside the site. Show states with separate pages, `:target` or `<details>`.
-- Link the real stylesheet (`../../../../css/style.css` from a direction folder) and use its CSS variables, never colour literals. No external requests, fonts or images.
+- Link the real stylesheet (`../../../../../css/style.css` from `docs/plans/<slug>/prototype/<direction>/`) and use its CSS variables, never colour literals. No external requests, fonts or images.
 - Every page carries a visible banner: "Prototype: dummy data, not the real site". `<title>` starts `[Prototype] Basic: ...`.
 - Dummy data only: a learner called Mia, made-up scores. No real learner data.
 - Every field shown must come from data the spec defines. If it does not, the spec is missing a field or the mock promises data nobody stores: report it.
