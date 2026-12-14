@@ -256,7 +256,7 @@ def render(items, ranked, sha, prs_known):
     rejected = sorted([i for i in items.values() if i["status"] == "rejected"], key=lambda i: i["title"])
     gaps = sum(len(items[s]["gaps"]) for s in items)
     out = ["<!DOCTYPE html><html lang=en-GB><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>",
-           "<title>Year 4 Maths: Build Queue</title><style>%s</style></head><body><main>" % CSS,
+           "<title>Year 4 Maths: Build Queue</title><meta name='claude:search' content='A ranked backlog of product ideas for a maths practice site. Each idea shows its value score from reach, impact and confidence, its size in story points, what blocks it, and gaps to fix, with sections for planned and rejected ideas. A dashboard, backlog or roadmap view.'><style>%s</style></head><body><main>" % CSS,
            "<h1>Build Queue</h1><p class=sub>Year 4 Maths. Built %s from the ideas branch (%s). Value = reach × impact × confidence. Regenerate with the build-queue skill.</p>" % (now, e(sha)),
            "<div class=stats><div class=stat><b>%d</b>open</div><div class=stat><b>%d</b>planned</div><div class=stat><b>%d</b>rejected</div><div class=stat><b>%d</b>gaps</div></div>" % (len(ranked), len(promoted), len(rejected), gaps)]
 

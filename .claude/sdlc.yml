@@ -21,7 +21,7 @@ design:
 prototypes: true          # static HTML mocks under docs/plans/<slug>/prototype/ (see .claude/agents/ui-prototyper.md)
 
 build_queue:
-  artifact_url: ""        # empty until the first product build-queue run publishes it; then paste the URL here via a PR
+  artifact_url: "https://claude.ai/artifact/LxdhD7MTz4GbD6jH39xmxs"   # private to the owner; build-queue republishes here
 
 sizing:
   anchors_file: docs/plans/sizing-anchors.md
