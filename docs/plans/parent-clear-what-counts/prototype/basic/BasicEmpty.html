@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>[Prototype] Basic: What counts, new learner (Mia, no progress)</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="../../../../../css/font.css">
+  <link rel="stylesheet" href="../../../../../css/style.css">
+  <link rel="stylesheet" href="BasicProto.css">
+</head>
+<body>
+  <div class="protobanner" role="note"><strong>Prototype: dummy data, not the real site</strong><span class="protonav">Basic direction: <a href="BasicMain.html">Main</a> · <b>New learner</b> · <a href="BasicPointer.html">Pointer sentences</a></span></div>
+  <div id="app">
+    <button class="back" type="button"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Back</span></button>
+    <header class="pagehead"><span class="tile big"><svg class="ico" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><div><h1>Parent view</h1><p>Progress is saved in this browser on this device only.</p></div></header>
+    <p class="protonote">Brand-new learner, no progress yet. The What counts panel is identical to the one on the Main page. A learner with a damaged or missing save sees the same panel, because it depends on no saved data.</p>
+    <div class="ptabsbar"><div class="ptabs" role="tablist" aria-label="Parent view sections"><button type="button" class="ptab" role="tab" id="ptab-progress" aria-selected="true" tabindex="0">Progress</button><button type="button" class="ptab" role="tab" id="ptab-skills" aria-selected="false" tabindex="-1">Skills</button><button type="button" class="ptab" role="tab" id="ptab-settings" aria-selected="false" tabindex="-1">Settings</button></div></div>
+    <div class="ppanels">
+      <section class="ptabpanel" role="tabpanel" id="ppanel-progress" aria-labelledby="ptab-progress">
+      <div class="panel standin" aria-label="Stand-in for existing panels"><h2 class="ptitle">Existing panels (stand-in)</h2><p class="hint">The existing panels as they look with no progress yet: not drawn here.</p></div>
+      <div class="panel" id="coinsPanel"><h2 class="ptitle">Coins</h2>
+      <p><b>0</b> coins earned · <b>0</b> spent in the shop · <b>0</b> saved</p>
+      
+      <p id="rankLine">Rank: <b>Spark</b> (1 of 10). 60 more coins to Explorer.</p>
+      <details class="how"><summary>How does this work?</summary><div class="howbody"><p>Her rank (Spark up to Legend) goes up with the coins earned in total, so spending coins never lowers it. It is different from a skill's Level 1 to 3, which is how hard its questions are.</p><p>Coins are earned for finishing a round (more for more stars, plus small bonuses for a new badge, bouncing back and practising days in a row), never per answer, so rushing or guessing earns nothing extra. They never change the questions or her level.</p></div></details></div>
+      <section class="panel" id="whatCounts"><h2 class="ptitle">What counts</h2>
+      <ul class="whatlist" role="list">
+        <li><b>Stars, coins and badges</b>Only when a round or check is finished with at least half right: 1 star for half right or better, 2 for 7 in 10 or better, 3 for 9 in 10 or better. Under half earns none, so guessing does not pay. A finished check-up (Find my gaps) always earns stars.</li>
+        <li><b>Levels</b>Practice rounds move a skill's level after every first-try answer, even in a round she stops: up after 4 right in a row, down after 2 wrong in her last 3. A check-up (Find my gaps) sets each skill's level from its result as soon as that skill is done, and you can set one yourself on the Skills tab.</li>
+        <li><b>Skill stars</b>Each topic card on the home screen shows a total of stars. Each skill adds 0 to 3: 0 if she has no recorded answers on it yet, 1 at Level 1, 2 at Level 2, and 2 at Level 3 until she has 6 or more recent answers with at least 8 in 10 right, then 3. The total follows her levels, so it moves during a round, not only when it ends.</li>
+        <li><b>Practice days</b>Finishing a round counts that day as a practice day, even a round with under half right. A round she stops part-way does not, except the 2-minute go, which counts when the clock runs out or she presses Finish (a 2-minute go with no answers adds none).</li>
+        <li><b>Review schedule</b>Practice rounds only: the Review schedule on the Skills tab changes when a round is finished, using first tries.</li>
+        <li><b>Other activities</b>Quick facts, times tables, the 2-minute go, practice papers, checkpoints, skill checks (Show you've got it) and Fact and story never change a skill's level or the review schedule. A paper, checkpoint or skill check she stops is not marked or saved. Lessons and guided practice earn no stars, coins or day.</li>
+        <li><b>Skill labels</b>The Progress journey labels each skill Strong, Secure, Getting there or Practise next. Practice decides once she has at least 5 recent answers on it; before that, her latest check-up does; with neither it says Not tried yet. On a topic page she sees New, Getting there or Got it (Got it is Secure or Strong).</li>
+        <li><b>First tries and help</b>Hints, worked steps, the similar question after a mistake and guided answers are kept apart. They never move a level or a label. An answer sent back to be written differently is not counted.</li>
+        <li><b>Early indication</b>In the weekly summary and the Progress journey, a figure is tagged "early indication" when it rests on few answers: fewer than 10 first tries on a skill, fewer than 20 overall, or fewer than 6 guided answers.</li>
+      </ul></section>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

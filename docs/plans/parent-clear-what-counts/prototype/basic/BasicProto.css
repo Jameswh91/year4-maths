@@ -1,0 +1,15 @@
+/* Prototype-only styling. Uses the site's variables by name; no colour values of its own. */
+.protobanner { background: var(--gold-bg); color: var(--gold-ink); border-bottom: 1px solid var(--gold-line); padding: 8px 16px; font-size: .9rem; text-align: center; }
+.protobanner strong { display: block; }
+.protobanner .protonav { display: block; }
+.protobanner a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.standin { border-style: dashed; border-color: var(--line-strong); background: var(--panel); box-shadow: none; }
+.standin .ptitle { color: var(--muted); }
+.protonote { color: var(--muted); font-size: .88rem; border-left: 3px solid var(--line-strong); padding: 2px 0 2px 10px; margin: 0 0 14px; }
+.protocap { margin: 26px 0 10px; padding-top: 14px; border-top: 2px dashed var(--line-strong); color: var(--muted); font-weight: 700; font-size: .9rem; }
+.pointer { font-weight: 600; color: var(--ink); }
+.whatlist { list-style: none; margin: 0; padding: 0; }
+.whatlist li { padding: 11px 0; border-top: 1px solid var(--line-2); }
+.whatlist li:first-child { border-top: 0; padding-top: 0; }
+.whatlist li:last-child { padding-bottom: 0; }
+.whatlist b { display: block; }
