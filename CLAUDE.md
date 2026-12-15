@@ -43,10 +43,10 @@ CI (`.github/workflows/ci.yml`) runs the same on every pull request in Chromium 
 - The plan of record for a feature is `docs/plans/<slug>/` (`spec.md`, `test-cases.md`, an approved `prototype/` when it has a screen), added through a `docs/plans/<slug>` pull request to `main`. Plans are historical once built; the code and README win.
 - Ideas live on the `ideas` branch as `ideas/<slug>/intent.md`. It is never merged to `main`.
 - The repository's SDLC config is `.claude/sdlc.yml`. The owner holds every role; independence comes from fresh Claude agents (`year4-reviewer`, `qe-validator`, `claims-check`), not a second person.
-- Skills: `idea`, `build-queue`, `idea-sizing`, `idea-promote`, `spec-review`, `test-cases`, `test-writer`, `qe-review`, `release-announce` (in `.claude/skills/`).
+- Skills: `idea`, `build-queue`, `idea-sizing`, `idea-promote`, `stage-roadmap`, `spec-review`, `test-cases`, `test-writer`, `qe-review`, `release-announce` (in `.claude/skills/`).
 - Working notes go in `.plans/` (gitignored). Never in `docs/plans/`, never cited from code or committed docs.
 - The idea and plan skills may commit and push their own branches (`ideas`, `docs/plans/<slug>`). Every other change follows this repository's normal rules: feature branch, pull request, owner merges.
-- After any push to `ideas`, run `build-queue`.
+- After any push to `ideas`, run `build-queue` and `stage-roadmap`. Run `stage-roadmap` again when a plan or feature pull request is opened, a QE verdict is posted, a pull request merges or a release record is approved.
 - After a user-visible change merges, run `release-announce`. It drafts and records; it never sends or posts.
 - A pull request that changes only `docs/plans/<slug>/` is reviewed with `spec-review` before it is pushed, in place of `year4-reviewer`.
 <!-- sdlc:end -->

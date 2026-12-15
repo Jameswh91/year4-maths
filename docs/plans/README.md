@@ -24,6 +24,7 @@ idea ──▶ build-queue ──▶ idea-sizing ──▶ idea-promote ──�
 |---|---|---|
 | Capture | `idea` | `ideas/<slug>/intent.md` on the `ideas` branch |
 | Rank | `build-queue` | A dashboard artifact built from the `ideas` branch |
+| Track | `stage-roadmap` | A roadmap artifact: every idea and plan in the stage it has reached, worked out from git and GitHub |
 | Size | `idea-sizing` | `size:` (1 to 5 points) in the intent |
 | Plan | `idea-promote` | PR adding `docs/plans/<slug>/` |
 | Check the plan | `spec-review` | A findings report; the spec is fixed |

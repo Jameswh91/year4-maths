@@ -22,7 +22,7 @@ Read `.claude/sdlc.yml` and the "Rules common to every skill" in `docs/plans/REA
    git worktree remove --force "$WT"
    ```
    If `origin/ideas` does not exist, tell the owner and offer to create it as an orphan branch containing only a `README.md` (one line: "Ideas for Year 4 Maths. Never merged."). Create it only after they say yes.
-5. Run `build-queue`. Confirm with a link to the file and the dashboard.
+5. Run `build-queue` and `stage-roadmap`. Confirm with a link to the file and the dashboard.
 
 It does **not** design the solution, estimate effort, or decide how data is stored.
 

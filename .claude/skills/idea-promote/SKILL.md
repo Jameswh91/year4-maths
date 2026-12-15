@@ -20,7 +20,7 @@ Read `.claude/sdlc.yml` and `docs/plans/README.md` first. Output: **one PR to `m
 | 5 | **Cross-cutting checks** table using the headings of `.claude/rules/plan-review.md`, each with a real outcome: Pass, Action needed, or Not applicable with a reason |
 | 6a | Complete the spec, run `spec-review`, fix findings, then show the owner and get confirmation |
 | 6b | Run `test-cases`, then `spec-review` again, then confirm the cases with the owner |
-| 7 | Re-run `spec-review` if anything changed; run `idea-sizing` in **check** mode; set the copied intent to `status: promoted` with `promoted:` and `plan:`; squash to one commit `docs(plans): <title>`; push; mark the idea promoted on `ideas` (commit `Promoted: <title>`) and write any follow-up ideas with `parent:` set; run `build-queue`; open the PR titled `Plan: <title>` |
+| 7 | Re-run `spec-review` if anything changed; run `idea-sizing` in **check** mode; set the copied intent to `status: promoted` with `promoted:` and `plan:`; squash to one commit `docs(plans): <title>`; push; mark the idea promoted on `ideas` (commit `Promoted: <title>`) and write any follow-up ideas with `parent:` set; run `build-queue`; open the PR titled `Plan: <title>`, then run `stage-roadmap` so it shows "Plan in review" |
 
 ## Hard rules
 
