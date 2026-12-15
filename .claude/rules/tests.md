@@ -10,6 +10,10 @@ paths:
 
 Every change ships with tests. If a test fails because the feature is unfinished, finish the feature; change the test only for a genuine test bug.
 
+## Skill scripts
+
+Scripts under `.claude/skills/*/scripts/` have their own Python tests (`test_*.py`, standard library only). CI runs every one; run them with the loop in `CLAUDE.md` before pushing a change to a skill script.
+
 ## Two layers
 
 - **Logic tests** (`tests/*.test.js`, plain Node, nothing to install). Each file is run by `tests/run-all.sh`, so **a new test file must be added there**. `logic.test.js` and `history.test.js` run in six time zones because date arithmetic only breaks in zones with clock changes.

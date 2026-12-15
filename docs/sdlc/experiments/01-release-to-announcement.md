@@ -29,7 +29,7 @@ PR merged to main
   -> record committed through a PR; sending or posting is the owner's own action
 ```
 
-Autonomy level: 1 (the owner starts it, every stage stops at a gate). Nothing is sent by a skill.
+Autonomy level: 1 (the owner starts it, every stage stops at a gate; levels are defined in [the README](../README.md)). Nothing is sent by a skill.
 
 ## Metrics
 

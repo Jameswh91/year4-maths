@@ -5,7 +5,7 @@ product:
   name: Year 4 Maths
 
 # Solo repository: one person holds every role. Independent checks come from fresh Claude agents
-# (year4-reviewer, spec-review, qe-validator), not from a second human.
+# (year4-reviewer, spec-review, qe-validator, claims-check), not from a second human.
 team:
   - name: James Whittle-Hall
     roles: [Product Owner, Head of Engineering, Tech Lead, QE Lead, QE]

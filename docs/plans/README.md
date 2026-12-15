@@ -36,7 +36,7 @@ idea ──▶ build-queue ──▶ idea-sizing ──▶ idea-promote ──�
 
 - Read `.claude/sdlc.yml` first. If it is missing, stop.
 - UK English, no em dashes. Ask one question at a time. Never invent detail. Say plainly what you could not verify.
-- Never push to `main`. Skills push only their own branches (`ideas`, `docs/plans/<slug>`, `docs/sizing-anchors-<date>`).
+- Never push to `main`. Skills push only their own branches (`ideas`, `docs/plans/<slug>`, `docs/sizing-anchors-<date>`, `docs/release-<date>-<slug>`).
 - Use a temporary git worktree for any branch the skill writes, so the owner's checkout is untouched. Find an existing worktree by branch, not by path.
 - Claude recommends; the owner decides (sizes, verdicts, promotion, test cases, approvals). Nothing is posted, merged, sent or deployed without the owner confirming the exact action.
 - Authors are written `<git user.name> (@<gh login>)`, never an email address.
@@ -48,9 +48,10 @@ idea ──▶ build-queue ──▶ idea-sizing ──▶ idea-promote ──�
 | `ideas` | `ideas/<slug>/intent.md`, optional `research/`. Orphan branch with only a README | Never |
 | `docs/plans/<slug>` | One squashed commit adding the plan folder | Yes, by PR |
 | `docs/sizing-anchors-<YYYY-MM-DD>` | Anchor table updates | Yes, by PR |
+| `docs/release-<YYYY-MM-DD>-<slug>` | One release record from `release-announce`, pushed only when the owner asks | Yes, by PR |
 | feature branches | Code | Yes, by PR |
 
-Commit messages the skills use: `Idea: <title>`, `Promoted: <title>`, `Promotion withdrawn: <title>`, `docs(plans): <title>`, `Test cases: <title>`.
+Commit messages the skills use: `Idea: <title>`, `Promoted: <title>`, `Promotion withdrawn: <title>`, `docs(plans): <title>`, `Test cases: <title>`, `docs(marketing): release <title>`.
 
 ## Numbering that must not change
 

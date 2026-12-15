@@ -14,7 +14,7 @@ Read by `release-announce` and any other skill that writes words for a parent. C
 
 ## What the product is, in one line
 
-A small practice site that finds a child's weak spots, builds those skills, and shows the parent honest progress. No accounts, no tracking, progress stays on the device.
+A summary for orientation, to be checked against the README before it is used in copy: a small practice site that finds a child's weak spots, builds those skills, and shows the parent honest progress. No accounts, no tracking, progress stays on the device.
 
 ## How it sounds
 

@@ -12,6 +12,15 @@ Each experiment is one file in `experiments/` with the same headings:
 
 The pattern every experiment uses: a skill drafts from sources of truth, a mechanical check catches the cheap errors, a fresh agent tries to contradict the result, and the owner approves the exact outward-facing action.
 
+## Autonomy levels
+
+| Level | Meaning |
+|---|---|
+| 1 | The owner starts it and every stage stops at a gate. Agents draft and check |
+| 2 | The owner starts it, stages run in sequence and stop only at human gates |
+| 3 | Events (a merge, a schedule) start it and the results queue for approval |
+| 4 | Agents complete low-risk steps alone, with a track record and a rollback |
+
 ## Experiments
 
 | # | Flow | Status |

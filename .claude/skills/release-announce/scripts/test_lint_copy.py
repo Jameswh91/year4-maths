@@ -84,12 +84,16 @@ class Warnings(unittest.TestCase):
 
 
 class Markers(unittest.TestCase):
-    def test_only_lines_inside_markers_are_checked(self):
-        text = "Notes outside %s are ignored.\n<!-- copy:start name=a -->\nClean line.\n<!-- copy:end -->\nMore %s outside.\n" % (EM, EM)
+    def test_style_rules_only_apply_inside_markers(self):
+        text = "Notes outside say color and center.\n<!-- copy:start name=a -->\nClean line.\n<!-- copy:end -->\nMore color outside.\n"
         findings, problems, checked = run(text)
         self.assertEqual(findings, [])
         self.assertEqual(problems, [])
         self.assertEqual(checked, 1)
+
+    def test_em_dash_and_email_are_checked_everywhere(self):
+        text = "Outside %s here.\nWrite to a.b@example.com\n<!-- copy:start name=a -->\nClean.\n<!-- copy:end -->\n" % EM
+        self.assertEqual(rules(run(text)[0], "ERROR"), ["em-dash", "email"])
 
     def test_problem_inside_marker_reports_its_line(self):
         text = "x\n<!-- copy:start name=a -->\nFine.\nBad %s here.\n<!-- copy:end -->\n" % EM
@@ -119,6 +123,71 @@ class Markers(unittest.TestCase):
         self.assertEqual(rules(findings, "ERROR"), [])
 
 
+class Reviewed(unittest.TestCase):
+    """Fixes from the first code review."""
+
+    def test_honest_limits_pass_but_claims_fail(self):
+        for text in ("The lessons are not yet teacher reviewed.", "This is not official.", "Not curriculum aligned."):
+            self.assertEqual(rules(run(text + "\n")[0], "ERROR"), [], text)
+        for text in ("Teacher reviewed lessons.", "Now official.", "Lessons are teacher approved."):
+            self.assertIn("endorsement", rules(run(text + "\n")[0], "ERROR"), text)
+
+    def test_code_spans_are_not_style_checked(self):
+        text = "<!-- copy:start name=release-notes -->\nUses `--color-bg`, `align-items: center` and `Math.floor` in `js/math.js`.\n<!-- copy:end -->\n"
+        self.assertEqual(run(text)[0], [])
+        self.assertIn("us-spelling", rules(run("<!-- copy:start name=a -->\nPick a color.\n<!-- copy:end -->\n")[0]))
+
+    def test_sats_ready_is_an_error(self):
+        self.assertIn("outcome-promise", rules(run("She will be SATs ready.\n")[0], "ERROR"))
+        self.assertIn("outcome-promise", rules(run("A SATs-ready site.\n")[0], "ERROR"))
+
+    def test_money_and_hyphenated_login_warn(self):
+        for text in ("Free for a month.", "A premium plan.", "Sign-in with email.", "A log-in screen."):
+            self.assertIn("not-built", rules(run(text + "\n")[0], "WARN"), text)
+        self.assertEqual(rules(run("There is no premium plan and nothing to pay.\n")[0]), [])
+        self.assertEqual(rules(run("Take it into account.\n")[0]), [])
+
+    def test_limits_for_named_blocks_cannot_be_removed(self):
+        long_parent = "<!-- copy:start name=parent -->\n%s\n<!-- copy:end -->\n" % " ".join(["word"] * 151)
+        self.assertIn("too-long", rules(run(long_parent)[0], "ERROR"))
+        long_line = "<!-- copy:start name=one-line -->\n%s\n<!-- copy:end -->\n" % ("x" * 101)
+        self.assertIn("too-long", rules(run(long_line)[0], "ERROR"))
+
+    def test_marker_may_only_tighten_the_limit(self):
+        loose = "<!-- copy:start name=parent max-words=999 -->\n%s\n<!-- copy:end -->\n" % " ".join(["word"] * 151)
+        self.assertIn("too-long", rules(run(loose)[0], "ERROR"))
+
+    def test_markdown_tokens_are_not_words(self):
+        bullets = "\n".join(["- **%s**" % w for w in ["one", "two", "three"]]) + "\n" + " ".join(["word"] * 147)
+        text = "<!-- copy:start name=parent -->\n%s\n<!-- copy:end -->\n" % bullets
+        self.assertEqual(run(text)[0], [])
+
+    def record(self, status, parent="Something a parent can use."):
+        return (
+            "---\nstatus: %s\nmetrics:\n  claims_total: 1\n---\n"
+            "<!-- copy:start name=release-notes -->\nNotes.\n<!-- copy:end -->\n"
+            "<!-- copy:start name=parent -->\n%s\n<!-- copy:end -->\n"
+            "<!-- copy:start name=one-line -->\nA line.\n<!-- copy:end -->\n" % (status, parent)
+        )
+
+    def test_draft_with_empty_blocks_only_warns(self):
+        findings = run(self.record("draft", parent=""))[0]
+        self.assertEqual(rules(findings, "ERROR"), [])
+        self.assertIn("empty-block", rules(findings, "WARN"))
+
+    def test_approved_record_needs_every_block_filled(self):
+        self.assertEqual(run(self.record("approved"))[0], [])
+        self.assertIn("empty-block", rules(run(self.record("approved", parent=""))[0], "ERROR"))
+
+    def test_approved_record_needs_every_block_present(self):
+        text = "---\nstatus: approved\nmetrics:\n  claims_total: 1\n---\n<!-- copy:start name=parent -->\nHi.\n<!-- copy:end -->\n"
+        self.assertEqual(rules(run(text)[0], "ERROR"), ["missing-block"])
+
+    def test_front_matter_is_checked_for_email_and_em_dash(self):
+        text = self.record("draft").replace("status: draft", "status: draft\napproved_by: a@b.co %s" % EM)
+        self.assertEqual(rules(run(text)[0], "ERROR"), ["em-dash", "email"])
+
+
 class Cli(unittest.TestCase):
     def cli(self, text):
         with tempfile.TemporaryDirectory() as folder:
@@ -132,6 +201,11 @@ class Cli(unittest.TestCase):
         self.assertEqual(self.cli("Bad %s here.\n" % EM).returncode, 1)
         self.assertEqual(self.cli("<!-- copy:start -->\nunclosed\n").returncode, 2)
         self.assertEqual(subprocess.run([sys.executable, os.path.join(HERE, "lint_copy.py")], capture_output=True, text=True).returncode, 2)
+
+    def test_missing_file_exits_2_without_a_traceback(self):
+        result = subprocess.run([sys.executable, os.path.join(HERE, "lint_copy.py"), "/no/such/file.md"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn("Traceback", result.stderr)
 
     def test_warnings_do_not_fail(self):
         result = self.cli("Hurry, the best practice.\n")

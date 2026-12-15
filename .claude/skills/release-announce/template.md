@@ -9,7 +9,10 @@ metrics:                 # filled in as the flow runs; the experiment reads thes
   claims_not_supported_first_pass: 0
   lint_errors_first_pass: 0
   owner_edits: 0
+  owner_minutes: 0       # the owner's own estimate, from start to approval
+  late_catches: 0        # wrong claims found after approval; update this later if one turns up
 approved_by: ""          # <git user.name> (@<gh login>), set only when the owner confirms
+approved_on: ""          # YYYY-MM-DD, set with approved_by
 approved_channel: ""     # for example "email draft to self", "post"
 ---
 

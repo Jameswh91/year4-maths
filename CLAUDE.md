@@ -15,6 +15,7 @@ sh tests/run-all.sh                       # logic tests (plain Node)
 npm ci && npx playwright install chromium webkit    # once
 node tests/browser/run.js                 # browser tests; BROWSER=webkit for Safari's engine; -g <text> for one area
 npm test                                  # both
+for t in .claude/skills/*/scripts/test_*.py; do python3 "$t" || exit 1; done   # SDLC skill scripts (CI runs these too)
 python3 -m http.server 8000               # serve the site
 ```
 
@@ -41,7 +42,7 @@ CI (`.github/workflows/ci.yml`) runs the same on every pull request in Chromium 
 
 - The plan of record for a feature is `docs/plans/<slug>/` (`spec.md`, `test-cases.md`, an approved `prototype/` when it has a screen), added through a `docs/plans/<slug>` pull request to `main`. Plans are historical once built; the code and README win.
 - Ideas live on the `ideas` branch as `ideas/<slug>/intent.md`. It is never merged to `main`.
-- The repository's SDLC config is `.claude/sdlc.yml`. The owner holds every role; independence comes from fresh Claude agents (`year4-reviewer`, `qe-validator`), not a second person.
+- The repository's SDLC config is `.claude/sdlc.yml`. The owner holds every role; independence comes from fresh Claude agents (`year4-reviewer`, `qe-validator`, `claims-check`), not a second person.
 - Skills: `idea`, `build-queue`, `idea-sizing`, `idea-promote`, `spec-review`, `test-cases`, `test-writer`, `qe-review`, `release-announce` (in `.claude/skills/`).
 - Working notes go in `.plans/` (gitignored). Never in `docs/plans/`, never cited from code or committed docs.
 - The idea and plan skills may commit and push their own branches (`ideas`, `docs/plans/<slug>`). Every other change follows this repository's normal rules: feature branch, pull request, owner merges.
