@@ -55,9 +55,9 @@ class Stages(unittest.TestCase):
         base = dict(ideas={"a": idea("a", status="promoted")}, plans=["a"], prs=[pr(9, "claude/x", body="docs/plans/a")], want="a")
         ok = stage(qe={9: ("Approved", "2026-12-14")}, **base)
         self.assertEqual((ok["stage"], ok["verdict"], ok["since"]), ("qe", "Approved", "2026-12-14"))
-        self.assertEqual(ok["flags"], [])
+        self.assertEqual(ok["note"], "Waiting for you to merge.")
         bad = stage(qe={9: ("Changes needed", "2026-12-14")}, **base)
-        self.assertIn("QE: changes needed", bad["flags"])
+        self.assertEqual((bad["stage"], bad["verdict"]), ("qe", "Changes needed"))
 
     def test_merged_then_announced_only_when_an_approved_record_lists_every_pr(self):
         p = [pr(9, "claude/x", "closed", "2026-12-13T10:00:00Z", body="docs/plans/a")]
@@ -102,10 +102,33 @@ class Stages(unittest.TestCase):
         it = stage({}, plans=["old-plan"])
         self.assertEqual((it["old-plan"]["stage"], it["old-plan"]["title"]), ("ready", "Old plan"))
 
-    def test_github_unreadable_does_not_invent_stages(self):
-        i = stage({"a": idea("a", status="promoted")}, ["a"], prs_known=False, want="a")
-        self.assertEqual(i["stage"], "ready")
-        self.assertIn("could not be read", i["note"])
+    def test_github_unreadable_lists_everything_after_sizing_as_unknown(self):
+        it = stage({"a": idea("a", status="promoted"), "b": idea("b"), "c": idea("c", size="")}, ["a"], prs_known=False)
+        self.assertEqual((it["a"]["stage"], it["b"]["stage"], it["c"]["stage"]), ("unknown", "sized", "captured"))
+        self.assertIn("could not be read", it["a"]["note"])
+        self.assertEqual(stage({}, ["old"], prs_known=False)["old"]["stage"], "unknown")
+
+    def test_docs_branches_are_never_build_slices(self):
+        ideas = {"a": idea("a", status="promoted")}
+        build = pr(9, "claude/x", "closed", "2026-12-13T10:00:00Z", body="docs/plans/a")
+        record = pr(10, "docs/release-2026-12-14-a", "closed", "2026-12-14T10:00:00Z", body="Release record for docs/plans/a")
+        sizing = pr(11, "docs/sizing-anchors-2026-12-15", body="mentions docs/plans/a")
+        self.assertEqual(stage(ideas, ["a"], [build, record, sizing], releases=[rel([9])], want="a")["stage"], "announced")
+
+    def test_one_slice_without_a_verdict_hides_nothing(self):
+        ideas = {"a": idea("a", status="promoted")}
+        p = [pr(9, "c/x", body="docs/plans/a"), pr(10, "c/y", body="docs/plans/a")]
+        mixed = stage(ideas, ["a"], p, qe={9: ("Approved", "2026-12-14")}, want="a")
+        self.assertEqual(mixed["stage"], "building")
+        self.assertIn("not all", mixed["note"])
+        both = stage(ideas, ["a"], p, qe={9: ("Approved", "2026-12-14"), 10: ("Approved", "2026-12-13")}, want="a")
+        self.assertEqual((both["stage"], both["verdict"]), ("qe", "Approved"))
+        worst = stage(ideas, ["a"], p, qe={9: ("Approved", "2026-12-14"), 10: ("Changes needed", "2026-12-13")}, want="a")
+        self.assertEqual(worst["verdict"], "Changes needed")
+
+    def test_pr_title_is_used_when_the_description_cites_nothing(self):
+        i = stage({"a": idea("a", status="promoted")}, ["a"], [pr(9, "c/x", body="", title="Build docs/plans/a")], want="a")
+        self.assertEqual(i["stage"], "building")
 
 
 class Gaps(unittest.TestCase):
@@ -125,7 +148,7 @@ class Recent(unittest.TestCase):
 class Page(unittest.TestCase):
     def page(self, ideas, **kw):
         items = stage(ideas, **kw)
-        return roadmap.render(items, "abc1234", "o/r", TODAY, True)
+        return roadmap.render(items, "abc1234", TODAY, True)
 
     def test_page_has_every_stage_column_and_never_the_originator_or_an_email(self):
         out = self.page({"a": idea("a")})
@@ -142,13 +165,26 @@ class Page(unittest.TestCase):
     def test_only_github_pull_request_links_are_written(self):
         items = stage({"a": idea("a", status="promoted")}, ["a"], [pr(9, "c/x", body="docs/plans/a")])
         items["a"]["links"] = [("#9", "javascript:alert(1)"), ("#9", BASE + "9")]
-        out = roadmap.render(items, "abc1234", "o/r", TODAY, True)
+        out = roadmap.render(items, "abc1234", TODAY, True)
         self.assertNotIn("javascript:", out)
         self.assertIn(BASE + "9", out)
 
-    def test_warns_when_github_could_not_be_read(self):
-        items = stage({"a": idea("a")}, prs_known=False)
-        self.assertIn("GitHub could not be read", roadmap.render(items, "abc1234", "o/r", TODAY, False))
+    def test_warns_when_github_could_not_be_read_and_lists_unknowns_apart(self):
+        items = stage({"a": idea("a", status="promoted")}, ["a"], prs_known=False)
+        out = roadmap.render(items, "abc1234", TODAY, False)
+        self.assertIn("Only Captured and Sized are reliable", out)
+        self.assertIn("Stage unknown", out)
+
+    def test_extra_warnings_are_shown(self):
+        out = roadmap.render(stage({"a": idea("a")}), "abc1234", TODAY, True, ["QE verdicts could not be read for #9."])
+        self.assertIn("QE verdicts could not be read for #9.", out)
+
+    def test_emails_in_override_parent_and_blocked_by_never_reach_the_page(self):
+        out = self.page({"a": idea("a", override="data-loss x@example.com", parent="gone@example.com", blocked_by="y@example.com z-missing")})
+        self.assertNotIn("@example.com", out)
+
+    def test_repository_name_is_not_written(self):
+        self.assertNotIn("o/r", self.page({"a": idea("a")}))
 
 
 class Verdict(unittest.TestCase):
@@ -156,6 +192,49 @@ class Verdict(unittest.TestCase):
         for body, want in (("QE verdict: Approved\n\nAll ACs pass.", "Approved"), ("**QE verdict: Changes needed**", "Changes needed"), ("qe verdict:approved", "approved")):
             self.assertEqual(roadmap.VERDICT.search(body).group(1).lower(), want.lower())
         self.assertIsNone(roadmap.VERDICT.search("Looks good to me"))
+
+
+class Fetching(unittest.TestCase):
+    """fetch_prs and fetch_qe with the gh calls replaced by canned JSON."""
+    def setUp(self):
+        self.real = roadmap.bq.sh
+
+    def tearDown(self):
+        roadmap.bq.sh = self.real
+
+    def fake(self, routes):
+        def sh(*cmd, check=True):
+            if cmd[0] == "git":
+                return "git@github.com:o/r.git"
+            url = cmd[2]
+            for key, val in routes.items():
+                if key in url:
+                    if isinstance(val, Exception):
+                        raise val
+                    return val
+            raise RuntimeError("no route " + url)
+        roadmap.bq.sh = sh
+
+    def test_fetch_prs_returns_none_when_github_fails(self):
+        self.fake({"pulls?": RuntimeError("boom")})
+        self.assertEqual(roadmap.fetch_prs(), (None, None, False))
+
+    def test_fetch_prs_reads_a_short_page_and_flags_a_full_last_page(self):
+        one = '[{"number":1,"head":"x","state":"open"}]'
+        self.fake({"page=1": one})
+        prs, repo, full = roadmap.fetch_prs()
+        self.assertEqual((len(prs), repo, full), (1, "o/r", False))
+        self.fake({"pulls?": "[" + ",".join(['{"number":1}'] * 100) + "]"})
+        prs, _, full = roadmap.fetch_prs()
+        self.assertEqual((len(prs), full), (500, True))
+
+    def test_fetch_qe_takes_the_latest_verdict_on_open_prs_only_and_reports_failures(self):
+        prs = [dict(number=1, state="open"), dict(number=2, state="closed"), dict(number=3, state="open")]
+        self.fake({"pulls/1/reviews": '[{"body":"QE verdict: Changes needed","submitted_at":"2026-12-12T09:00:00Z"},{"body":"**QE verdict: Approved**","submitted_at":"2026-12-14T09:00:00Z"},{"body":"thanks","submitted_at":"2026-12-15T09:00:00Z"}]',
+                   "pulls/3/reviews": RuntimeError("boom")})
+        qe, failed = roadmap.fetch_qe(prs, "o/r")
+        self.assertEqual(qe, {1: ("Approved", "2026-12-14")})
+        self.assertEqual(failed, [3])
 
 
 class Releases(unittest.TestCase):

@@ -18,7 +18,7 @@ Nothing is stored: a stage is worked out from the sources each time, so it moves
 Python 3 standard library only. The originator, pull request authors and anything that looks like an email address
 are never written, because the page is published. Reuses the idea parsing and ranking from build-queue.
 """
-import argparse, datetime, html, json, os, re, subprocess, sys
+import argparse, datetime, html, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "build-queue", "scripts"))
@@ -64,22 +64,24 @@ def fetch_prs():
     """All recent pull requests (open and closed), newest first. None when GitHub cannot be read."""
     try:
         repo = repo_name()
-        out = []
+        out, full = [], False
         for page in range(1, 6):
             raw = bq.sh("gh", "api", "repos/%s/pulls?state=all&per_page=100&page=%d" % (repo, page), "--jq",
                         '[.[]|{number,title,url:.html_url,state,draft,merged_at,created_at,head:.head.ref,body:((.body//"")[0:4000])}]')
             chunk = json.loads(raw or "[]")
             out += chunk
-            if len(chunk) < 100:
+            full = len(chunk) == 100
+            if not full:
                 break
-        return out, repo
+        return out, repo, full  # full: the last page was full, so older pull requests may be missing
     except Exception:
-        return None, None
+        return None, None, False
 
 
 def fetch_qe(prs, repo):
-    """{pr number: (verdict, date)} for open pull requests with a review starting 'QE verdict:'. Latest review wins."""
-    qe = {}
+    """({pr number: (verdict, date)}, [numbers that could not be read]) for open pull requests with a review
+    containing 'QE verdict:'. The latest review wins."""
+    qe, failed = {}, []
     for p in prs:
         if p["state"] != "open":
             continue
@@ -89,10 +91,10 @@ def fetch_qe(prs, repo):
             for r in json.loads(raw or "[]"):
                 m = VERDICT.search(r["body"] or "")
                 if m and (p["number"] not in qe or day(r["submitted_at"]) >= qe[p["number"]][1]):
-                    qe[p["number"]] = (m.group(1).capitalize() if m.group(1).lower() == "approved" else "Changes needed", day(r["submitted_at"]))
+                    qe[p["number"]] = ("Approved" if m.group(1).lower() == "approved" else "Changes needed", day(r["submitted_at"]))
         except Exception:
-            continue
-    return qe
+            failed.append(p["number"])
+    return qe, failed
 
 
 def parse_release(name, text):
@@ -107,7 +109,7 @@ def load_releases_git(ref):
     out = []
     names = bq.sh("git", "ls-tree", "-r", "--name-only", ref, "docs/marketing/releases/", check=False).split()
     for n in names:
-        if n.endswith(".md") and not n.endswith("README.md"):
+        if n.endswith(".md") and os.path.basename(n) != "README.md":
             out.append(parse_release(n, bq.sh("git", "show", ref + ":" + n)))
     return out
 
@@ -154,6 +156,8 @@ def classify(items, plans, prs, qe, releases, today, plan_titles=None):
             elif p.get("merged_at"):
                 plan_merged[slug] = max(plan_merged.get(slug, ""), day(p["merged_at"]))
             continue
+        if head.startswith("docs/"):
+            continue  # release records, sizing anchors and other docs-only branches are not build slices
         if p["state"] != "open" and not p.get("merged_at"):
             continue  # closed without merging
         # the first plan the description cites is the plan this pull request builds; one that is merely mentioned later does not count
@@ -164,9 +168,10 @@ def classify(items, plans, prs, qe, releases, today, plan_titles=None):
                 break
 
     for slug, it in items.items():
-        it["gaps"] = [g for g in it["gaps"] if STAGE_GAP.search(g)]
+        it["gaps"] = [bq.clean(g) for g in it["gaps"] if STAGE_GAP.search(g)]
+        it["override"] = bq.clean(it.get("override", ""))
         it.setdefault("links", [])
-        it["note"], it["flags"], it["since"], it["verdict"] = "", [], "", ""
+        it["note"], it["since"], it["verdict"] = "", "", ""
         st = (it.get("status") or "proposed")
         mine = feat.get(slug, [])
         opens = [p for p in mine if p["state"] == "open"]
@@ -175,19 +180,23 @@ def classify(items, plans, prs, qe, releases, today, plan_titles=None):
 
         if st == "rejected":
             it["stage"], it["since"] = "rejected", it.get("created", "")
+        elif prs is None and (st == "promoted" or slug in plans):
+            it["stage"], it["since"], it["note"] = "unknown", "", "GitHub could not be read, so the stage after sizing is unknown."
         elif opens:
             verdicts = [qe[p["number"]] for p in opens if p["number"] in qe]
             it["links"] = [link(p) for p in opens]
-            if verdicts:
-                v, d = max(verdicts, key=lambda x: x[1])
+            bad = [x for x in verdicts if x[0] != "Approved"]
+            if bad or (verdicts and len(verdicts) == len(opens)):
+                # the worst verdict shows; Approved only when every open slice is approved
+                v, d = max(bad or verdicts, key=lambda x: x[1])
                 it["stage"], it["verdict"], it["since"] = "qe", v, d
                 it["note"] = "Waiting for you to merge." if v == "Approved" else ""
-                if v != "Approved":
-                    it["flags"].append("QE: changes needed")
             else:
                 it["stage"], it["since"] = "building", max(day(p["created_at"]) for p in opens)
                 if all(p.get("draft") for p in opens):
                     it["note"] = "Draft pull request."
+                elif verdicts:
+                    it["note"] = "Some slices have a QE verdict, not all."
             if merged:
                 it["note"] = (it["note"] + " " if it["note"] else "") + "%d other slice%s already merged." % (len(merged), "" if len(merged) == 1 else "s")
             if slug not in plans:
@@ -211,8 +220,6 @@ def classify(items, plans, prs, qe, releases, today, plan_titles=None):
         else:
             it["stage"] = "sized" if str(it.get("size", "")).isdigit() else "captured"
             it["since"] = it.get("created", "")  # a promoted idea with no plan is flagged by build-queue
-        if prs is None and it["stage"] in ("ready",):
-            it["note"] = "GitHub could not be read: build state unknown."
 
     cutoff = (today - datetime.timedelta(days=RECENT_DAYS)).isoformat()
     for it in items.values():
@@ -233,30 +240,38 @@ a{color:var(--acc)}.when{color:var(--mut);font-size:12px}
 """
 
 
-def render(items, sha, repo, today, github_ok):
+def render(items, sha, today, github_ok, warnings=()):
     e = html.escape
     by = {k: [] for k in ORDER}
-    rejected = []
+    rejected, unknown = [], []
     for it in items.values():
-        (rejected if it["stage"] == "rejected" else by[it["stage"]]).append(it)
+        if it["stage"] == "rejected":
+            rejected.append(it)
+        elif it["stage"] == "unknown":
+            unknown.append(it)
+        else:
+            by[it["stage"]].append(it)
 
     def order(it):
         v = it.get("value")
         return (-(v if v is not None else -1), it["title"].lower()) if it["stage"] in ("captured", "sized") else (-int(re.sub(r"\D", "", it["since"]) or 0), it["title"].lower())
 
     gaps = sum(len(i["gaps"]) for i in items.values())
-    live = sum(len(v) for k, v in by.items())
+    live = sum(len(v) for v in by.values()) + len(unknown)
     recent = sorted([i for i in items.values() if i["recent"]], key=lambda i: (i["since"], i["title"]), reverse=True)
     stage_name = {k: n for k, n, _ in STAGES}
+    stage_name["unknown"] = "Unknown"
 
     out = ["<!DOCTYPE html><html lang=en-GB><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>",
            "<title>Year 4 Maths: Stage Roadmap</title><meta name='claude:search' content='A stage-by-stage roadmap for a maths practice site. Every idea and plan sits in the stage it has reached: captured, sized, plan in review, ready to build, building, QE, merged or announced, with pull request links, what moved this week and gaps to fix. A board, roadmap or pipeline view.'><style>%s</style></head><body><main>" % CSS,
            "<h1>Stage Roadmap</h1><p class=sub>Year 4 Maths. Built %s from the ideas branch (%s), main and GitHub pull requests. Stages are worked out from those each time. Regenerate with the stage-roadmap skill.</p>" % (today.isoformat(), e(sha))]
     if not github_ok:
-        out.append("<p class=gap>GitHub could not be read, so plan reviews, builds, QE and merges are not shown. Stages from Captured to Ready to build are still right.</p>")
-    out.append("<div class=stats><div class=stat><b>%d</b>in the pipeline</div><div class=stat><b>%d</b>moved in %d days</div><div class=stat><b>%d</b>rejected</div><div class=stat><b>%d</b>gaps</div></div>" % (live, len(recent), RECENT_DAYS, len(rejected), gaps))
+        out.append("<p class=gap>GitHub could not be read. Only Captured and Sized are reliable; everything else is listed as Unknown.</p>")
+    for w in warnings:
+        out.append("<p class=gap>%s</p>" % e(w))
+    out.append("<div class=stats><div class=stat><b>%d</b>ideas and plans</div><div class=stat><b>%d</b>moved in %d days</div><div class=stat><b>%d</b>rejected</div><div class=stat><b>%d</b>gaps</div></div>" % (live, len(recent), RECENT_DAYS, len(rejected), gaps))
 
-    out.append("<h2>Board</h2><div class=board>")
+    out.append("<h2>Board</h2><div class=board tabindex=0 role=region aria-label='Stage board, scrolls sideways'>")
     for n, (k, name, hint) in enumerate(STAGES):
         out.append("<section class=col aria-labelledby=c-%s><h3 id=c-%s>%s <span class=cnt>%d</span></h3><p class=hint>%s</p>" % (k, k, e(name), len(by[k]), e(hint)))
         for i in sorted(by[k], key=order):
@@ -265,12 +280,12 @@ def render(items, sha, repo, today, github_ok):
                 bits.append("<span class=pill>%s pt</span>" % e(str(i["size"])))
             if i.get("override"):
                 bits.append("<span class=ovr>Override: %s</span>" % e(i["override"]))
-            links = " ".join("<a href='%s' target=_blank rel='noopener noreferrer'>%s</a>" % (e(u), e(t)) for t, u in i["links"] if GH_URL.match(u))
+            links = " ".join("<a href='%s' target=_blank rel='noopener noreferrer' aria-label='Pull request %s'>%s</a>" % (e(u), e(t.lstrip("#")), e(t)) for t, u in i["links"] if GH_URL.match(u))
             verdict = ""
             if i["verdict"]:
                 verdict = "<div class=%s>QE verdict: %s</div>" % ("ok" if i["verdict"] == "Approved" else "flag", e(i["verdict"]))
             out.append("<div class=card><div class=title>%s</div><div class=meta><code>%s</code> %s %s</div>%s%s%s%s<div class=track role=img aria-label='Stage %d of %d: %s'>%s</div></div>" % (
-                e(i["title"]), e(i["slug"]), " ".join(bits), links,
+                e(i["title"]), e(bq.clean(i["slug"])), " ".join(bits), links,
                 verdict,
                 ("<div class=meta>%s</div>" % e(i["note"])) if i["note"] else "",
                 ("<div class=when>Since %s</div>" % e(i["since"])) if i["since"] else "",
@@ -290,12 +305,17 @@ def render(items, sha, repo, today, github_ok):
     if len(recent) > 10:
         out.append("<p class=sub>and %d more.</p>" % (len(recent) - 10))
 
+    if unknown:
+        out.append("<h2>Stage unknown</h2>")
+        for i in sorted(unknown, key=lambda i: i["title"].lower()):
+            out.append("<div class=card><div class=title>%s</div><div class=meta><code>%s</code></div><div class=meta>%s</div></div>" % (e(i["title"]), e(bq.clean(i["slug"])), e(i["note"])))
+
     out.append("<h2>Rejected</h2>")
     if not rejected:
         out.append("<p class=empty>None.</p>")
     for i in sorted(rejected, key=lambda i: i["title"].lower()):
         out.append("<div class=card><div class=title>%s</div><div class=meta>%s</div></div>" % (e(i["title"]), e(i.get("rejection") or "No reason recorded")))
-    out.append("<p class=sub>Where a pull request cites more than one plan, the first one named is the plan it builds. Repository: %s.</p>" % e(repo or "unknown"))
+    out.append("<p class=sub>Where a pull request cites more than one plan, the first one named is the plan it builds. Branches starting docs/ never count as builds.</p>")
     out.append("</main></body></html>")
     return "".join(out)
 
@@ -324,24 +344,30 @@ def main():
             titles = {s: plan_title_git(a.default_ref, s) for s in plans}
     except RuntimeError as err:
         sys.exit("Could not read the ideas branch: %s\nHas the ideas branch been created and pushed?" % err)
-    prs, repo, qe = None, None, {}
+    prs, repo, qe, warnings = None, None, {}, []
     if not a.no_prs:
-        prs, repo = fetch_prs()
+        prs, repo, truncated = fetch_prs()
         if prs is not None:
-            qe = fetch_qe(prs, repo)
+            qe, failed = fetch_qe(prs, repo)
+            if failed:
+                warnings.append("QE verdicts could not be read for %s, so those may show as Building." % ", ".join("#%d" % n for n in failed))
+            if truncated:
+                warnings.append("Only the 500 newest pull requests were read, so older plans may show an earlier stage than they have reached.")
     plan_open = {p["head"][len("docs/plans/"):] for p in prs or [] if p["head"].startswith("docs/plans/") and p["state"] == "open"}
     items, _ = bq.build(ideas, plans, plan_open if prs is not None else None)
     items = classify(items, plans, prs, qe, releases, today, titles)
     if a.json:
         print(json.dumps(items, indent=2, default=str))
     if a.out:
-        open(a.out, "w", encoding="utf-8").write(render(items, sha, repo, today, prs is not None))
+        open(a.out, "w", encoding="utf-8").write(render(items, sha, today, prs is not None, warnings))
         counts = {k: sum(1 for i in items.values() if i["stage"] == k) for k in ORDER + ["rejected"]}
         print("wrote %s: %s; %d moved in %d days; %d gaps" % (
             a.out, ", ".join("%d %s" % (counts[k], k) for k in ORDER + ["rejected"] if counts[k]) or "nothing",
             sum(1 for i in items.values() if i["recent"]), RECENT_DAYS, sum(len(i["gaps"]) for i in items.values())))
-        if prs is None and not a.no_prs:
-            print("GitHub could not be read: later stages are not shown.")
+        for w in warnings:
+            print(w)
+        if prs is None:
+            print("GitHub was not read: stages after sizing are listed as Unknown.")
 
 
 if __name__ == "__main__":

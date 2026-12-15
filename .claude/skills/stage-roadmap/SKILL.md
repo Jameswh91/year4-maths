@@ -9,10 +9,10 @@ Read `.claude/sdlc.yml` first. The Build Queue answers "what should we build nex
 
 ## Run
 
-1. `python3 .claude/skills/stage-roadmap/scripts/roadmap.py --out <scratchpad>/stage-roadmap.html`. It fetches `origin/ideas` and `origin/main`, reads each `ideas/<slug>/intent.md`, `docs/plans/*` and `docs/marketing/releases/*.md`, asks `gh api` for pull requests and for QE verdicts on the open ones, and writes one self-contained HTML page. If GitHub cannot be read it says so on the page and in the output, and stages after "Ready to build" are not shown. Do not report them as empty.
+1. `python3 .claude/skills/stage-roadmap/scripts/roadmap.py --out <scratchpad>/stage-roadmap.html`. It fetches `origin/ideas` and `origin/main`, reads each `ideas/<slug>/intent.md`, `docs/plans/*` and `docs/marketing/releases/*.md`, asks `gh api` for pull requests and for QE verdicts on the open ones, and writes one self-contained HTML page. If GitHub cannot be read it says so on the page and in the output, and every promoted idea and plan is listed as "Unknown". Only Captured and Sized are reliable then; do not report the rest as empty. It also warns when QE verdicts could not be read for a pull request, or when more than 500 pull requests exist and older ones were not read.
 2. The script drops the originator, pull request authors and anything that looks like an email address, because the page is published. Do not add them back.
 3. Publish with the artifact tools (read `guide` with `topic: pages` before the first publish of a session). If `stage_roadmap.artifact_url` in `.claude/sdlc.yml` is `""`, create a new artifact titled "Year 4 Maths: Stage Roadmap" and tell the owner to paste its URL into `sdlc.yml` through a PR. Otherwise republish to the same artifact (`get_artifact`, then `publish_version` with its `base_version`).
-4. Report the counts the script printed, name what moved in the last 7 days, and list any gaps and any card showing "QE: changes needed".
+4. Report the counts the script printed, name what moved in the last 7 days, and list any gaps, any warnings, and any card showing "QE verdict: Changes needed".
 
 ## How a stage is worked out
 
@@ -22,8 +22,8 @@ Read `.claude/sdlc.yml` first. The Build Queue answers "what should we build nex
 | Sized | the same with `size:` set |
 | Plan in review | an open pull request whose branch is `docs/plans/<slug>` |
 | Ready to build | `docs/plans/<slug>/spec.md` is on `main` and no pull request cites it |
-| Building | an open pull request (not a `docs/plans/` branch) whose description or title cites `docs/plans/<slug>` |
-| QE | that pull request has a review starting `QE verdict: Approved` or `QE verdict: Changes needed` (what `qe-review` posts). The latest wins |
+| Building | an open pull request whose description or title cites `docs/plans/<slug>`. Branches starting `docs/` (plans, release records, sizing anchors) never count as builds |
+| QE | that pull request has a review starting `QE verdict: Approved` or `QE verdict: Changes needed` (what `qe-review` posts). The latest review wins. With several open slices, the worst verdict shows and Approved needs every slice approved |
 | Merged | every pull request citing the plan is merged. `main` deploys, so it is live |
 | Announced | an approved record in `docs/marketing/releases/` lists every one of those pull requests in `prs:` |
 | Rejected | `status: rejected`; shown apart from the board |
@@ -40,4 +40,4 @@ Run it after anything that moves a stage: a push to `ideas`, `idea-sizing`, open
 
 ## Test
 
-`python3 -I .claude/skills/stage-roadmap/scripts/test_roadmap.py` checks every stage, multi-slice plans, unmerged and unknown pull requests, release matching, GitHub being unreadable, escaping, link safety and that the originator and emails never reach the page.
+`python3 -I .claude/skills/stage-roadmap/scripts/test_roadmap.py` checks every stage, multi-slice plans and mixed verdicts, docs branches and unmerged or unknown pull requests, release matching, the `gh` reads (with canned JSON: failure, pagination, latest verdict), the Unknown state, escaping, link safety, and that the originator, emails and the repository name never reach the page.
