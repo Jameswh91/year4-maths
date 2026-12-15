@@ -23,6 +23,14 @@ def rel(prs, status="approved", date="2026-12-14"):
     return dict(name="x.md", date=date, status=status, prs=set(prs))
 
 
+def lanes_for(ideas, plans=(), prs=(), qe=None, releases=(), next_size=5):
+    import build as bq
+    open_plans = {p["head"][len("docs/plans/"):] for p in prs if p["head"].startswith("docs/plans/") and p["state"] == "open"}
+    items, ranked = bq.build(ideas, set(plans), open_plans)
+    items = roadmap.classify(items, set(plans), list(prs), qe or {}, list(releases), TODAY)
+    return roadmap.lanes(items, ranked, next_size), items
+
+
 def stage(ideas, plans=(), prs=(), qe=None, releases=(), want=None, prs_known=True):
     import build as bq
     open_plans = {p["head"][len("docs/plans/"):] for p in prs if p["head"].startswith("docs/plans/") and p["state"] == "open"}
@@ -129,6 +137,56 @@ class Stages(unittest.TestCase):
     def test_pr_title_is_used_when_the_description_cites_nothing(self):
         i = stage({"a": idea("a", status="promoted")}, ["a"], [pr(9, "c/x", body="", title="Build docs/plans/a")], want="a")
         self.assertEqual(i["stage"], "building")
+
+
+class Lanes(unittest.TestCase):
+    def test_in_flight_work_is_now_ordered_qe_then_building_then_ready(self):
+        ideas = {s: idea(s, status="promoted") for s in "abc"}
+        prs = [pr(1, "c/a", body="docs/plans/a"), pr(2, "c/b", body="docs/plans/b")]
+        lm, _ = lanes_for(ideas, "abc", prs, qe={2: ("Approved", "2026-12-14")})
+        self.assertEqual(lm["now"], ["b", "a", "c"])
+
+    def test_recently_merged_is_just_shipped_and_old_merges_are_in_no_lane(self):
+        ideas = {"new": idea("new", status="promoted"), "old": idea("old", status="promoted")}
+        prs = [pr(1, "c/n", "closed", "2026-12-14T09:00:00Z", body="docs/plans/new"), pr(2, "c/o", "closed", "2026-11-01T09:00:00Z", body="docs/plans/old")]
+        lm, items = lanes_for(ideas, ["new", "old"], prs)
+        self.assertEqual(lm["shipped"], ["new"])
+        self.assertEqual(items["old"]["lane"], "")
+
+    def test_next_is_plans_in_review_then_top_ranked_ideas_up_to_the_limit(self):
+        ideas = {"plan": idea("plan", status="promoted"), "hi": idea("hi", reach="Daily", impact="High"), "mid": idea("mid", reach="Daily"), "lo": idea("lo", impact="Minimal")}
+        lm, _ = lanes_for(ideas, prs=[pr(1, "docs/plans/plan")], next_size=3)
+        self.assertEqual(lm["next"], ["plan", "hi", "mid"])
+        self.assertEqual(lm["later"], ["lo"])
+
+    def test_many_plans_in_review_fill_next_and_push_every_idea_to_later(self):
+        ideas = {"p1": idea("p1", status="promoted"), "p2": idea("p2", status="promoted"), "x": idea("x")}
+        lm, _ = lanes_for(ideas, prs=[pr(1, "docs/plans/p1"), pr(2, "docs/plans/p2")], next_size=2)
+        self.assertEqual((sorted(lm["next"]), lm["later"]), (["p1", "p2"], ["x"]))
+
+    def test_unsized_ideas_still_rank_into_next(self):
+        lm, items = lanes_for({"a": idea("a", size="")})
+        self.assertEqual(lm["next"], ["a"])
+        self.assertEqual(items["a"]["lane"], "next")
+
+    def test_an_open_idea_with_a_plan_in_review_is_not_listed_twice(self):
+        lm, _ = lanes_for({"a": idea("a")}, prs=[pr(1, "docs/plans/a")])
+        self.assertEqual(lm["next"], ["a"])
+        self.assertEqual(lm["later"], [])
+
+    def test_rejected_and_unknown_are_in_no_lane(self):
+        import build as bq
+        items, ranked = bq.build({"r": idea("r", status="rejected", rejection_reason="no"), "u": idea("u", status="promoted")}, set(), None)
+        items = roadmap.classify(items, set(), None, {}, [], TODAY)
+        lm = roadmap.lanes(items, ranked)
+        self.assertEqual([s for v in lm.values() for s in v], [])
+
+    def test_page_shows_the_three_lanes_and_just_shipped(self):
+        ideas = {"s": idea("s", status="promoted"), "q": idea("q")}
+        lm, items = lanes_for(ideas, ["s"], [pr(1, "c/s", "closed", "2026-12-14T09:00:00Z", body="docs/plans/s")])
+        out = roadmap.render(items, "abc1234", TODAY, True, [], lm)
+        for word in ("Now", "Next", "Later", "Just shipped", "Stage board"):
+            self.assertIn(word, out)
 
 
 class Gaps(unittest.TestCase):

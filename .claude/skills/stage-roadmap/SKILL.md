@@ -1,18 +1,31 @@
 ---
 name: stage-roadmap
-description: Rebuild the stage roadmap from git and GitHub and publish it as an artifact. Every idea and plan sits in the stage it has reached (captured, sized, plan in review, ready to build, building, QE, merged, announced), with what moved this week. Run whenever a stage moves.
+description: Rebuild the Now / Next / Later roadmap, with a stage board underneath, from git and GitHub and publish it as an artifact. Lanes and stages are worked out from where each idea and plan has got to, so they move as stages move. Run whenever a stage moves.
 ---
 
 # stage-roadmap
 
-Read `.claude/sdlc.yml` first. The Build Queue answers "what should we build next". This answers "where is everything now". Nothing is stored or edited by hand: stages are worked out from the sources each run, so the page is right as soon as you regenerate it.
+Read `.claude/sdlc.yml` first. The Build Queue ranks ideas. This page answers "what is happening now, what is next, what is later", with a stage board underneath showing where everything has got to. Nothing is stored or edited by hand: lanes and stages are worked out from the sources each run, so the page is right as soon as you regenerate it.
 
 ## Run
 
 1. `python3 .claude/skills/stage-roadmap/scripts/roadmap.py --out <scratchpad>/stage-roadmap.html`. It fetches `origin/ideas` and `origin/main`, reads each `ideas/<slug>/intent.md`, `docs/plans/*` and `docs/marketing/releases/*.md`, asks `gh api` for pull requests and for QE verdicts on the open ones, and writes one self-contained HTML page. If GitHub cannot be read it says so on the page and in the output, and every promoted idea and plan is listed as "Unknown". Only Captured and Sized are reliable then; do not report the rest as empty. It also warns when QE verdicts could not be read for a pull request, or when more than 500 pull requests exist and older ones were not read.
 2. The script drops the originator, pull request authors and anything that looks like an email address, because the page is published. Do not add them back.
-3. Publish with the artifact tools (read `guide` with `topic: pages` before the first publish of a session). If `stage_roadmap.artifact_url` in `.claude/sdlc.yml` is `""`, create a new artifact titled "Year 4 Maths: Stage Roadmap" and tell the owner to paste its URL into `sdlc.yml` through a PR. Otherwise republish to the same artifact (`get_artifact`, then `publish_version` with its `base_version`).
+3. Publish with the artifact tools (read `guide` with `topic: pages` before the first publish of a session). If `stage_roadmap.artifact_url` in `.claude/sdlc.yml` is `""`, create a new artifact titled "Year 4 Maths: Roadmap" and tell the owner to paste its URL into `sdlc.yml` through a PR. Otherwise republish to the same artifact (`get_artifact`, then `publish_version` with its `base_version`).
 4. Report the counts the script printed, name what moved in the last 7 days, and list any gaps, any warnings, and any card showing "QE verdict: Changes needed".
+
+## Now, Next, Later
+
+Worked out from the stage and the Build Queue ranking. There is no field to set.
+
+| Lane | What is in it |
+|---|---|
+| Now | Ready to build, Building and QE (QE first, then Building, then Ready to build). Under it, "Just shipped": merged or announced in the last 7 days |
+| Next | Plans in review, then the top ranked open ideas, until there are 5 (`NEXT_SIZE`). Unsized ideas count: an idea is ranked before it is sized |
+| Later | The rest of the open ideas, in rank order |
+| No lane | Rejected, merged or announced more than 7 days ago (they stay on the stage board), and anything "Unknown" because GitHub could not be read |
+
+To change what is in Next, change the ideas' ratings with the `idea` skill and run the Build Queue; do not edit the page. Ranking is a prompt for the owner's judgement, as it is in `build-queue`.
 
 ## How a stage is worked out
 
@@ -40,4 +53,4 @@ Run it after anything that moves a stage: a push to `ideas`, `idea-sizing`, open
 
 ## Test
 
-`python3 -I .claude/skills/stage-roadmap/scripts/test_roadmap.py` checks every stage, multi-slice plans and mixed verdicts, docs branches and unmerged or unknown pull requests, release matching, the `gh` reads (with canned JSON: failure, pagination, latest verdict), the Unknown state, escaping, link safety, and that the originator, emails and the repository name never reach the page.
+`python3 -I .claude/skills/stage-roadmap/scripts/test_roadmap.py` checks the lanes, every stage, multi-slice plans and mixed verdicts, docs branches and unmerged or unknown pull requests, release matching, the `gh` reads (with canned JSON: failure, pagination, latest verdict), the Unknown state, escaping, link safety, and that the originator, emails and the repository name never reach the page.

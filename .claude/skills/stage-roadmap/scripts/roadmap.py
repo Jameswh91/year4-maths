@@ -39,6 +39,7 @@ PLAN_REF = re.compile(r"docs/plans/([a-z][a-z0-9-]*)")
 VERDICT = re.compile(r"QE verdict:\s*(Approved|Changes needed)", re.I)
 GH_URL = re.compile(r"^https://github\.com/[\w.-]+/[\w.-]+/(pull|issues)/\d+$")
 RECENT_DAYS = 7
+NEXT_SIZE = 5  # plans in review plus the top ranked ideas, up to this many
 # Ratings, sizes and open questions are the Build Queue's job. The roadmap keeps only gaps about where an item sits.
 STAGE_GAP = re.compile(r"plan|promoted|status|rejected with no reason|blocked_by|parent '")
 
@@ -227,9 +228,38 @@ def classify(items, plans, prs, qe, releases, today, plan_titles=None):
     return items
 
 
+def lanes(items, ranked, next_size=NEXT_SIZE):
+    """Now / Next / Later, worked out from the stage and the Build Queue ranking. Returns {lane: [slugs]} and sets it["lane"].
+    Now: ready to build, building, QE. Shipped: merged or announced in the last 7 days (shown under Now).
+    Next: plans in review, then the top ranked open ideas, up to next_size. Later: the rest of the open ideas.
+    Items with an unknown stage and rejected ones are in no lane."""
+    for it in items.values():
+        it["lane"] = ""
+    by = lambda stage: [i for i in items.values() if i["stage"] == stage]  # noqa: E731
+    newest = lambda lst: sorted(lst, key=lambda i: (i["since"], i["title"].lower()), reverse=True)  # noqa: E731
+    out = {"now": [], "shipped": [], "next": [], "later": []}
+    for stage in ("qe", "building", "ready"):
+        out["now"] += [i["slug"] for i in newest(by(stage))]
+    out["shipped"] = [i["slug"] for i in newest(by("merged") + by("announced")) if i["recent"]]
+    out["next"] = [i["slug"] for i in newest(by("plan-review"))]
+    for slug in ranked:
+        if items[slug]["stage"] not in ("captured", "sized"):
+            continue  # an open idea already on its way (for example a plan in review) is placed by its stage
+        (out["next"] if len(out["next"]) < next_size else out["later"]).append(slug)
+    for lane, slugs in out.items():
+        for slug in slugs:
+            items[slug]["lane"] = lane
+    return out
+
+
 # ---------- page ----------
 
 CSS = bq.CSS + """
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+@media(max-width:800px){.lanes{grid-template-columns:1fr}}
+.lane h3{font-size:16px;margin:0}.lane .hint{color:var(--mut);font-size:13px;margin:0 0 6px}
+.lane h4{font-size:13px;color:var(--mut);margin:12px 0 2px;font-weight:600}.lane .card.small{padding:7px 12px}
+
 main{max-width:1500px}.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(170px,1fr);gap:10px;overflow-x:auto;padding-bottom:8px}
 .col{min-width:0}.col h3{font-size:14px;margin:0 0 2px;display:flex;justify-content:space-between;gap:8px}
 .col .hint{color:var(--mut);font-size:12px;margin:0 0 6px;min-height:2.6em}
@@ -240,7 +270,7 @@ a{color:var(--acc)}.when{color:var(--mut);font-size:12px}
 """
 
 
-def render(items, sha, today, github_ok, warnings=()):
+def render(items, sha, today, github_ok, warnings=(), lane_map=None):
     e = html.escape
     by = {k: [] for k in ORDER}
     rejected, unknown = [], []
@@ -262,16 +292,63 @@ def render(items, sha, today, github_ok, warnings=()):
     stage_name = {k: n for k, n, _ in STAGES}
     stage_name["unknown"] = "Unknown"
 
+    lane_map = lane_map or {"now": [], "shipped": [], "next": [], "later": []}
+    stage_label = lambda i: stage_name.get(i["stage"], "")  # noqa: E731
+
+    def lane_card(slug, small=False):
+        i = items[slug]
+        bits = ["<span class=pill>%s</span>" % e(stage_label(i))]
+        if i.get("size"):
+            bits.append("<span class=pill>%s pt</span>" % e(str(i["size"])))
+        elif i["stage"] in ("captured", "sized"):
+            bits.append("<span class=pill>Not sized</span>")
+        if i.get("override"):
+            bits.append("<span class=ovr>Override: %s</span>" % e(i["override"]))
+        links = " ".join("<a href='%s' target=_blank rel='noopener noreferrer' aria-label='Pull request %s'>%s</a>" % (e(u), e(t.lstrip("#")), e(t)) for t, u in i["links"] if GH_URL.match(u))
+        extra = ""
+        if not small:
+            if i.get("problem"):
+                extra += "<div class=meta>%s</div>" % e(i["problem"])
+            blockers = [items[b]["title"] for b in i.get("blockers", []) if b in items]
+            if blockers:
+                extra += "<div class=meta>Blocked by: %s</div>" % e(", ".join(blockers))
+            if i["verdict"]:
+                extra += "<div class=%s>QE verdict: %s</div>" % ("ok" if i["verdict"] == "Approved" else "flag", e(i["verdict"]))
+            if i["note"]:
+                extra += "<div class=meta>%s</div>" % e(i["note"])
+            if i["since"] and i["stage"] not in ("captured", "sized"):
+                extra += "<div class=when>Since %s</div>" % e(i["since"])
+        extra += "".join("<div class=gap>Gap: %s</div>" % e(g) for g in i["gaps"])
+        return "<div class='card%s'><div class=title>%s</div><div class=meta>%s %s</div>%s</div>" % (" small" if small else "", e(i["title"]), " ".join(bits), links, extra)
+
+    def lane(key, name, hint, shipped=False):
+        h = ["<section class=lane aria-labelledby=l-%s><h3 id=l-%s>%s <span class=cnt>%d</span></h3><p class=hint>%s</p>" % (key, key, e(name), len(lane_map[key]), e(hint))]
+        for slug in lane_map[key]:
+            h.append(lane_card(slug, small=key == "later"))
+        if not lane_map[key] and not (shipped and lane_map["shipped"]):
+            h.append("<p class=empty>Nothing here.</p>")
+        if shipped and lane_map["shipped"]:
+            h.append("<h4>Just shipped (last %d days)</h4>" % RECENT_DAYS)
+            h += [lane_card(slug, small=True) for slug in lane_map["shipped"]]
+        h.append("</section>")
+        return "".join(h)
+
     out = ["<!DOCTYPE html><html lang=en-GB><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>",
-           "<title>Year 4 Maths: Stage Roadmap</title><meta name='claude:search' content='A stage-by-stage roadmap for a maths practice site. Every idea and plan sits in the stage it has reached: captured, sized, plan in review, ready to build, building, QE, merged or announced, with pull request links, what moved this week and gaps to fix. A board, roadmap or pipeline view.'><style>%s</style></head><body><main>" % CSS,
-           "<h1>Stage Roadmap</h1><p class=sub>Year 4 Maths. Built %s from the ideas branch (%s), main and GitHub pull requests. Stages are worked out from those each time. Regenerate with the stage-roadmap skill.</p>" % (today.isoformat(), e(sha))]
+           "<title>Year 4 Maths: Roadmap</title><meta name='claude:search' content='A now, next and later roadmap for a maths practice site. Now holds work being built, in QE or ready to build, plus what just shipped. Next is the shortlist: plans in review and the top ranked ideas. Later is the rest of the queue. Below it is a stage board showing every idea and plan from captured to announced, with pull request links. A roadmap, pipeline or kanban view.'><style>%s</style></head><body><main>" % CSS,
+           "<h1>Roadmap</h1><p class=sub>Year 4 Maths. Built %s from the ideas branch (%s), main and GitHub pull requests. Lanes and stages are worked out from those each time. Regenerate with the stage-roadmap skill.</p>" % (today.isoformat(), e(sha))]
     if not github_ok:
         out.append("<p class=gap>GitHub could not be read. Only Captured and Sized are reliable; everything else is listed as Unknown.</p>")
     for w in warnings:
         out.append("<p class=gap>%s</p>" % e(w))
     out.append("<div class=stats><div class=stat><b>%d</b>ideas and plans</div><div class=stat><b>%d</b>moved in %d days</div><div class=stat><b>%d</b>rejected</div><div class=stat><b>%d</b>gaps</div></div>" % (live, len(recent), RECENT_DAYS, len(rejected), gaps))
 
-    out.append("<h2>Board</h2><div class=board tabindex=0 role=region aria-label='Stage board, scrolls sideways'>")
+    out.append("<h2>Now, next, later</h2><div class=lanes>")
+    out.append(lane("now", "Now", "Being built, in QE or ready to build", shipped=True))
+    out.append(lane("next", "Next", "Plans in review, then the top %d by value" % NEXT_SIZE))
+    out.append(lane("later", "Later", "The rest of the queue, by value"))
+    out.append("</div>")
+
+    out.append("<h2>Stage board</h2><div class=board tabindex=0 role=region aria-label='Stage board, scrolls sideways'>")
     for n, (k, name, hint) in enumerate(STAGES):
         out.append("<section class=col aria-labelledby=c-%s><h3 id=c-%s>%s <span class=cnt>%d</span></h3><p class=hint>%s</p>" % (k, k, e(name), len(by[k]), e(hint)))
         for i in sorted(by[k], key=order):
@@ -354,16 +431,18 @@ def main():
             if truncated:
                 warnings.append("Only the 500 newest pull requests were read, so older plans may show an earlier stage than they have reached.")
     plan_open = {p["head"][len("docs/plans/"):] for p in prs or [] if p["head"].startswith("docs/plans/") and p["state"] == "open"}
-    items, _ = bq.build(ideas, plans, plan_open if prs is not None else None)
+    items, ranked = bq.build(ideas, plans, plan_open if prs is not None else None)
     items = classify(items, plans, prs, qe, releases, today, titles)
+    lane_map = lanes(items, ranked)
     if a.json:
         print(json.dumps(items, indent=2, default=str))
     if a.out:
-        open(a.out, "w", encoding="utf-8").write(render(items, sha, today, prs is not None, warnings))
+        open(a.out, "w", encoding="utf-8").write(render(items, sha, today, prs is not None, warnings, lane_map))
         counts = {k: sum(1 for i in items.values() if i["stage"] == k) for k in ORDER + ["rejected"]}
         print("wrote %s: %s; %d moved in %d days; %d gaps" % (
             a.out, ", ".join("%d %s" % (counts[k], k) for k in ORDER + ["rejected"] if counts[k]) or "nothing",
             sum(1 for i in items.values() if i["recent"]), RECENT_DAYS, sum(len(i["gaps"]) for i in items.values())))
+        print("lanes: %s" % ", ".join("%d %s" % (len(v), k) for k, v in lane_map.items()))
         for w in warnings:
             print(w)
         if prs is None:
