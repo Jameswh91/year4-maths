@@ -23,6 +23,9 @@ prototypes: true          # static HTML mocks under docs/plans/<slug>/prototype/
 build_queue:
   artifact_url: "https://claude.ai/artifact/LxdhD7MTz4GbD6jH39xmxs"   # private to the owner; build-queue republishes here
 
+stage_roadmap:
+  artifact_url: "https://claude.ai/artifact/EFNCEmHmtLK4gGzCyFZsto"   # private to the owner; stage-roadmap republishes here
+
 sizing:
   anchors_file: docs/plans/sizing-anchors.md
   code_paths: [js/, css/, index.html, sw.js, tests/]
