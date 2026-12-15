@@ -30,6 +30,12 @@ sizing:
 review:
   code_reviewer: year4-reviewer
   qe_validator: qe-validator
+  claims_checker: claims-check
+
+# Words written for parents. Drafts only: nothing is sent or published by a skill.
+marketing:
+  brand_voice: docs/marketing/brand-voice.md
+  releases_dir: docs/marketing/releases
 
 branches:
   default: main

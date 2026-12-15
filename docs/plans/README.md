@@ -14,10 +14,10 @@ sizing-anchors.md  merged work used to size new ideas (story points)
 ## The lifecycle
 
 ```
-idea ──▶ build-queue ──▶ idea-sizing ──▶ idea-promote ──▶ plan PR merged ──▶ build ──▶ qe-review ──▶ merge
-(ideas branch)  (ranked)    (points)      (spec, mock,       (owner)       (tests first) (fresh agent
-                                           test cases,                                    validates)
-                                           spec-review)
+idea ──▶ build-queue ──▶ idea-sizing ──▶ idea-promote ──▶ plan PR merged ──▶ build ──▶ qe-review ──▶ merge ──▶ release-announce
+(ideas branch)  (ranked)    (points)      (spec, mock,       (owner)       (tests first) (fresh agent            (drafts, claims
+                                           test cases,                                    validates)               checked, owner
+                                           spec-review)                                                            approves)
 ```
 
 | Stage | Skill | Output |
@@ -30,6 +30,7 @@ idea ──▶ build-queue ──▶ idea-sizing ──▶ idea-promote ──�
 | Write test cases | `test-cases` | `test-cases.md` from the spec |
 | Build | plan mode, `test-writer`, `year4-reviewer` | A normal feature PR citing the plan folder |
 | Verify | `qe-review` | Evidence against each AC, validated by a fresh agent |
+| Announce | `release-announce` | `docs/marketing/releases/<date>-<slug>.md`: copy, claims with sources, approval record |
 
 ## Rules common to every skill
 

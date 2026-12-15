@@ -29,6 +29,8 @@ jobs:
         run: for f in js/*.js sw.js tests/*.js tests/browser/*.js tests/browser/specs/*.js; do node --check "$f" || exit 1; done
       - name: Question generators, review schedule, rewards, progress log (in 6 time zones)
         run: sh tests/run-all.sh
+      - name: SDLC skill scripts (build queue, release copy linter)
+        run: for t in .claude/skills/*/scripts/test_*.py; do python3 "$t" || exit 1; done
 
   browser:
     # Chromium is Chrome and Android; WebKit is Safari's engine, which is what an iPad runs (every browser on iOS uses it).
