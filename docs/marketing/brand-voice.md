@@ -1,5 +1,5 @@
 ---
-status: draft        # draft until the owner changes this to approved. Skills treat draft copy as provisional.
+status: approved     # approved by the owner on 2026-12-16. Back to draft if the voice changes materially.
 owner: product owner
 ---
 
