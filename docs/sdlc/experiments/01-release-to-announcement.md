@@ -50,6 +50,7 @@ The most useful number is **late catches**: a claim that got through every gate 
 
 | Date | PRs | claims | not supported (1st pass) | lint errors (1st pass) | owner edits | owner minutes | Late catches | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-16 | 58 | 14 | 3 | 0 | 0 | not given | 0 | claims-check caught a check-up exception (always earns stars) and an "every answer" overstatement that I had written from the row text; its second pass wrongly doubted saving on stop, which the code disproved. |
 | | | | | | | | | |
 
 ## Known limits
