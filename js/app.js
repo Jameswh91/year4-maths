@@ -712,7 +712,25 @@
       <p><b>${store.earned}</b> coins earned · <b>${AV.spent(store.avatar)}</b> spent in the shop · <b>${store.coins}</b> saved</p>
       ${AV.goalInfo(store) ? `<p id="goalLine">Saving for: <b>${esc(AV.goalInfo(store).item.name)}</b> (${AV.goalInfo(store).have} of ${AV.goalInfo(store).price} coins)</p>` : ''}
       <p id="rankLine">Rank: <b>${esc(rankNow().name)}</b> (${rankNow().n} of ${RK.RANKS.length})${rankNow().max ? '' : '. ' + esc(rankLine(rankNow())) + '.'}</p>
-      ${how('<p>Her rank (Spark up to Legend) goes up with the coins earned in total, so spending coins never lowers it. It is different from a skill\'s Level 1 to 3, which is how hard its questions are.</p><p>Coins are earned for finishing a round (more for more stars, plus small bonuses for a new badge, bouncing back and practising days in a row), never per answer, so rushing or guessing earns nothing extra. They never change the questions or her level.</p>')}</div>`;
+      ${how('<p>Her rank (Spark up to Legend) goes up with the coins earned in total, so spending coins never lowers it. It is different from a skill\'s Level 1 to 3, which is how hard its questions are.</p><p>Coins are earned for finishing a round (more for more stars, plus small bonuses for a new badge, bouncing back and practising days in a row), never per answer, so rushing or guessing earns nothing extra. They never change the questions or her level.</p>' + COUNTS_POINTER)}</div>`;
+  }
+  /* What counts: the rules for stars, levels, days and labels in one place, in plain words. Static text, nothing saved.
+   * Each statement is tied to the real behaviour by tests/browser/specs/counts.js, so change them together. */
+  const COUNTS_POINTER = '<p>What counts for stars, levels and days is in one place: see What counts on the Progress tab.</p>';
+  const COUNTS_ROWS = [
+    ['Stars, coins and badges', 'Only when a round or check is finished with at least half right: 1 star for half right or better, 2 for 7 in 10 or better, 3 for 9 in 10 or better. Under half earns none, so guessing does not pay. A finished check-up (Find my gaps) always earns stars.'],
+    ['Levels', 'Practice rounds move a skill\'s level after every first-try answer, even in a round she stops: up after 4 right in a row, down after 2 wrong in her last 3. A check-up (Find my gaps) sets each skill\'s level from its result as soon as that skill is done, and you can set one yourself on the Skills tab.'],
+    ['Skill stars', 'Each topic card on the home screen shows a total of stars. Each skill adds 0 to 3: 0 if she has no recorded answers on it yet, 1 at Level 1, 2 at Level 2, and 2 at Level 3 until she has 6 or more recent answers with at least 8 in 10 right, then 3. The total follows her levels, so it moves during a round, not only when it ends.'],
+    ['Practice days', 'Finishing a round counts that day as a practice day, even a round with under half right. A round she stops part-way does not, except the 2-minute go, which counts when the clock runs out or she presses Finish (a 2-minute go with no answers adds none).'],
+    ['Review schedule', 'Practice rounds only: the Review schedule on the Skills tab changes when a round is finished, using first tries.'],
+    ['Other activities', 'Quick facts, times tables, the 2-minute go, practice papers, checkpoints, skill checks (Show you\'ve got it) and Fact and story never change a skill\'s level or the review schedule. A paper, checkpoint or skill check she stops is not marked or saved. Lessons and guided practice earn no stars, coins or day.'],
+    ['Skill labels', 'The Progress journey labels each skill Strong, Secure, Getting there or Practise next. Practice decides once she has at least 5 recent answers on it; before that, her latest check-up does; with neither it says Not tried yet. On a topic page she sees New, Getting there or Got it (Got it is Secure or Strong).'],
+    ['First tries and help', 'Hints, worked steps, the similar question after a mistake and guided answers are kept apart. They never move a level or a label. An answer sent back to be written differently is not counted.'],
+    ['Early indication', 'In the weekly summary and the Progress journey, a figure is tagged "early indication" when it rests on few answers: fewer than 10 first tries on a skill, fewer than 20 overall, or fewer than 6 guided answers.'],
+  ];
+  function countsPanel() {
+    return `<section class="panel" id="countsPanel"><h2 class="ptitle">What counts</h2>
+      <ul class="whatlist" role="list">${COUNTS_ROWS.map(([term, text]) => `<li><b>${term}</b> ${text}</li>`).join('')}</ul></section>`;
   }
 
   /* ---------- the tiger: a few kind words, switched off in the Parent view's Appearance ---------- */
@@ -1290,7 +1308,8 @@
       ${sessionsPanel()}
       ${journeyTeaser()}
       ${reportPanel()}
-      ${coinsLine()}`;
+      ${coinsLine()}
+      ${countsPanel()}`;
   }
   function needsPanel() {
     const weak = weakPool();
@@ -1333,7 +1352,7 @@
         <summary><h2 class="ptitle">All skills</h2><span class="hint">${ALL.length} skills · levels and results</span><span class="nchev">${ico('chev', 18)}</span></summary>
         <p>Set a starting level for any skill, or leave it and it adjusts by itself.</p>
         <div class="tablewrap"><table class="stats"><thead><tr><th>Skill</th><th>Level</th><th>Recent</th><th>Overall</th><th>After help</th><th>Next review</th><th>Check-up</th></tr></thead><tbody>${rows}</tbody></table></div>
-        ${how('<p>Levels adjust automatically: up after 4 right in a row, down after 2 wrong in the last 3. You can also set a starting level yourself. "Recent" is the last 10 answers.</p>')}
+        ${how('<p>Levels adjust automatically: up after 4 right in a row, down after 2 wrong in the last 3. You can also set a starting level yourself. "Recent" is the last 10 answers.</p>' + COUNTS_POINTER)}
       </details>
       ${diagParentPanel()}
       ${reviewPanel()}`;

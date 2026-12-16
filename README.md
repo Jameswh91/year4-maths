@@ -11,7 +11,7 @@ Built in about a day by directing an AI coding agent (Claude Code), with me as p
 - **Feedback shaped the plan:** input from a child, a parent and a former teacher changed the roadmap. A teacher asked "does it actually include any teaching?", so mini-lessons became the next build.
 - **Trade-offs I chose:** no accounts and no tracking (it's a child's data); first-try answers kept apart from answers after help; small samples labelled "early indication"; accounts and sync deferred until losing data on one device genuinely hurts.
 - **How AI was used:** Claude Code wrote the code, tests and docs. I set the goals, the order of work, what "done" meant and the quality bar.
-- **Quality evidence:** 160 browser tests across Chromium and WebKit, generated-question tests, CI on every pull request, and deliberately breaking the app to check the tests notice.
+- **Quality evidence:** 379 browser tests across Chromium and WebKit, generated-question tests, CI on every pull request, and deliberately breaking the app to check the tests notice.
 - **Still unproven:** real-device testing, sustained use, teacher review of the lessons, and a screen reader pass. Details in [What is still unproven](#what-is-still-unproven).
 - **Next:** see [ROADMAP.md](ROADMAP.md).
 
@@ -66,11 +66,15 @@ After a learner's first finished round the browser is asked to keep this site's 
 
 The **Parent view** has three tabs, and always opens on **Progress**:
 
-- **Progress**: Needs most practice (at the top), Recommended next, This week, practice days, times tables check, recent sessions, the progress journey, the printable report and a one-line coins summary.
+- **Progress**: Needs most practice (at the top), Recommended next, This week, practice days, times tables check, recent sessions, the progress journey, the printable report, a one-line coins summary and, last, **What counts**.
 - **Skills**: all skills (levels and results), check-up results and the review schedule.
 - **Settings**: learner, school term, appearance, read aloud, answering (number pad), install, back up and restore, reported questions, and **Reset** last, in a panel of its own.
 
 Longer explanations sit behind **How does this work?** toggles. The tabs are a standard tab strip (`role="tablist"`): Left and Right arrows (and Home and End) move between them, only the chosen tab is in the Tab order, and they sit side by side on a 320px phone (wrapping only at the largest text size). The strip is sticky: it stays in view while the page scrolls (under the phone's top bar, or at the very top on a laptop), and choosing a tab from down the page starts that tab at its top. On a phone held on its side, where height is short, it scrolls away instead. Which tab is showing is not saved: nothing about the tabs is in the browser's storage, so saved progress is exactly as before.
+
+## What counts (Parent view)
+
+The last panel on the Parent view's **Progress** tab says, in plain words and in one place, what each kind of activity changes. It is a plain list (visible, nothing to open), with nine rows: stars, coins and badges (a finished round or check with at least half right; under half earns none); levels (after every first-try answer, even in a round she stops); the **skill stars** that make up the total on each home-screen topic card (0 to 3 a skill, following her level, so it moves during a round); practice days (a finished round counts, a stopped one does not, except the 2-minute go); the review schedule; which activities change no level (Quick facts, times tables, papers, checkpoints, skill checks, Fact and story) and which earn nothing (lessons and guided practice); skill labels; first tries kept apart from help; and when a figure is tagged "early indication". The Levels fold on the Skills tab and the Coins fold on the Progress tab each end with a pointer to it. It is static text: it changes nothing about how anything is counted and saves nothing (so it is not in a backup). The wording is `COUNTS_ROWS` in `js/app.js`; `tests/browser/specs/counts.js` holds the same wording and proves the stars, levels, practice-day and stopped-round statements by driving the real app, so the panel fails a test if either side changes. The statements about check-ups, Quick facts, times tables, checkpoints, skill checks, labels and the "early indication" thresholds were checked against the code when it was written but no test ties them to it: change one of those and update the panel with it. The plan is `docs/plans/parent-clear-what-counts/`.
 
 ## This week (Parent view)
 
@@ -209,13 +213,14 @@ node tests/vercel.test.js       # vercel.json: strict Content-Security-Policy, s
 
 `generators.test.js` also checks, for every word problem with the operation step, that the operation and bar model it names really produce the stored answer and that the picture does not print it. It generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text. `run-all.sh` repeats the date-based tests in time zones that have clock changes.
 
-**Browser tests** (`tests/browser/`, 160 of them, about three minutes) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
+**Browser tests** (`tests/browser/`, 379 of them, about three minutes) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
 
 - Every one of the 50 skills draws a question at level 1 and level 3 with no junk text (`undefined`, `NaN`), and the right answer is accepted.
 - A round start to finish: wrong answer, worked steps, similar question (recorded apart from her level), results, stopping part-way, levels moving up.
 - Check-ups, the times tables check (including the 6-second timeout), the workings pad, reporting a question.
 - Mini-lessons: offered after a check-up for weak skills, step-by-step cards, always skippable, nothing counted as practice, every pilot lesson played through on a laptop and a 320px phone, and the parent's before/since view.
 - Word problems: the answer box stays locked until an operation is chosen, a wrong choice shows the bar model (and never the answer) and still counts as a miss, the operation and calculation are recorded apart, similar questions are not counted, every kind of bar model fits a 320px phone, and the parent sees the reason.
+- What counts (Parent view): the panel is last on Progress for a new learner, one with progress and a damaged save, each row reads exactly as planned, and the stars, levels, practice-day, 2-minute go and stopped-round statements are proved against the real app (changing the wording or the behaviour fails a test), plus accessibility at every text size and 320px, no saved-data change and no request to another site.
 - Parent view: levels, backup download, restore (preview, add, replace, rejecting bad files), several learners, migrating an old save, and surviving a damaged one.
 - Privacy: the visit-counting script loads only on the public `vercel.app` site, never from a file, `localhost` or a home-network address, never when Do Not Track is on, never carries a learner's name, and the site works if it is blocked.
 - Offline and install: once opened the site works with the network switched off and still remembers the learner, only the site's own files are saved (never the visit counter), the parent view explains how to install on this browser, an iPad or a file, and the browser is asked to keep the data once, after the first finished round, never on load.
@@ -378,7 +383,7 @@ Every feature had to serve one of these, in this order (the roadmap's table scor
 ### Quality gates
 - **Generated-question tests.** Every skill at every level, 400 questions each, checked for well-formedness, that the stored answer passes the checker, and (for core arithmetic) that it matches an independent calculation from the question text. Word problems also check that the operation and bar model they declare really produce the stored answer, and that the picture never prints it.
 - **Logic tests in six time zones**, because date arithmetic (streaks, the review schedule, weekly history) only goes wrong where clocks change.
-- **160 browser tests** driving the real site in Chromium and WebKit (Safari's engine), under the same headers the hosted site sends: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
+- **379 browser tests** driving the real site in Chromium and WebKit (Safari's engine), under the same headers the hosted site sends: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
 - **CI on every pull request** runs both suites. See [Tests](#tests).
 - **Break it on purpose.** After writing tests I had the app deliberately broken (four ways for the first browser suite, five for the word-problem feature) to check the tests noticed.
 
