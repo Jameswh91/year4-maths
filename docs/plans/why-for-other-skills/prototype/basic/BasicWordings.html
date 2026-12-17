@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>[Prototype] Basic: All four slip wordings</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="../../../../../css/font.css">
+  <link rel="stylesheet" href="../../../../../css/style.css">
+  <link rel="stylesheet" href="BasicProto.css">
+</head>
+<body>
+  <div class="protobanner" role="note"><strong>Prototype: dummy data, not the real site</strong><span class="protonav">Basic direction: <a href="BasicMain.html">Skill page</a> · <a href="BasicStuck.html">Stuck list</a> · <a href="BasicNext.html">What to do next</a> · <a href="BasicReport.html">Printed report</a> · <a href="BasicEmpty.html">No line</a> · <b>All four slips</b></span></div>
+  <div id="app">
+    <button class="back" type="button"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Parent view</span></button>
+    <p class="protonote">The four lines and tips exactly as written in the spec. The same markup appears on the skill page, stuck list, What to do next and report. Counts here are made up to show the wording only.</p>
+    <div class="panel"><h2 class="ptitle">Forgot to carry</h2>
+      <p class="wordrule">Shown on: Adding (column method). Dummy figures: 5 of 9 wrong answers, 6 first tries.</p>
+      <p><small class="whyline"><b>Why:</b> Most wrong answers (5 of 9) look like a forgotten carry: the digits in each column were added, but the extra 1 was not carried across.</small></p><p class="hint">A way to help: ask her to write the small carried 1 above the next column before adding it.</p></div><div class="panel"><h2 class="ptitle">Took the smaller from the larger</h2>
+      <p class="wordrule">Shown on: Subtracting (column method). Dummy figures: 3 of 5 wrong answers, 5 first tries, so early indication.</p>
+      <p><small class="whyline"><b>Why:</b> Most wrong answers (3 of 5) look like taking the smaller digit from the larger in a column, instead of exchanging.</small> <span class="pill n early" data-tip="Based on only a few questions, so it may change" aria-description="Based on only a few questions, so it may change">early indication</span></p><p class="hint">A way to help: use 10 ones sticks and 1 ten stick (or coins) to show swapping one ten for ten ones when the top digit is too small.</p></div><div class="panel"><h2 class="ptitle">Exchanged but did not reduce</h2>
+      <p class="wordrule">Shown on: Subtracting (column method). Dummy figures: 4 of 6 wrong answers, 8 first tries, so early indication.</p>
+      <p><small class="whyline"><b>Why:</b> Most wrong answers (4 of 6) look like exchanging but not taking 1 off the next column.</small> <span class="pill n early" data-tip="Based on only a few questions, so it may change" aria-description="Based on only a few questions, so it may change">early indication</span></p><p class="hint">A way to help: cross out the digit she borrowed from and write the new, smaller one above it.</p></div><div class="panel"><h2 class="ptitle">A basic fact slip</h2>
+      <p class="wordrule">Shown on: Adding (column method). Dummy figures: 4 of 7 wrong answers, 14 first tries.</p>
+      <p><small class="whyline"><b>Why:</b> Most wrong answers (4 of 7) were out by a small amount in one column, which points to a basic number fact more than to the method.</small></p><p class="hint">A way to help: a few minutes of Quick facts (add and subtract to 20 and over a ten) before the next column round.</p></div>
+  </div>
+</body>
+</html>
