@@ -1,7 +1,7 @@
 ---
 title: A "why" for more stuck skills
 slug: why-for-other-skills
-status: proposed
+status: promoted
 signal_type: Internal observation
 originator: James Whittle-Hall (@Jameswh91)
 created: 2026-12-14
@@ -12,6 +12,8 @@ reach:
 impact:
 confidence:
 po_confidence:
+promoted: 2026-12-17
+plan: docs/plans/why-for-other-skills/
 size: 3
 override:
 job: weak-spots
