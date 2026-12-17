@@ -70,6 +70,23 @@ module.exports = (test) => {
     await page.waitForSelector('#journeyHead');
   });
 
+  test('report: nothing scrolls sideways at 320px at any text size', async ({ open, url }) => {
+    for (const size of ['normal', 'large', 'larger']) {
+      const page = await open({ viewport: { width: 320, height: 640 } }); // not touch: a mobile viewport grows to fit its content and would hide the overflow
+      await seedRich(page, url);
+      // the text size is a saved preference; theme.js reads it on load
+      await page.evaluate((size) => { const db = JSON.parse(localStorage.getItem('y4maths.v2')); db.prefs.textSize = size; db.profiles[db.current].name = 'Wolfeschlegelsteinhausenberg'; /* a long name, as the 30-letter field allows */ localStorage.setItem('y4maths.v2', JSON.stringify(db)); }, size);
+      await H.reload(page);
+      assert.strictEqual(await page.evaluate(() => document.documentElement.getAttribute('data-size')), size);
+      await H.goNav(page, 'Parent view');
+      await page.click('#pvJourney');
+      await page.click('#jReport');
+      await page.waitForSelector('#report');
+      const o = await page.evaluate(() => ({ s: document.documentElement.scrollWidth, w: window.innerWidth, r: document.querySelector('#report').getBoundingClientRect().width }));
+      assert.ok(o.s <= o.w, `text size ${size}: page is ${o.s}px wide in a ${o.w}px window (report ${Math.round(o.r)}px)`);
+    }
+  });
+
   test('report: fits a phone screen and has nothing to report before practice', async ({ open, url }) => {
     const page = await open({ viewport: { width: 320, height: 700 } });
     await seedRich(page, url);

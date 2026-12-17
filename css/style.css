@@ -1111,6 +1111,16 @@ details.how[open] > summary::after { margin-top: 3px; transform: rotate(-135deg)
 .jpath { margin: 8px 0 0; }
 #rPath { margin: 6px 0 0; font-size: .92rem; }
 @media screen and (max-width: 480px) { .report table.stats th:nth-child(3), .report table.stats td.rbar { display: none; } }
+/* Large and Larger text on a phone: the table's longest words (a header, "Multiplication") were wider than the paper preview, so the
+   page scrolled sideways. Tighter cells, smaller sentence-case headers, and a word breaks only when it has no other room. Normal is unchanged. */
+@media screen and (max-width: 480px) {
+  .report .rwho { overflow-wrap: anywhere; } /* a long unbroken name */
+  html[data-size="large"] .report, html[data-size="larger"] .report { padding-left: 10px; padding-right: 10px; }
+  html[data-size="large"] .report table.stats, html[data-size="larger"] .report table.stats { font-size: .8rem; }
+  html[data-size="large"] .report table.stats th, html[data-size="larger"] .report table.stats th { letter-spacing: 0; text-transform: none; font-size: .8rem; }
+  html[data-size="large"] .report table.stats th, html[data-size="large"] .report table.stats td,
+  html[data-size="larger"] .report table.stats th, html[data-size="larger"] .report table.stats td { padding-left: 4px; padding-right: 4px; overflow-wrap: anywhere; }
+}
 /* the report gained a path line and a column, so the paper is spaced a little tighter to stay on one page */
 @media print {
   .report .review li { padding-top: 4px; padding-bottom: 4px; }
