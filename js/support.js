@@ -42,6 +42,36 @@
   /* does an exchange have to pass through a zero (e.g. 5004 - 2678)? */
   S.borrowThroughZero = function (a, b) { return S.borrowCols(a, b).some((i) => ((a / Math.pow(10, i + 1)) | 0) % 10 === 0 && Math.floor(a / Math.pow(10, i + 1)) > 0); };
 
+  /* ---------- why a column answer was wrong ----------
+     S.slip(q, typed) sorts a WRONG typed answer to a column addition or subtraction into the slip it looks like, from the numbers
+     in the question alone (q.meta = { kind: 'add' | 'sub', a, b }). Nothing about the answer is kept, only the name:
+       'carry'     adding: each column's digits added with nothing carried
+       'smaller'   subtracting: in every column the smaller digit taken from the larger
+       'exchange'  subtracting: ten added to a column that needed it, but the next column never reduced by 1
+       'fact'      either: out by 1 or 2 in a single column (1, 2, 10, 20, 100, 200, 1000 or 2000)
+     The first rule that fits wins, in that order. A right answer, an unreadable one or one that fits no rule gives null. */
+  const FACT_SLIPS = [1, 2, 10, 20, 100, 200, 1000, 2000];
+  const wholeNumber = (raw) => {
+    if (typeof raw === 'number') return Number.isInteger(raw) && raw >= 0 ? raw : null;
+    const s = String(raw == null ? '' : raw).replace(/[,\s]/g, '');
+    return /^\d{1,9}$/.test(s) ? Number(s) : null;
+  };
+  S.slip = function (q, typed) {
+    const m = q && q.meta;
+    if (!m || (m.kind !== 'add' && m.kind !== 'sub')) return null;
+    const t = wholeNumber(typed);
+    if (t === null) return null;
+    const A = digitsOf(m.a), B = digitsOf(m.b), right = m.kind === 'add' ? m.a + m.b : m.a - m.b;
+    if (t === right) return null;
+    if (m.kind === 'add') {
+      if (t === value(A.map((x, i) => (x + B[i]) % 10))) return 'carry';
+    } else {
+      if (t === value(A.map((x, i) => Math.abs(x - B[i])))) return 'smaller';
+      if (t === value(A.map((x, i) => (x < B[i] ? x + 10 : x) - B[i]))) return 'exchange';
+    }
+    return FACT_SLIPS.indexOf(Math.abs(t - right)) !== -1 ? 'fact' : null;
+  };
+
   /* ---------- 10 / 100 / 1000 more or less, as counters ---------- */
   /* Returns {states:[{counts, note, changed, over}], answer}. Counts are conserved by every exchange. */
   S.simulate = function (base, step, more) {

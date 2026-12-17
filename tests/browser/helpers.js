@@ -77,7 +77,7 @@ function instrument(page) {
 
 /* The question the app is showing (as last generated), reduced to plain data */
 function currentQuestion(page) {
-  return page.evaluate(() => { const q = window.__q; return q && { kind: q.kind, answer: q.answer, prompt: q.prompt, skill: q.skill, lvl: q.lvl, op: q.op || null, opWhy: q.opWhy || null }; });
+  return page.evaluate(() => { const q = window.__q; return q && { kind: q.kind, answer: q.answer, prompt: q.prompt, skill: q.skill, lvl: q.lvl, op: q.op || null, opWhy: q.opWhy || null, meta: q.meta || null }; });
 }
 
 /* A wrong answer that is still written the way the question asks for it. (Typing letters into a number question is not
