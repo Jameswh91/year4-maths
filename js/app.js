@@ -1043,7 +1043,7 @@
       S.streak = ok ? S.streak + 1 : 0;
       S.best = Math.max(S.best, S.streak);
       if (q.pair) recordPair(q, ok, opOk, calcOk); // a measure: it never changes a level, a skill's record or the review schedule
-      else { record(q.skill, ok); if (q.op) recordOp(q.skill, opOk, calcOk); }
+      else { record(q.skill, ok); if (q.op) recordOp(q.skill, opOk, calcOk); if (!ok) recordSlip(q, val); }
       S.i++;
     }
     input.disabled = true;
@@ -1136,6 +1136,16 @@
     o.n++;
     if (!opOk) o.w++; else if (!calcOk) o.cw++;
     HX.operation(store.hist, today(), id, opOk, calcOk);
+    save();
+  }
+
+  /* A wrong first try on column addition or subtraction: if what she typed looks like a named slip (forgot to carry, took the
+     smaller digit from the larger, exchanged without reducing, or a small fact slip), keep one count. The typed answer itself is
+     never kept. This explains why a column skill is stuck; it does not change her level (record() does that). */
+  function recordSlip(q, typed) {
+    const kind = M.support.slip(q, typed);
+    if (!kind) return;
+    HX.slip(store.hist, today(), q.skill, kind, rec(q.skill).lvl);
     save();
   }
 
@@ -1405,7 +1415,7 @@
   /* The evidence for the one suggested next skill (no button), shared by the Parent view card and the journey */
   function nextStepBody(nx) {
     if (nx.kind === 'stuck') {
-      const w = HX.why(nx.w21);
+      const w = HX.whyFor(nx.id, nx.w21);
       return `<p><b>${esc(SK[nx.id].skill.name)}</b>: ${nx.w21.c} of ${nx.w21.n} right first time over the last 3 weeks${nx.sn ? `, and ${nx.sc} of ${nx.sn} right after a worked example` : ''}. ${nx.w21.n < HX.EARLY_SKILL ? earlyTag : ''}${whyHTML(w)}</p>${whyTip(w)}`;
     }
     return `<p><b>${esc(SK[nx.id].skill.name)}</b> was marked <b>${D.STATUS[nx.status].label}</b> in the check-up and has had little practice in the last 3 weeks.</p>`;
@@ -1456,7 +1466,7 @@
     if (nx) {
       topicId = M.topics.find((t) => t.skills.some((k) => k.id === nx.id)).id;
       skillLine = nx.kind === 'stuck'
-        ? { text: `${nameOf(nx.id)}: ${nx.w21.c} of ${nx.w21.n} right first time over the last 3 weeks.`, early: nx.w21.n < HX.EARLY_SKILL, tip: whyTip(HX.why(nx.w21)) }
+        ? { text: `${nameOf(nx.id)}: ${nx.w21.c} of ${nx.w21.n} right first time over the last 3 weeks.`, early: nx.w21.n < HX.EARLY_SKILL, tip: whyTip(HX.whyFor(nx.id, nx.w21)) }
         : { text: `${nameOf(nx.id)} was marked ${D.STATUS[nx.status].label} in the check-up and has had little practice lately.` };
     } else if (w.topics.length) {
       topicId = w.topics.slice().sort((a, b) => a.c / a.n - b.c / b.n)[0].id; // nothing stands out: the topic that went least well this week
@@ -1553,18 +1563,33 @@
         `<tr><td>${dayText(w.start)}</td><td>${w.n || '–'}</td><td>${w.n ? pct(w.acc) + ' (' + w.c + ')' : '–'}</td></tr>`).join('')}</tbody></table></div></details>`}`;
   }
 
-  /* One plain sentence on why a word-problem skill is going wrong, from H.why (null when there is not enough to say) */
+  /* What the parent is told about a column skill's wrong answers (H.slips), and a way to help. {n} of {m}: that slip's wrong answers
+     out of all her wrong first tries in the last 3 weeks. Worded as "look like", because a slip is a guess from the digits. */
+  const SLIP_WORDS = {
+    carry: { line: (w) => `Most wrong answers (${w.n} of ${w.m}) look like a forgotten carry: the digits in each column were added, but the extra 1 was not carried across.`,
+      tip: 'A way to help: ask her to write the small carried 1 above the next column before adding it.' },
+    smaller: { line: (w) => `Most wrong answers (${w.n} of ${w.m}) look like taking the smaller digit from the larger in a column, instead of exchanging.`,
+      tip: 'A way to help: use 10 ones sticks and 1 ten stick (or coins) to show swapping one ten for ten ones when the top digit is too small.' },
+    exchange: { line: (w) => `Most wrong answers (${w.n} of ${w.m}) look like exchanging but not taking 1 off the next column.`,
+      tip: 'A way to help: cross out the digit she borrowed from and write the new, smaller one above it.' },
+    fact: { line: (w) => `Most wrong answers (${w.n} of ${w.m}) were out by a small amount in one column, which points to a basic number fact more than to the method.`,
+      tip: 'A way to help: a few minutes of Quick facts (add and subtract to 20 and over a ten) before the next column round.' },
+  };
+  const isSlip = (w) => !!w && Object.prototype.hasOwnProperty.call(SLIP_WORDS, w.kind);
+
+  /* One plain sentence on why a skill is going wrong, from H.whyFor (null when there is not enough to say): the operation or the
+     calculation for a word problem, the slip for column addition and subtraction */
   function whyHTML(w) {
     if (!w) return '';
-    const tag = w.on < HX.EARLY_SKILL ? ' ' + earlyTag : '';
-    const txt = w.kind === 'operation'
+    const tag = (isSlip(w) ? w.first : w.on) < HX.EARLY_SKILL ? ' ' + earlyTag : '';
+    const txt = isSlip(w) ? SLIP_WORDS[w.kind].line(w) : w.kind === 'operation'
       ? `Chose the wrong operation ${w.ow} of ${w.on} times.${w.cn ? ` When the operation was right, the calculation was right ${w.cn - w.cw} of ${w.cn} times.` : ''}`
       : w.kind === 'calculation'
         ? `Chose the right operation ${w.cn} of ${w.on} times, but the calculation was wrong ${w.cw} of those ${w.cn}.`
         : `Both: chose the wrong operation ${w.ow} of ${w.on} times, and the calculation was wrong ${w.cw} of the ${w.cn} times the operation was right.`;
     return `<br><small class="whyline"><b>Why:</b> ${txt}</small>${tag}`;
   }
-  const whyTip = (w) => (w && w.kind === 'operation'
+  const whyTip = (w) => (isSlip(w) ? `<p class="hint">${SLIP_WORDS[w.kind].tip}</p>` : w && w.kind === 'operation'
     ? '<p class="hint">A way to help: before calculating, ask "are the amounts being joined, taken away, shared into equal groups, or repeated?" Drawing the story as a bar helps.</p>'
     : w && w.kind === 'calculation' ? '<p class="hint">The operation is usually right, so the practice that helps is the calculation itself: try the column or times table skill behind it.</p>' : '');
 
@@ -1694,7 +1719,8 @@
       lines.push(`<p>No practice on this skill has been recorded since tracking began on ${dayText(st.since)}.${z.s1 ? ' Its status comes from ' + (store.diag.skills[id] ? 'her check-up.' : 'what she had done before.') : ''}</p>`);
     }
     if (stuck) lines.push(`<p><span class="pill a">stuck</span> Under ${Math.round(HX.STUCK_ACC * 100)}% right first time over the last 3 weeks.</p>`);
-    const why = ss.why ? `<p>${whyHTML(ss.why).replace(/^<br>/, '')}</p>${whyTip(ss.why)}` : '';
+    const sw = HX.SLIP_SKILLS.indexOf(id) !== -1 ? ss.slips : ss.why; // column skills: the last 3 weeks; word problems: as before
+    const why = sw ? `<p>${whyHTML(sw).replace(/^<br>/, '')}</p>${whyTip(sw)}` : '';
     const opLine = op ? `<p class="hint">Word problem steps: chose the right operation ${op.on - op.ow} of ${op.on} times${op.on - op.ow ? `; the calculation was right ${op.on - op.ow - op.cw} of those ${op.on - op.ow}` : ''}.</p>` : '';
     const help = [];
     if (les) {
@@ -1753,7 +1779,7 @@
       : '<p>Nothing has moved up yet. A skill shows here when its level goes up after practice, or a later check-up result is better than her first.</p>';
 
     const stuckList = st.stuck.length ? `<ul class="review">${st.stuck.slice(0, 8).map((x) =>
-      `<li><span class="mark a">~</span><div>${skillLink(x.id)} <small>· ${x.w21.c} of ${x.w21.n} right first time in the last 3 weeks (${pct(x.w21.c / x.w21.n)})${x.sn ? ' · after a worked example: ' + x.sc + ' of ' + x.sn : ''}</small> ${x.w21.n < HX.EARLY_SKILL ? earlyTag : ''}${whyHTML(HX.why(x.w21))}</div></li>`).join('')}</ul>`
+      `<li><span class="mark a">~</span><div>${skillLink(x.id)} <small>· ${x.w21.c} of ${x.w21.n} right first time in the last 3 weeks (${pct(x.w21.c / x.w21.n)})${x.sn ? ' · after a worked example: ' + x.sc + ' of ' + x.sn : ''}</small> ${x.w21.n < HX.EARLY_SKILL ? earlyTag : ''}${whyHTML(HX.whyFor(x.id, x.w21))}</div></li>`).join('')}</ul>`
       : `<p>Nothing is stuck. A skill shows here when, over the last 3 weeks, she has had at least ${HX.STUCK_MIN} first-try questions on it across ${HX.STUCK_DAYS} or more days and got under ${Math.round(HX.STUCK_ACC * 100)}% right.</p>`;
 
     let nextBox;
@@ -1825,11 +1851,11 @@
       return `<li><span class="mark y">${ico('check', 16)}</span><div>${esc(SK[x.id].skill.name)} <small>· ${bits.join(' · ')}</small>${x.early ? ' ' + earlyTag : ''}</div></li>`;
     }).join('')}</ul>${st.moved.length > MAXM ? `<p class="hint">And ${st.moved.length - MAXM} more.</p>` : ''}` : '<p>Nothing has moved up yet.</p>';
     const stuck = st.stuck.length ? `<ul class="review">${st.stuck.slice(0, MAXS).map((x) =>
-      `<li><span class="mark a">~</span><div>${esc(SK[x.id].skill.name)} <small>· ${x.w21.c} of ${x.w21.n} right first time in the last 3 weeks (${pct(x.w21.c / x.w21.n)})</small>${x.w21.n < HX.EARLY_SKILL ? ' ' + earlyTag : ''}${whyHTML(HX.why(x.w21))}</div></li>`).join('')}</ul>${st.stuck.length > MAXS ? `<p class="hint">And ${st.stuck.length - MAXS} more.</p>` : ''}`
+      `<li><span class="mark a">~</span><div>${esc(SK[x.id].skill.name)} <small>· ${x.w21.c} of ${x.w21.n} right first time in the last 3 weeks (${pct(x.w21.c / x.w21.n)})</small>${x.w21.n < HX.EARLY_SKILL ? ' ' + earlyTag : ''}${whyHTML(HX.whyFor(x.id, x.w21))}</div></li>`).join('')}</ul>${st.stuck.length > MAXS ? `<p class="hint">And ${st.stuck.length - MAXS} more.</p>` : ''}`
       : '<p>Nothing is stuck right now.</p>';
     const nx = st.next;
     const next = nx && nx.kind === 'stuck'
-      ? `<p><b>${esc(SK[nx.id].skill.name)}</b>: ${nx.w21.c} of ${nx.w21.n} right first time over the last 3 weeks.${nx.w21.n < HX.EARLY_SKILL ? ' ' + earlyTag : ''}</p>${whyTip(HX.why(nx.w21))}`
+      ? `<p><b>${esc(SK[nx.id].skill.name)}</b>: ${nx.w21.c} of ${nx.w21.n} right first time over the last 3 weeks.${nx.w21.n < HX.EARLY_SKILL ? ' ' + earlyTag : ''}</p>${whyTip(HX.whyFor(nx.id, nx.w21))}`
       : nx ? `<p><b>${esc(SK[nx.id].skill.name)}</b> was marked <b>${D.STATUS[nx.status].label}</b> in the check-up and has had little practice in the last 3 weeks.</p>`
       : '<p>Nothing stands out. Keep going with a little regular practice.</p>';
 

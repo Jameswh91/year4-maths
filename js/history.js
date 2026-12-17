@@ -15,6 +15,9 @@
               on,ow,cw  word problems with the operation step (first tries only): asked, wrong operation chosen, and
                     wrong calculation after the right operation. (Right-operation count is on - ow, so it is not stored.
                     A calculation after a wrong operation is not counted: she had been told the operation by then.)
+              xc,xf,xs,xe  column addition and subtraction only (first tries, wrong answers only): how many wrong answers looked like a
+                    forgotten carry, a basic fact slip, the smaller digit taken from the larger, or an exchange that did not reduce
+                    the next column (see support.js S.slip). Never more than n - c together; the rest of the wrong answers have no label.
      base   { skill: {status, lvl, day, approx?} }  the FIRST check-up result per skill, kept for good
               (approx = taken from the check-up on record when tracking began, which may not have been the first)
    Check-up questions are not counted in n/c: they are adaptive and would skew practice accuracy. Only the status is kept. */
@@ -35,8 +38,14 @@
   H.STUCK_ACC = 0.6;     // ...with accuracy under this
   H.WHY_MIN = 3;         // operation-step questions needed before we say whether it is the operation or the calculation
   H.WHY_RATE = 0.4;      // a part "goes wrong" when at least this share of its attempts did
+  H.SLIP_MIN = 3;        // wrong answers of one slip needed before a column skill's "why" names it...
+  H.SLIP_SHARE = 0.5;    // ...and it must be at least this share of all her wrong first tries in the window
   H.HELP_DAYS = 7;       // a skill is flagged as "needed help" from guided practice for this many days
   H.STATE_MIN = 5;       // recent first tries needed before practice (not just a check-up) can say where a skill stands
+
+  H.SLIP_SKILLS = ['as-add', 'as-sub'];                                          // the skills whose wrong answers are sorted into slips
+  const SLIP_KEYS = { carry: 'xc', fact: 'xf', smaller: 'xs', exchange: 'xe' };  // slip name -> its count on a day record
+  const SLIP_ORDER = ['xc', 'xf', 'xs', 'xe'];                                   // the order a damaged record is cut in
 
   const STATUSES = ['strong', 'secure', 'building', 'gap'];
   const RANK = { gap: 0, building: 1, secure: 2, strong: 3 };
@@ -84,6 +93,13 @@
     e.on = (e.on || 0) + 1;
     if (!opOk) e.ow = (e.ow || 0) + 1;
     else if (!calcOk) e.cw = (e.cw || 0) + 1;
+  };
+  /* A wrong first-try answer on a column skill that looked like a named slip (see support.js S.slip). Only a count is kept.
+     Call it after H.answer, so n and c already include this answer. */
+  H.slip = function (h, day, id, kind, lvl) {
+    if (!own(SLIP_KEYS, kind) || H.SLIP_SKILLS.indexOf(id) === -1) return;
+    const e = ent(h, day, id, lvl || 1), k = SLIP_KEYS[kind];
+    e[k] = (e[k] || 0) + 1;
   };
   /* A finished mini-lesson on a skill. lvl = her level on it now (only used if this creates the day's entry). */
   H.lesson = function (h, day, id, lvl) {
@@ -161,6 +177,10 @@
         ['gc', 'gh', 'gs'].forEach((k) => { const v = int(e[k], 0, 1000, 0); if (v) o[k] = v; });
         const on = Math.min(n, int(e.on, 0, 10000, 0));
         if (on) { const ow = Math.min(on, int(e.ow, 0, 10000, 0)); o.on = on; o.ow = ow; o.cw = Math.min(on - ow, int(e.cw, 0, 10000, 0)); }
+        if (H.SLIP_SKILLS.indexOf(id) !== -1) { // the slip counts together never exceed the wrong answers; cut in a fixed order
+          let left = n - o.c;
+          SLIP_ORDER.forEach((k) => { const v = Math.min(left, int(e[k], 0, 10000, 0)); if (v) { o[k] = v; left -= v; } });
+        }
         out[id] = o;
       });
       if (Object.keys(out).length) h.days[day] = out;
@@ -202,8 +222,8 @@
     return weeks;
   };
   const acc = (n, c) => (n ? c / n : null);
-  const blankSum = () => ({ n: 0, c: 0, sn: 0, sc: 0, on: 0, ow: 0, cw: 0, gc: 0, gh: 0, gs: 0, days: 0 });
-  function add(t, e) { t.gc += e.gc || 0; t.gh += e.gh || 0; t.gs += e.gs || 0; t.n += e.n; t.c += e.c; t.sn += e.sn; t.sc += e.sc; t.on += e.on || 0; t.ow += e.ow || 0; t.cw += e.cw || 0; if (e.n) t.days++; }
+  const blankSum = () => ({ n: 0, c: 0, sn: 0, sc: 0, on: 0, ow: 0, cw: 0, xc: 0, xf: 0, xs: 0, xe: 0, gc: 0, gh: 0, gs: 0, days: 0 });
+  function add(t, e) { t.gc += e.gc || 0; t.gh += e.gh || 0; t.gs += e.gs || 0; t.n += e.n; t.c += e.c; t.sn += e.sn; t.sc += e.sc; t.on += e.on || 0; t.ow += e.ow || 0; t.cw += e.cw || 0; t.xc += e.xc || 0; t.xf += e.xf || 0; t.xs += e.xs || 0; t.xe += e.xe || 0; if (e.n) t.days++; }
 
   /* Why a word-problem skill is going wrong, from its operation-step totals (on, ow, cw), or null when there is not
      enough to say or no clear pattern.  kind: 'operation' (chooses the wrong operation, sums are fine),
@@ -216,6 +236,23 @@
     const kind = opBad && calcBad ? 'both' : opBad ? 'operation' : calcBad ? 'calculation' : null;
     return kind && { kind, on, ow, cn, cw };
   };
+
+  /* Why a column addition or subtraction skill is going wrong, from its slip counts over a window, or null when there is not
+     enough to say. The most common slip is named only when it has at least SLIP_MIN wrong answers, is at least SLIP_SHARE of
+     all her wrong first tries in the window (so unlabelled wrong answers count against it), and no other slip is as large.
+     Returns { kind: 'carry' | 'fact' | 'smaller' | 'exchange', n: that slip's count, m: wrong first tries, first: first tries }. */
+  H.slips = function (t) {
+    const m = t ? (t.n || 0) - (t.c || 0) : 0;
+    if (m < H.SLIP_MIN) return null;
+    let best = null, top = 0, tie = false;
+    Object.keys(SLIP_KEYS).forEach((kind) => {
+      const v = t[SLIP_KEYS[kind]] || 0;
+      if (v > top) { top = v; best = kind; tie = false; } else if (v > 0 && v === top) tie = true;
+    });
+    return best && !tie && top >= H.SLIP_MIN && top >= m * H.SLIP_SHARE ? { kind: best, n: top, m, first: t.n } : null;
+  };
+  /* The "why" for a skill from its sums over a window: slips for the two column skills, the operation step for word problems */
+  H.whyFor = (id, t) => (H.SLIP_SKILLS.indexOf(id) !== -1 ? H.slips(t) : H.why(t));
 
   /* What happened, ready to show.
        skills: her live skill records   diag: her check-up results   topics: M.topics   today: 'YYYY-MM-DD' */
@@ -394,6 +431,6 @@
       if (k >= 0 && k < H.WEEKS) { weeks[k].n += e.n; weeks[k].c += e.c; }
     });
     weeks.forEach((w) => { w.acc = acc(w.n, w.c); });
-    return { all, w21: recent, weeks, days: days.reverse(), why: H.why(all), whyRecent: H.why(recent), early: all.n < H.EARLY_SKILL };
+    return { all, w21: recent, weeks, days: days.reverse(), why: H.why(all), whyRecent: H.why(recent), slips: H.slips(recent), early: all.n < H.EARLY_SKILL };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

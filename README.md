@@ -11,7 +11,7 @@ Built in about a day by directing an AI coding agent (Claude Code), with me as p
 - **Feedback shaped the plan:** input from a child, a parent and a former teacher changed the roadmap. A teacher asked "does it actually include any teaching?", so mini-lessons became the next build.
 - **Trade-offs I chose:** no accounts and no tracking (it's a child's data); first-try answers kept apart from answers after help; small samples labelled "early indication"; accounts and sync deferred until losing data on one device genuinely hurts.
 - **How AI was used:** Claude Code wrote the code, tests and docs. I set the goals, the order of work, what "done" meant and the quality bar.
-- **Quality evidence:** 380 browser tests across Chromium and WebKit, generated-question tests, CI on every pull request, and deliberately breaking the app to check the tests notice.
+- **Quality evidence:** 408 browser tests across Chromium and WebKit, generated-question tests, CI on every pull request, and deliberately breaking the app to check the tests notice.
 - **Still unproven:** real-device testing, sustained use, teacher review of the lessons, and a screen reader pass. Details in [What is still unproven](#what-is-still-unproven).
 - **Next:** see [ROADMAP.md](ROADMAP.md).
 
@@ -199,6 +199,7 @@ npm test                        # both
 node tests/generators.test.js   # question generators
 node tests/logic.test.js        # times tables check, term mapping, rewards, review scheduler
 node tests/history.test.js      # progress log, baseline, journey figures, operation-vs-calculation, lessons, backup cleaning
+node tests/slips.test.js        # column why: a wrong answer sorted into a slip (checked against an independent digit-by-digit model), the counts kept and cleaned, when the parent is told
 node tests/lessons.test.js      # mini-lessons: step builders checked against plain arithmetic, every lesson well formed
 node tests/pwa.test.js          # offline and install files agree: every file the page loads is saved, icons are the size the manifest says
 node tests/keypad.test.js       # number pad: keys per kind of question, what each key does, every right answer can be tapped in
@@ -213,12 +214,14 @@ node tests/vercel.test.js       # vercel.json: strict Content-Security-Policy, s
 
 `generators.test.js` also checks, for every word problem with the operation step, that the operation and bar model it names really produce the stored answer and that the picture does not print it. It generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text. `run-all.sh` repeats the date-based tests in time zones that have clock changes.
 
-**Browser tests** (`tests/browser/`, 380 of them, about three minutes) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
+**Browser tests** (`tests/browser/`, 408 of them, about three minutes) open the real page, from a local server and straight from `file://`, and do what a child and a parent do:
 
 - Every one of the 50 skills draws a question at level 1 and level 3 with no junk text (`undefined`, `NaN`), and the right answer is accepted.
 - A round start to finish: wrong answer, worked steps, similar question (recorded apart from her level), results, stopping part-way, levels moving up.
 - Check-ups, the times tables check (including the 6-second timeout), the workings pad, reporting a question.
 - Mini-lessons: offered after a check-up for weak skills, step-by-step cards, always skippable, nothing counted as practice, every pilot lesson played through on a laptop and a 320px phone, and the parent's before/since view.
+- Column why: a wrong first try on Adding or Subtracting is counted as a slip, once, and changes no level, star or coin. The similar question, a check-up, other skills, an answer sent back to be rewritten and an answer that fits no slip add none. The counts survive a backup and restore.
+- Column why, on screen: the line and tip read word for word for each slip, with the 3-and-half rule, the 21-day window and the early-indication tag at 10 first tries. It shows on the skill page, the stuck list, What to do next, the recommended card and the printed report (and the tip in the weekly summary), in light and dark, at every text size on a 320px phone, and offline.
 - Word problems: the answer box stays locked until an operation is chosen, a wrong choice shows the bar model (and never the answer) and still counts as a miss, the operation and calculation are recorded apart, similar questions are not counted, every kind of bar model fits a 320px phone, and the parent sees the reason.
 - What counts (Parent view): the panel is last on Progress for a new learner, one with progress and a damaged save, each row reads exactly as planned, and the stars, levels, practice-day, 2-minute go and stopped-round statements are proved against the real app (changing the wording or the behaviour fails a test), plus accessibility at every text size and 320px, no saved-data change and no request to another site.
 - Parent view: levels, backup download, restore (preview, add, replace, rejecting bad files), several learners, migrating an old save, and surviving a damaged one.
@@ -262,6 +265,15 @@ Most addition/subtraction and multiplication/division word problems are asked in
 - **Not every problem has the step.** A problem that needs two different operations (for example "buy 4 packets of 6 cards, give 5 away") is asked as before. Check-ups and the times tables check never show the step: they measure, they do not teach.
 - **For the parent:** on the Progress journey, a stuck word-problem skill says why ("Chose the wrong operation 4 of 6 times; when it was right, the calculation was right 2 of 2" or "Chose the right operation 5 of 6 times, but the calculation was wrong 4 of those 5"), with a tip that matches the cause, and a **Word problems** panel shows both figures for each skill. A reason is only given from at least 3 questions and tagged *early indication* under 10. The logic is `History.why` in `js/history.js`.
 - To give a word-problem template the step, wrap its question with `wp(Q(...), op, model, why)` in `js/skills-number.js`; `tests/generators.test.js` checks the operation and the model really produce the stored answer.
+
+## A "why" for column addition and subtraction
+
+A stuck word-problem skill says whether the operation or the calculation is going wrong. Adding and Subtracting (column method) now say **which slip** their wrong answers look like. Plan: `docs/plans/why-for-other-skills/`.
+
+- **What is counted.** In a practice round, each wrong first-try answer on those two skills is compared with the numbers in the question (`Support.slip` in `js/support.js`; nothing new is asked of her). The first rule that fits names it: **forgot to carry** (each column added with nothing carried), **took the smaller digit from the larger** (subtracting, no exchange), **exchanged but did not reduce** (the ten was added but the next column was not taken down by 1), or a **basic fact slip** (out by 1 or 2 in one column). An answer that fits none is still wrong and just gets no label. The similar question after a mistake, hints, check-ups, papers, checkpoints, skill checks and Fact and story never count.
+- **What is kept.** Four counts per skill per day on the progress log (`xc`, `xf`, `xs`, `xe`), never the typed answer. They are in backups and cleaned on restore (together never more than that day's wrong answers). They change no level, star, coin, badge or review date.
+- **What the parent sees.** Over the last 21 days, the most common slip is named when it has at least 3 wrong answers, is at least half of all her wrong first tries and no other slip is as large ("Most wrong answers (4 of 6) look like exchanging but not taking 1 off the next column."), with a one-line tip, tagged "early indication" under 10 first tries. It shows where the word-problem line does: the skill page, the stuck list, "What to do next", the Recommended next card and the printed report (the weekly summary shows the tip). A mixed picture, a tie or too few shows nothing.
+- It says "look like": a slip is a guess from the digits. Parent only: the child's screens do not change.
 
 ## Mini-lessons (teaching before practice)
 
@@ -383,7 +395,7 @@ Every feature had to serve one of these, in this order (the roadmap's table scor
 ### Quality gates
 - **Generated-question tests.** Every skill at every level, 400 questions each, checked for well-formedness, that the stored answer passes the checker, and (for core arithmetic) that it matches an independent calculation from the question text. Word problems also check that the operation and bar model they declare really produce the stored answer, and that the picture never prints it.
 - **Logic tests in six time zones**, because date arithmetic (streaks, the review schedule, weekly history) only goes wrong where clocks change.
-- **380 browser tests** driving the real site in Chromium and WebKit (Safari's engine), under the same headers the hosted site sends: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
+- **408 browser tests** driving the real site in Chromium and WebKit (Safari's engine), under the same headers the hosted site sends: every skill at two levels, full rounds, backup and restore with hostile files, damaged and old saves, and phone, tablet and laptop widths.
 - **CI on every pull request** runs both suites. See [Tests](#tests).
 - **Break it on purpose.** After writing tests I had the app deliberately broken (four ways for the first browser suite, five for the word-problem feature) to check the tests noticed.
 
@@ -405,7 +417,7 @@ Claude wrote and refactored the code, the tests and the documentation, and it ra
 - **Structure.** `js/app.js` holds most of the screens (about 1,400 lines) and is only covered through the browser. The tests also reach into the app by wrapping the generators. If that structure changes, the test helper needs updating.
 
 ### Where it could go
-See [ROADMAP.md](ROADMAP.md). Next are a printable one-page report for parents' evening, worked-step pictures for more skills, and a "why" for skills beyond word problems.
+See [ROADMAP.md](ROADMAP.md). Next are a printable one-page report for parents' evening, worked-step pictures for more skills, and a "why" for written multiplication and division (column addition and subtraction have one now).
 
 ## Files
 
@@ -420,7 +432,7 @@ See [ROADMAP.md](ROADMAP.md). Next are a printable one-page report for parents' 
 - `js/papers.js`: Practice papers: the four-step ladder for the arithmetic and reasoning papers, building a paper from the skills, marking by topic
 - `js/review.js`: the spaced review scheduler and the plan for Today's practice
 - `js/lessons.js`: the mini-lessons (teaching text, worked-example steps, step builders)
-- `js/support.js`: twin questions and worked place-value steps for the "learning from a mistake" flow
+- `js/support.js`: twin questions, worked place-value steps for the "learning from a mistake" flow, and the column-slip classifier (`slip`)
 - `js/diagnostic.js`: the check-up engine (which question next, and what each result means)
 - `js/history.js`: the progress log and the journey figures (pure logic)
 - `js/scheme.js`: skills per term (White Rose Year 4)
