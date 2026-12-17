@@ -12,7 +12,7 @@ reach:
 impact:
 confidence:
 po_confidence:
-size:
+size: 3
 override:
 job: weak-spots
 ---
