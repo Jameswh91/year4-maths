@@ -4,7 +4,8 @@ const assert = require('assert');
 const H = require('../helpers');
 
 /* A learner with a few weeks of history: 7 skills that moved up and 6 that are stuck, so every list hits its limit */
-async function seedRich(page, url) {
+async function seedRich(page, url, opts) {
+  opts = opts || {};
   await H.load(page, url);
   const ids = (await H.allSkills(page)).slice(0, 13).map((s) => s.id);
   const days = {};
@@ -17,7 +18,9 @@ async function seedRich(page, url) {
     else { put('2026-11-20', id, { n: 4, c: 1 }); put('2026-11-27', id, { n: 4, c: 1 }); }
     base[id] = { status: 'building', lvl: 1, day: '2026-11-05' };
   });
-  await page.evaluate(([db]) => localStorage.setItem('y4maths.v2', db), [H.seedDB({ name: 'Mia', skills, hist: { v: 1, start: '2026-11-01', seed: {}, base, days } })]);
+  const db = JSON.parse(H.seedDB({ name: opts.name || 'Mia', skills, hist: { v: 1, start: '2026-11-01', seed: {}, base, days } }));
+  if (opts.size) db.prefs.textSize = opts.size;
+  await page.evaluate(([json]) => localStorage.setItem('y4maths.v2', json), [JSON.stringify(db)]);
   await H.reload(page);
 }
 
@@ -68,6 +71,23 @@ module.exports = (test) => {
     assert.strictEqual(await page.title(), 'Year 4 Maths Practice', 'the page title comes back after printing');
     await page.click('#back');
     await page.waitForSelector('#journeyHead');
+  });
+
+  test('report: nothing scrolls sideways at 320px at any text size', async ({ open, url }) => {
+    for (const size of ['normal', 'large', 'larger']) {
+      const page = await open({ viewport: { width: 320, height: 640 } }); // not touch: a mobile viewport grows to fit its content and would hide the overflow
+      // the text size is a saved preference that theme.js reads on load; the long name is what the 30-letter field allows
+      await seedRich(page, url, { size, name: 'Wolfeschlegelsteinhausenberg' });
+      assert.strictEqual(await page.evaluate(() => document.documentElement.getAttribute('data-size')), size);
+      await H.goNav(page, 'Parent view');
+      // At Larger text on a phone these buttons are thousands of pixels down the page, and WebKit under load sometimes lost a scrolled-to
+      // pointer click, so use the keyboard (focus scrolls to it, Enter presses it)
+      await page.focus('#pvJourney'); await page.keyboard.press('Enter');
+      await page.focus('#jReport'); await page.keyboard.press('Enter');
+      await page.waitForSelector('#report');
+      const o = await page.evaluate(() => ({ s: document.documentElement.scrollWidth, w: window.innerWidth, r: document.querySelector('#report').getBoundingClientRect().width }));
+      assert.ok(o.s <= o.w, `text size ${size}: page is ${o.s}px wide in a ${o.w}px window (report ${Math.round(o.r)}px)`);
+    }
   });
 
   test('report: fits a phone screen and has nothing to report before practice', async ({ open, url }) => {
