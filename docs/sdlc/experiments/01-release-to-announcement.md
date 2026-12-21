@@ -51,6 +51,7 @@ The most useful number is **late catches**: a claim that got through every gate 
 | Date | PRs | claims | not supported (1st pass) | lint errors (1st pass) | owner edits | owner minutes | Late catches | Notes |
 |---|---|---|---|---|---|---|---|---|
 | 2026-12-16 | 58 | 14 | 3 | 0 | 0 | not given | 0 | claims-check caught a check-up exception (always earns stars) and an "every answer" overstatement that I had written from the row text; its second pass wrongly doubted saving on stop, which the code disproved. |
+| 2026-12-21 | 62 | 14 | 3 | 0 | 0 | not given | 0 | claims-check caught that the line shows on the skill page for any column skill but in What to do next and the report only for a stuck skill, and (pass 2) that earlier answers are not counted. It also showed my own PR note that other flows "share the path" was wrong: they never record slips. The final one-bullet fix was not re-checked by a third run. |
 | | | | | | | | | |
 
 ## Known limits
