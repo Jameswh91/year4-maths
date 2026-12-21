@@ -22,6 +22,7 @@ run node tests/ranks.test.js
 run node tests/summary.test.js
 run node tests/slips.test.js
 run node tests/vercel.test.js
+run node tests/ai-table.test.js
 for tz in UTC Europe/London America/New_York Australia/Sydney Pacific/Auckland America/Sao_Paulo; do
   printf '%-20s' "$tz"; TZ=$tz run node tests/logic.test.js
   printf '%-20s' "$tz"; TZ=$tz run node tests/history.test.js
