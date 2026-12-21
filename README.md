@@ -210,6 +210,7 @@ node tests/sound.test.js        # sounds: every tune exists, is short and soft, 
 node tests/summary.test.js      # the GitHub job summary the browser tests write
 node tests/speech.test.js       # read aloud: the spoken wording of awkward questions, and no symbol or tag left in any generated question, explanation, worked step or lesson card
 node tests/vercel.test.js       # vercel.json: strict Content-Security-Policy, sw.js never cached, nothing in the page the policy would block
+node tests/ai-table.test.js     # the AI table in Privacy: files it names exist, the page only talks to its own site, no app code calls an AI service, and the page-view counter is the only request the app makes
 ```
 
 `generators.test.js` also checks, for every word problem with the operation step, that the operation and bar model it names really produce the stored answer and that the picture does not print it. It generates 400 questions for every skill at every level and checks each is well formed, that its stored answer passes the checker, and (for the core arithmetic skills) that the answer matches an independent calculation from the question text. `run-all.sh` repeats the date-based tests in time zones that have clock changes.
@@ -284,7 +285,7 @@ After a check-up, a weak skill that has a lesson is offered a short one before t
 3. **Your turn**: one question with a hint on request. A wrong answer gets a kind message and the worked answer, and the lesson carries on to practice.
 
 - **Where it is offered:** the check-up results screen, and the check-up hub's "Practise these next" panel. Up to 3 lessons at a time, weakest skill first. It is not on the home screen or topic pages. An on-demand "show me how" button is an easy next step once the teaching has been reviewed.
-- **Pilot set (8 skills):** column addition, column subtraction, 10/100/1000 more or less, multiplying 2- and 3-digit numbers, dividing with chunks, equivalent fractions, adding and subtracting fractions, and choosing the operation in word problems. The teaching text is hand-written in `js/lessons.js` and is meant to be read and corrected by a teacher.
+- **Pilot set (8 skills):** column addition, column subtraction, 10/100/1000 more or less, multiplying 2- and 3-digit numbers, dividing with chunks, equivalent fractions, adding and subtracting fractions, and choosing the operation in word problems. The teaching text was drafted by Claude and edited by me, and lives in `js/lessons.js` and is meant to be read and corrected by a teacher.
 - **Examples are generated,** from the same question generators as practice, so each lesson shows fresh, correct examples. The step-by-step builders for subtraction and division are checked against plain arithmetic on 30,000 random cases each.
 - **A lesson never counts as practice.** Answers inside a lesson are not first tries and cannot change her level, stars or streak. Finishing a lesson is logged per skill per day (skipping or stopping is not).
 - **For the parent:** the Progress journey has **Lessons: what happened next?**, showing first-try accuracy on each skill before the lesson and since, with early-indication tags and a plain note that it shows what followed a lesson, not that the lesson caused it.
@@ -344,6 +345,24 @@ A left sidebar holds the options: Home; Practise (Find my gaps, This term, Mixed
 - **The offline worker handles the site's own files only.** It never sees a learner, an answer or a request to another site, and it leaves the visit counter alone.
 - **No accounts, no cookies, no ads.** The font is bundled, so there are no requests to Google either.
 - **Anonymous visit counting on the public site only.** The hosted site (on `vercel.app`) uses Vercel Web Analytics to count page views: how many visits, which country, device and referring site. It sets no cookies and never sees a learner's name, answers or progress, because the app makes no custom events. It is skipped when the browser sends Do Not Track, and it does nothing at all when the site is opened from a file, from `localhost` or from a home-network address. The code is `js/analytics.js`.
+
+### Where AI is and is not used
+
+No AI runs inside the site, and nothing about a child is ever sent to one. AI was used to build the site and to check it. I decide what ships.
+
+| Where | AI used? | What happens | Why |
+|---|---|---|---|
+| Marking a child's answer | No | Fixed rules in `js/core.js` (`M.mark`) decide right, wrong or "sent back". | A mark must be the same every time, and a wrong stored answer is the worst bug. |
+| Making the questions | No | Generators in `js/skills-number.js` and `js/skills-other.js` build each question from rules and random numbers. Tests check that each stored answer passes the checker, and for the core arithmetic skills that it matches an independent calculation. | So the maths can be checked, not trusted. |
+| The Parent view's figures, "why" lines and tips | No | Counted and worded by fixed rules in the code (for example `js/history.js`). Small samples are labelled "early indication". The wording of the lines and tips is fixed text written during the build, with Claude's help like the code, and has not been reviewed by a teacher. | A parent should see counts, not a guess. |
+| A child's name, answers and progress | Never leave the device | They stay in the browser on the device. `vercel.json` only lets the page talk to its own site (`connect-src 'self'`), and the app makes no network request for them. | Child data stays on the device. |
+| Anything that runs while a child uses the site | No | The app does not call an AI service. Its only other request is the anonymous page-view count on the public site (see above), which never carries a child's data. It works with the network off. | Predictable, private, and free of ongoing cost. |
+| Writing the code, tests and documentation | Yes | Claude Code wrote and refactored them under my direction. I set the goals and the order, and I decide what is safe to ship. | To build faster, with a person responsible for what counts as done. |
+| Checking the work | Yes | Fresh Claude agents review a change, test it and check release wording against the code (`.claude/agents/`). Their reports are advice: I read them and decide. | A second look catches slips. It can miss things, so it does not replace my review. |
+| The first draft of the 8 pilot lesson texts | Yes, then edited by me | Claude drafted the wording in `js/lessons.js` and I edited it. The numbers and steps in the worked examples are computed by code, not written by AI. | Lessons are hard to write well. **No teacher has reviewed them yet**, and this row stays until one has. |
+| Release notes and "what's new" copy | Drafts only | Claude drafts, every claim is checked against the code, and I approve the exact text. Nothing is sent or posted by a tool. | Words for parents must be true, and I am answerable for them. |
+
+Marks, questions and figures are rules, so a parent can check each against the code. If AI is ever added to the app, a row is added here in the same change.
 
 ## Hosting: headers and a custom domain
 
@@ -407,12 +426,12 @@ Every feature had to serve one of these, in this order (the roadmap's table scor
 - **One of my own tests was silently not testing anything.** A scripted edit failed without an error, so the "bar model never shows the answer" check didn't exist. Breaking the app on purpose exposed it. That is why the break-it step is there.
 
 ### What the AI did, and what it didn't
-Claude wrote and refactored the code, the tests and the documentation, and it ran the checks. It did not decide what to build, in what order, what "done" meant, or what was safe to ship. It also made mistakes I had to catch: scripts that silently did nothing, and a helper that stripped the field a test needed. Treating it like a fast developer who needs clear acceptance criteria and a test suite worked better than treating it as an oracle.
+The table under [Privacy](#where-ai-is-and-is-not-used) sets this out row by row. In short: Claude wrote and refactored the code, the tests and the documentation, and it ran the checks. It did not decide what to build, in what order, what "done" meant, or what was safe to ship. It also made mistakes I had to catch: scripts that silently did nothing, and a helper that stripped the field a test needed. Treating it like a fast developer who needs clear acceptance criteria and a test suite worked better than treating it as an oracle.
 
 ### What is still unproven
 - **Real devices.** Tested on Chrome and emulated phone sizes. A real tablet, Safari, and finger or stylus input on the workings pad are not yet checked.
 - **Real use.** A few sessions so far. The levels, the question difficulty and the parent view haven't had sustained use.
-- **Content review.** The questions and the 8 pilot lessons (hand-written teaching text, and worked-example steps that are computed and tested) have not been reviewed by a teacher, and skills are not yet mapped to the national curriculum statements. Whether the lessons actually help is also unproven: the parent view shows what followed a lesson, not that the lesson caused it.
+- **Content review.** The questions and the 8 pilot lessons (teaching text drafted by Claude and edited by me, and worked-example steps that are computed and tested) have not been reviewed by a teacher, and skills are not yet mapped to the national curriculum statements. Whether the lessons actually help is also unproven: the parent view shows what followed a lesson, not that the lesson caused it.
 - **Accessibility.** Names, keyboard use and reduced motion are tested. A colour contrast audit and a screen reader pass are not.
 - **Structure.** `js/app.js` holds most of the screens (about 1,400 lines) and is only covered through the browser. The tests also reach into the app by wrapping the generators. If that structure changes, the test helper needs updating.
 

@@ -6,7 +6,7 @@
      try      "your turn": one question with a hint on request
      guided   three questions with a hint ladder: "Show me a hint" reveals the worked steps for THAT question one at a
               time, built by the same code as the examples. She answers once; there is no retry. Recorded apart from first tries
-   Only skills listed in DEFS have a lesson. The teaching text in DEFS is hand-written and is meant to be read and
+   Only skills listed in DEFS have a lesson. The teaching text in DEFS was drafted by Claude, edited by the owner, and is meant to be read and
    corrected by a teacher. Everything else (the numbers, the steps) is computed. */
 (function (root) {
   'use strict';
